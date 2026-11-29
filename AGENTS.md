@@ -18,9 +18,16 @@ Development context is kept in two levels: [CONTEXT.md](CONTEXT.md), the codebas
 
 - Write clean, readable, maintainable code.
 - Don't reinvent what already exists upstream. Prefer mjlab ([GitHub](https://github.com/mujocolab/mjlab), [local](.venv/lib/python3.12/site-packages/mjlab)) or other dependencies over new boilerplate in mjswan.
-- Keep comments minimal and concise. Only comment the non-obvious *why*, not the *what*. When touching existing comments, strip anything redundant or self-evident.
-- Write in English everywhere: code, comments, docs, commit messages, PRs.
-- No em dashes. Use a comma, a colon, or parentheses.
+
+## Writing
+
+Read [context/writing.md](context/writing.md) before writing a comment, docstring, doc page or CHANGELOG entry.
+
+- One fact, one home: the table in context/writing.md says where. Anywhere else, link to it.
+- Write what holds now. How it was found, what was tried and what a review said belong in the commit message or PR body.
+- A comment says why, where the code cannot. No comment restates the code. When touching existing comments, strip anything redundant.
+- A CHANGELOG entry is two lines at most: the user-visible change and what a user must do.
+- English everywhere: code, comments, docs, commit messages, PRs. No em dashes: use a comma, a colon or parentheses.
 
 ## Layout
 

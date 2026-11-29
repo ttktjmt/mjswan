@@ -1,12 +1,12 @@
 ---
-description: Review the comments in a given range and cut them down to only what is needed
+description: Review the comments and docs in a given range and cut them down to only what is needed
 ---
 
 Target: $ARGUMENTS (nothing given → the current diff)
 
-Using the `ponytail:ponytail-review` skill, review every comment in the target range: delete the ones that are not needed, and rewrite the ones that are so they carry only the information a reader actually needs.
+Read `context/writing.md`, then review every comment, docstring and Markdown line in the target range against it: delete what is not needed, move a fact that has another home to that home or link to it, and rewrite the rest so it carries only what a reader needs.
 
-- Scope: docstrings and comment lines only. Do not change code.
-- If a comment fits on one line, make it one line. Multiple lines are fine when a developer genuinely needs that much context, but strip anything that is not carrying its weight.
-- If the range is a PR, branch, or commit, first get its diff with `gh` / `git` and review only the comments inside that diff.
-- Cut anything that is session-derived rather than generally true: what a review said, why an earlier attempt failed, what the code used to do, or context that only makes sense to whoever was in the room. Keep only what a reader coming to the file cold needs.
+- Scope: comments, docstrings, and Markdown (`CHANGELOG.md`, `CONTEXT.md`, `context/`, `docs/`, `skills/`). Do not change code.
+- If a comment fits on one line, make it one line. Several lines are fine when a developer needs that much context; cut whatever is not carrying its weight.
+- If the range is a PR, branch or commit, first get its diff with `gh` / `git` and review only the lines inside it.
+- Cut anything session-derived rather than generally true: what a review said, why an earlier attempt failed, what the code used to do, context that only makes sense to whoever was in the room. Keep what a reader coming to the file cold needs.
