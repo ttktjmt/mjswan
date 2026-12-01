@@ -24,12 +24,12 @@ export const GITHUB_CONTRIBUTORS: Contributor[] = [
     html_url: "https://github.com/Axellwppr",
   },
   {
-    login: "julien-blanchon",
-    html_url: "https://github.com/julien-blanchon",
-  },
-  {
     login: "M-Colley",
     html_url: "https://github.com/M-Colley",
+  },
+  {
+    login: "julien-blanchon",
+    html_url: "https://github.com/julien-blanchon",
   },
   {
     login: "unmoyai",
