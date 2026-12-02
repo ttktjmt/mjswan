@@ -249,9 +249,11 @@ def record_scene_gui() -> list[dict[str, Any]] | None:
     scene.camera_tracking_enabled = True
     scene.show_all_envs = False
     scene.debug_visualization_enabled = True
-    # Read only to place the camera, which the browser's viewer config already does.
+    # Read only to place the camera, which the browser's viewer config already does. No
+    # cameras: mjviser (0.0.16) lists the model's in a menu, and this one tree serves
+    # every scene of the build.
     scene.mj_model = SimpleNamespace(
-        stat=SimpleNamespace(center=np.zeros(3), extent=1.0)
+        stat=SimpleNamespace(center=np.zeros(3), extent=1.0), ncam=0
     )
     with server.gui.add_folder("Scene"):
         scene.create_scene_gui(

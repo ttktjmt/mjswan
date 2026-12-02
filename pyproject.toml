@@ -78,6 +78,9 @@ hf = [
 # branch, and term tracing.
 mjlab = [
     "mjlab==1.6.0",
+    # mjlab's viewer, which `mjlab/gui.py` records. 0.0.17 requires `mujoco-core`, which
+    # installs the same `mujoco` package as the core pin, over it.
+    "mjviser>=0.0.14,<0.0.17",
     "torch>=2.9.1",
 ]
 

@@ -1418,12 +1418,14 @@ check = [
 demo = [
     { name = "huggingface-hub" },
     { name = "mjlab" },
+    { name = "mjviser" },
     { name = "torch" },
     { name = "wbc-mjlab" },
 ]
 dev = [
     { name = "huggingface-hub" },
     { name = "mjlab" },
+    { name = "mjviser" },
     { name = "pre-commit" },
     { name = "pre-commit-hooks" },
     { name = "pyright" },
@@ -1436,6 +1438,7 @@ dev = [
 examples = [
     { name = "huggingface-hub" },
     { name = "mjlab" },
+    { name = "mjviser" },
     { name = "onnxruntime" },
     { name = "torch" },
     { name = "wandb" },
@@ -1446,6 +1449,7 @@ hf = [
 ]
 mjlab = [
     { name = "mjlab" },
+    { name = "mjviser" },
     { name = "torch" },
 ]
 wandb = [
@@ -1467,6 +1471,10 @@ requires-dist = [
     { name = "mjlab", marker = "extra == 'dev'", specifier = "==1.6.0" },
     { name = "mjlab", marker = "extra == 'examples'", specifier = "==1.6.0" },
     { name = "mjlab", marker = "extra == 'mjlab'", specifier = "==1.6.0" },
+    { name = "mjviser", marker = "extra == 'demo'", specifier = ">=0.0.14,<0.0.17" },
+    { name = "mjviser", marker = "extra == 'dev'", specifier = ">=0.0.14,<0.0.17" },
+    { name = "mjviser", marker = "extra == 'examples'", specifier = ">=0.0.14,<0.0.17" },
+    { name = "mjviser", marker = "extra == 'mjlab'", specifier = ">=0.0.14,<0.0.17" },
     { name = "mujoco", specifier = "==3.11.0" },
     { name = "nodeenv", specifier = ">=1.9.1" },
     { name = "onnx", specifier = ">=1.20.0" },
@@ -1499,7 +1507,7 @@ test = [{ name = "pytest", specifier = ">=9.0.2" }]
 
 [[package]]
 name = "mjviser"
-version = "0.0.14"
+version = "0.0.16"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "mujoco" },
@@ -1508,9 +1516,9 @@ dependencies = [
     { name = "trimesh" },
     { name = "viser" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/1d/e4/eef89b279fb1811b5f120a99ac9284c32ff2ca4fad5e6f5c93035f72ba9a/mjviser-0.0.14.tar.gz", hash = "sha256:ebde2203dab89959a13ae549b4d3e5e5cf9eb69de11a1a2fd759cbe8f8c641f3", size = 29576, upload-time = "2026-05-07T03:35:13.128Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/5d/39/46ce93815f3322feb3c096f25a54f0d4112dd708c2708dfcfeef1754001f/mjviser-0.0.16.tar.gz", hash = "sha256:fe8042eb1e97edbb310ac46e72e61d986b4dbe92048ef3c7a4598d2efe60ca53", size = 38277, upload-time = "2026-10-31T23:45:51.086Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9c/c2/4534d678ad1b3f7dee6fd83110112800287be21ba007d988abb9ddc8e0ac/mjviser-0.0.14-py3-none-any.whl", hash = "sha256:4b09f8e90506fc4a71d76fc628872147157947e9292428213ab78cfe137c9a26", size = 32296, upload-time = "2026-05-07T03:35:14.252Z" },
+    { url = "https://files.pythonhosted.org/packages/7b/17/cdbdfc6cf84867286f8a845f2e283e6c45c4a27260be20679dc8a2e12f8c/mjviser-0.0.16-py3-none-any.whl", hash = "sha256:f50ea07ec4f35749eb9fd0470e921bc5ce6b8ae449926888c35fe8800ef3c8a0", size = 41234, upload-time = "2026-10-31T23:45:50.089Z" },
 ]
 
 [[package]]
@@ -3198,7 +3206,7 @@ wheels = [
 
 [[package]]
 name = "viser"
-version = "1.0.30"
+version = "1.1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "imageio" },
@@ -3212,9 +3220,9 @@ dependencies = [
     { name = "websockets" },
     { name = "zstandard" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/83/9a/85f9a82eac4e067fb1bc34cf4f7865b0d914a3ce91f5b0da47dcef549930/viser-1.0.30.tar.gz", hash = "sha256:6a849a9ef141c97d4ac7bd7d970b81265e6d0130ee8ef1c2e18c0b46aa6b6283", size = 4924612, upload-time = "2026-06-03T16:02:38.552Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6a/e5/493ae325f825e9853c2be91b31a35ef8ae54aa229b5082fc8b2372314425/viser-1.1.1.tar.gz", hash = "sha256:0a7ba97dab32b8a7106a2dd216fe1373f2e66e17529b5b43502d33d9b9ac9352", size = 3462064, upload-time = "2026-09-15T08:02:05.297Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4a/c9/9a4ca25b505303d5557c98786ac0bf7081c76a7262e1b6c87b899bccc7b8/viser-1.0.30-py3-none-any.whl", hash = "sha256:43089f50acdd45c19b23101c9a2cf8edcc52d052bf7f53ed0b2b6a932c71b5d1", size = 5027789, upload-time = "2026-06-03T16:02:40.331Z" },
+    { url = "https://files.pythonhosted.org/packages/70/6f/6a07b4c90451d6dcd40e1d6e5264f93ff4a03d92c071b1e8a06ec8da5004/viser-1.1.1-py3-none-any.whl", hash = "sha256:f528877553c56e1c01d43b861a1434920a2e7ba4fdc7b2e7ff03721e3c3f5b3d", size = 3623619, upload-time = "2026-09-15T08:02:03.635Z" },
 ]
 
 [[package]]
