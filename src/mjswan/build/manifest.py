@@ -32,6 +32,7 @@ from .asset import motion_key
 from .credit import LicenseNames, scene_credits, work_entry
 from .frontend import uses_custom_js
 from .mdp import (
+    FUSED_TERMINATION_KEY,
     command_widths,
     debug_vis_entry,
     serialize_actions,
@@ -455,7 +456,13 @@ def term_defaults_entry(
 
 def _term_names(terms: Any) -> list[str]:
     if isinstance(terms, Mapping):
-        return list(terms)
+        names: list[str] = []
+        for name, entry in terms.items():
+            if name == FUSED_TERMINATION_KEY:
+                names.extend(lane["name"] for lane in entry["lanes"])
+            else:
+                names.append(name)
+        return names
     return [t["name"] for t in terms or [] if isinstance(t, Mapping) and "name" in t]
 
 

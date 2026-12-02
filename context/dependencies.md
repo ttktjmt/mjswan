@@ -7,7 +7,7 @@ What mjswan depends on, why each pin is what it is, and how new releases enter t
 Core: `mujoco==3.11.0`, `onnx>=1.20.0`, `nodeenv>=1.9.1`, `rich>=13.0.0`, `typer>=0.12.0`.
 Tooling pins (the `check` extra): `ruff==0.16.0` and `ty==0.0.77` exactly, `pyright` floored.
 
-Extras, one per asset source plus tooling: `wandb`, `hf` (`huggingface-hub`), `mjlab` (`mjlab==1.6.0` + `torch>=2.9.1`), `check` (ruff / ty / pyright), `dev` (`check` + every source + pytest / pre-commit), `demo` (`hf` + `mjlab` + `wbc-mjlab`: what `examples/demo/main.py` imports), `examples` (`wandb` + `demo` + `onnxruntime`). Each source extra is imported inside a function, so `import mjswan` touches none of them ([package-layout.md](package-layout.md)).
+Extras, one per asset source plus tooling: `wandb`, `hf` (`huggingface-hub`), `mjlab` (`mjlab==1.6.0` + `mjviser<0.0.17` + `torch>=2.9.1`), `check` (ruff / ty / pyright), `dev` (`check` + every source + pytest / pre-commit), `demo` (`hf` + `mjlab` + `wbc-mjlab`: what `examples/demo/main.py` imports), `examples` (`wandb` + `demo` + `onnxruntime`). Each source extra is imported inside a function, so `import mjswan` touches none of them ([package-layout.md](package-layout.md)).
 
 **`mjlab` + `torch` are build-time requirements for any policy carrying traced MDP terms**: tracing runs `torch.onnx.export` against a live mjlab env. Neither ships to the browser, and a model-only scene needs neither. `onnxruntime` (not `onnxruntime-web`) is the parity harness's runtime.
 
@@ -16,6 +16,8 @@ Python 3.11 and later (`requires-python = ">=3.11"`); CI and the classifiers cov
 ## MuJoCo, on both sides
 
 The core `mujoco` pin is exact and follows mjlab's, which is what lets `mjswan[mjlab]` resolve at all: mjlab 1.6.0 requires `mujoco~=3.11.0` and brings `mujoco-warp` with it. Do not hold the core on another MuJoCo with a `[tool.uv] override-dependencies` block: an override resolves only inside this repository, never for a user installing the extra.
+
+mjlab requires its viewer, mjviser, with no upper bound. The `mjlab` extra caps it below 0.0.17, which requires `mujoco-core`: that installs the same `mujoco` package as the core pin, so the two would overwrite each other's files in one environment. Lift the cap once mjlab's MuJoCo pin is the one `mujoco-core` holds.
 
 The browser's own engine is the template's `mujoco` dependency, an alias pinned to the `@ttktjmt/mujoco` release that holds the same MuJoCo: a `.mjz` carries MJCF the browser compiles itself, but a scene saved as `.mjb` loads only in the MuJoCo that wrote it. `tests/test_dependency_versions.py` holds the two pins together (a fork release that rebuilds a MuJoCo release, as 3.11.1 does 3.11.0, is listed there with the MuJoCo it holds) and `src/engine/__tests__/mujocoPackage.test.ts` checks the alias is what installs and runs that MuJoCo.
 

@@ -1139,6 +1139,19 @@ shortcuts.
 
 ### Fixed
 
+- **`mjswan[mjlab]` installs and builds with the mjviser it resolves.** mjlab requires its
+  viewer, mjviser, with no upper bound, so a fresh install took 0.0.16, whose Scene
+  section reads the model's camera count, and every mjlab build failed in
+  `record_scene_gui` (`'types.SimpleNamespace' object has no attribute 'ncam'`); 0.0.17
+  also brings `mujoco-core`, which installs a second `mujoco` over the pinned one. The
+  recorder's stand-in model has no cameras, the `mjlab` extra caps mjviser below 0.0.17,
+  and the lock takes 0.0.16, so CI builds on what an install gets.
+
+- **A termination default for a term fused with others no longer warns.** Two or more
+  traced terminations fuse into one graph under `__fused__`, and the check that warns for
+  a name no MDP has read that key, not the graph's lanes, which the viewer names its
+  terms by. The default always applied; only the warning was wrong.
+
 - **The frontend build runs on the Node.js it installs (24.19.0).** npm and the scripts it
   runs start through `env node`, and the build left its own Node off `PATH`, so a
   machine's Node ran them instead: Cloudflare Pages' Node 22, with an `EBADENGINE`
