@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActionIcon, Box, Button, Checkbox, Flex, Group, SegmentedControl, Text, TextInput, Tooltip } from '@mantine/core';
 import { IconBolt, IconClock, IconRefresh, IconSnowflake } from '@tabler/icons-react';
-import type { EventTermDescriptor, MdpState, OnFire, TerminationTermDescriptor } from '../engine';
+import type { EventTermDescriptor, MdpControls, MdpState, OnFire, TerminationTermDescriptor } from '../engine';
 import { CommandSection } from './CommandSection';
 import { freezeProgress, heldProgress, parseDelayMs, toMs } from './mdpDelay';
 
@@ -177,14 +177,6 @@ function WaitBox({
   );
 }
 
-function Subhead({ children }: { children: string }) {
-  return (
-    <Text c="dimmed" px="xs" pt="0.3em" pb="0.3em" style={{ fontSize: '0.8em', fontWeight: 500 }}>
-      {children}
-    </Text>
-  );
-}
-
 function TerminationRow({
   term,
   time,
@@ -281,20 +273,49 @@ function EventRow({ term, gated, handlers }: { term: EventTermDescriptor; gated:
   );
 }
 
+type MdpTermKind = Exclude<keyof MdpControls, 'clear'>;
+
+interface GroupProps<K extends MdpTermKind> {
+  terms: MdpState[K];
+  mdp: MdpState;
+  gated: ReadonlySet<string>;
+  handlers: MdpHandlers;
+}
+
+const GROUPS: { [K in MdpTermKind]: { label: string; rows: (props: GroupProps<K>) => ReactNode } } = {
+  terminations: {
+    label: 'Terminations',
+    rows: ({ terms, mdp, handlers }) =>
+      terms.map((term) => (
+        <TerminationRow key={term.name} term={term} time={mdp.time} frozenBy={mdp.frozenBy} handlers={handlers} />
+      )),
+  },
+  events: {
+    label: 'Events',
+    rows: ({ terms, gated, handlers }) =>
+      terms.map((term) => <EventRow key={term.name} term={term} gated={gated.has(term.name)} handlers={handlers} />),
+  },
+};
+
+const KINDS = Object.keys(GROUPS) as MdpTermKind[];
+
+function TermGroup<K extends MdpTermKind>({ kind, ...props }: { kind: K } & Omit<GroupProps<K>, 'terms'>) {
+  const { label, rows } = GROUPS[kind];
+  const terms = props.mdp[kind];
+  if (terms.length === 0) return null;
+  return <CommandSection label={label}>{rows({ terms, ...props })}</CommandSection>;
+}
+
 /**
- * The MDP's terminations and events, as engine.mdp drives them. `gated` names the manual
+ * The MDP's terms as engine.mdp drives them, a subsection per kind. `gated` names the manual
  * terms whose `disabled_when` schedule is running, which a trigger would not fire.
  */
 export function MdpSection({ mdp, gated, handlers }: { mdp: MdpState; gated: ReadonlySet<string>; handlers: MdpHandlers }) {
+  if (!KINDS.some((kind) => mdp[kind].length > 0)) return null;
   return (
     <CommandSection label="MDP" expandByDefault={false}>
-      {mdp.terminations.length > 0 && <Subhead>Terminations</Subhead>}
-      {mdp.terminations.map((term) => (
-        <TerminationRow key={term.name} term={term} time={mdp.time} frozenBy={mdp.frozenBy} handlers={handlers} />
-      ))}
-      {mdp.events.length > 0 && <Subhead>Events</Subhead>}
-      {mdp.events.map((term) => (
-        <EventRow key={term.name} term={term} gated={gated.has(term.name)} handlers={handlers} />
+      {KINDS.map((kind) => (
+        <TermGroup key={kind} kind={kind} mdp={mdp} gated={gated} handlers={handlers} />
       ))}
       <Box px="xs" pt="0.2em" pb="0.5em">
         <Button variant="default" size="xs" fullWidth leftSection={<IconRefresh size={12} />} onClick={handlers.onClear}>

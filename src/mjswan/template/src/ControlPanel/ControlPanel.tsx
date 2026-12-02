@@ -816,7 +816,7 @@ function ControlPanel(props: ControlPanelProps) {
             />
           )}
 
-          {mdp && mdpHandlers && mdp.terminations.length + mdp.events.length > 0 && (
+          {mdp && mdpHandlers && (
             <MdpSection
               mdp={mdp}
               gated={new Set(events.filter((e) => e.kind === 'manual' && !e.armed).map((e) => e.name))}
