@@ -1069,6 +1069,9 @@ shortcuts.
 - mjlab is pinned exactly, now `mjlab==1.6.0` in the `mjlab` extra (was `==1.5.3` in
   `examples`, and `>=1.3.0` before that), because the tracer reads mjlab's internals; a
   weekly CI parity sweep catches upstream drift. The `examples` extra adds `onnxruntime`.
+- `pyproject.toml` no longer pins uv (`required-version`), so project commands run under
+  whichever uv is installed. CI still installs one checked release: every workflow's
+  `setup-uv` step names its version and checksum, and a test holds them to one.
 
 ### Removed
 
@@ -1644,7 +1647,8 @@ shortcuts.
   leaves the previous one where it was.
 - **CI checks uv's checksum.** `setup-uv` 7.6.0 knows checksums up to uv 0.10.10, so it
   installed the pinned 0.13.9 unverified, with a debug message. Every workflow now passes
-  the pinned version and its checksum, and a test holds each step to `required-version`.
+  the pinned version and its checksum, and a test holds every step to one version and one
+  checksum.
 - **An engine with `archive` limits refuses a `.mjb` scene.** The limits checked only what
   a `.mjz` unpacks to, so a host rendering documents other people publish still handed a
   `.mjb` scene's bytes to MuJoCo's binary loader. `loadScene` now rejects a `.mjb` while
