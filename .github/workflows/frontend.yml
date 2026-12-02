@@ -28,6 +28,11 @@ jobs:
           cd src/mjswan/template
           npx eslint .
 
+      - name: Run tsc
+        run: |
+          cd src/mjswan/template
+          npm run typecheck
+
       # Node-only unit tests. The engine runtime needs WebGL + WASM and is
       # covered by the browser harness instead (vitest.config.ts).
       - name: Run vitest
