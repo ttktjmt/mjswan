@@ -458,7 +458,6 @@ def _term_names(terms: Any) -> list[str]:
     if isinstance(terms, Mapping):
         names: list[str] = []
         for name, entry in terms.items():
-            # A fused graph holds a lane per term, which the viewer names its terms by.
             if name == FUSED_TERMINATION_KEY:
                 names.extend(lane["name"] for lane in entry["lanes"])
             else:

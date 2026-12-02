@@ -132,14 +132,11 @@ class TestManifestEntry:
         assert entry["events"] == {"push_robot": {"enabled": False}}
 
     def test_a_fused_graphs_terms_go_by_their_lanes(self, minimal_model):
-        """Two traced terminations fuse into one graph, which the viewer splits by lane."""
         scene = (
             Builder()
             .add_project(name="P")
             .add_scene(name="S", model=minimal_model)
-            .set_term_defaults(
-                terminations={"tagged": TerminationDefault("freeze", seconds=2.0)}
-            )
+            .set_term_defaults(terminations={"tagged": False})
         )
         fused = {"__fused__": {"lanes": [{"name": "tagged"}, {"name": "time_out"}]}}
         with warnings.catch_warnings():
