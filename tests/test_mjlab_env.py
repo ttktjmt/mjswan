@@ -5,7 +5,7 @@ Layer: L3 (builds a real mjlab env from a spec).
 `build_single_entity_trace_env` exists so a plain `add_scene()` scene can be
 traced at all. What it hands the tracer is not just kinematics: `joint_pos_rel`
 and friends bake `default_joint_pos` into the graph as a constant, so a wrong
-default is not a wrong *reading* — it is a permanent offset in what the policy
+default is not a wrong *reading*: it is a permanent offset in what the policy
 sees, invisible in the artifact and fatal in the browser (a balance policy reads
 its whole stand pose as error and falls over).
 """
@@ -83,7 +83,7 @@ def test_the_trace_env_computes_no_contacts():
 
 
 def test_a_model_without_a_keyframe_keeps_mjlabs_zero_default():
-    """No keyframe means the zero pose *is* the rest pose — mjlab's own default."""
+    """No keyframe means the zero pose *is* the rest pose (mjlab's own default)."""
     env = build_single_entity_trace_env(_spec_fn(""))
     defaults = env.scene["robot"].data.default_joint_pos.reshape(-1).tolist()
     assert defaults == [0.0, 0.0]

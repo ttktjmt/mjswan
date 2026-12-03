@@ -1,7 +1,7 @@
 /**
  * The generic ONNX-backed event handler, symmetric to `OnnxCommand`: every traced event
  * term is a data instantiation of this class. Unlike a command, an event body is a pure
- * function of its constants, `input_slots` and `rand` — no state across frames.
+ * function of its constants, `input_slots` and `rand`, with no state across frames.
  *
  * The graph owns the math; this draws `rand` from the seeded PRNG and applies the
  * outputs to `mjData` (`entityWrite.ts`) or `mjModel` (`modelWrite.ts`). *When* it fires

@@ -34,7 +34,7 @@ Build a temporary app around the supplied MuJoCo XML/MJCF file and launch a loca
 
 | Option | Default | Description |
 |---|---|---|
-| `<model>` | — | Path to a MuJoCo XML / MJCF file. |
+| `<model>` | required | Path to a MuJoCo XML / MJCF file. |
 | `--name` | `Scene` | Display name shown in the viewer. |
 | `--port` | `8080` | HTTP server port. |
 | `--host` | `localhost` | HTTP bind address. |
@@ -58,7 +58,7 @@ Bound to another address, such as `--host 0.0.0.0`, it answers any request.
 A `.swn` works too. A document holds the simulation but no engine, so mjswan expands it into a
 temporary directory, lays the packaged engine over it and serves that; the directory goes away when
 the command exits. A document built with custom-TS MDP terms is refused, since their runtime module
-ships with the engine rather than in the document — serve its built directory instead.
+ships with the engine rather than in the document. Serve its built directory instead.
 
 A document carries data, never code: one holding anything but the manifest and the data and
 license files under its projects, or naming a plugins module, is refused before anything is
@@ -66,7 +66,7 @@ unpacked.
 
 | Option | Default | Description |
 |---|---|---|
-| `<dist-dir \| document.swn>` | — | A built mjswan `dist/` directory, or a `.swn` document. |
+| `<dist-dir \| document.swn>` | required | A built mjswan `dist/` directory, or a `.swn` document. |
 | `--port` | `8080` | HTTP server port. |
 | `--host` | `localhost` | HTTP bind address. |
 | `--no-open` | `false` | Do not open the browser automatically. |
@@ -147,16 +147,16 @@ mjswan publish <dist-dir | document.swn> [--title TITLE] [--description TEXT] [-
 
 Upload a built `dist/` directory's data files, or a `.swn` document, to
 [mjswan Cloud](../guides/publishing.md) and print the resulting simulation URL. Only the
-simulation document travels — `manifest.json`, the scene/policy/motion/splat assets and
-traced graphs — never the compiled JavaScript, since Cloud renders them with its own copy
+simulation document travels (`manifest.json`, the scene/policy/motion/splat assets and
+traced graphs), never the compiled JavaScript, since Cloud renders them with its own copy
 of the engine. A `.swn` uploads exactly the file set its directory would.
 
 | Option | Default | Description |
 |---|---|---|
-| `<dist-dir>` | — | A built mjswan `dist/` directory, or a `.swn` written by `app.save_document()`. |
+| `<dist-dir>` | required | A built mjswan `dist/` directory, or a `.swn` written by `app.save_document()`. |
 | `--title` | first project's name | Simulation title. |
-| `--description` | — | Optional description. |
-| `--tag` | — | Tag to attach. Repeatable. |
+| `--description` | none | Optional description. |
+| `--tag` | none | Tag to attach. Repeatable. |
 | `--token` | `$MJSWAN_TOKEN` | Access token, for CI. Skips the interactive login. |
 | `--api-base` | `$MJSWAN_API_BASE`, then `https://api.mjswan.com` | Cloud API base URL: https, or http on a loopback host for a local server. |
 
@@ -201,7 +201,7 @@ mjswan whoami              # print the signed-in account
 mjswan logout              # remove the stored session
 ```
 
-`--no-open` prints the authorization URL instead of opening a browser — useful over SSH.
+`--no-open` prints the authorization URL instead of opening a browser (useful over SSH).
 The session is stored locally; `mjswan whoami` exits non-zero when there is none, or when
 one exists locally but is no longer valid server-side.
 

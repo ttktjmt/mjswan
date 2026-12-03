@@ -177,7 +177,7 @@ describe('CommandManager: OnnxCommand registration', () => {
 /**
  * A `UiCommand`'s value as a traced graph's slot. A term that merely forwards a
  * command is native, but one that does arithmetic on it is a traced body whose
- * `{command, field: 'command'}` slot has to resolve against the UI command itself —
+ * `{command, field: 'command'}` slot has to resolve against the UI command itself:
  * this command has no Python side to read it from.
  */
 describe('CommandManager: UiCommand state field', () => {
@@ -222,7 +222,7 @@ describe('CommandManager: UiCommand state field', () => {
 
 /**
  * Button commands: a press has to reach the term, and the values it moved have to reach
- * back — mjlab's `Zero` sets its own sliders and the panel reads them off the mirror.
+ * back: mjlab's `Zero` sets its own sliders and the panel reads them off the mirror.
  */
 describe('CommandManager: button commands', () => {
   const context = {

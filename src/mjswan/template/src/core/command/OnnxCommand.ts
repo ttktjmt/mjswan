@@ -1,8 +1,8 @@
 /**
  * The single generic command handler: every traced command is a data instantiation of
- * this class — a different graph, `state_fields`, `ui` and `write_targets`.
+ * this class, with a different graph, `state_fields`, `ui` and `write_targets`.
  *
- * The graph owns the math; this owns the native half — the resample timer that sets
+ * The graph owns the math; this owns the native half: the resample timer that sets
  * `resample_mask`, `prev_state` across frames, `rand` drawn from the seeded PRNG, the
  * `entity_write` application, and the `viz` debug drawing.
  *
@@ -41,7 +41,7 @@ export interface OnnxCommandConfig extends CommandConfigEntry {
   resampling_time_range?: [number, number];
   rand_ranges?: Array<[number, number]>;
   debug_vis?: boolean;
-  /** What mjlab's `_debug_vis_impl` draws, as data — see `debugViz.ts`. */
+  /** What mjlab's `_debug_vis_impl` draws, as data. See `debugViz.ts`. */
   viz?: VizPrimitive[];
 }
 
@@ -75,13 +75,13 @@ export class OnnxCommand implements CommandTerm {
   private state = new Map<string, OnnxTensorLike>();
   private command: Float32Array;
   private timeLeft = 0;
-  /** The running `step`, if any — `update` skips on it, `reset` waits for it. */
+  /** The running `step`, if any: `update` skips on it, `reset` waits for it. */
   private inFlight: Promise<void> | null = null;
   /** Set on the first update so the initial frame resamples (reset semantics). */
   private pendingResample = true;
   private uiValues = new Map<string, number>();
   private readonly visuals: CommandDebugVisuals | null;
-  /** mjlab's `_debug_vis_enabled` — starts wherever the task's `debug_vis` put it. */
+  /** mjlab's `_debug_vis_enabled`, which starts wherever the task's `debug_vis` put it. */
   private debugVisOn: boolean;
 
   constructor(
@@ -165,7 +165,7 @@ export class OnnxCommand implements CommandTerm {
   }
 
   /**
-   * Resample **now**, as mjlab's `CommandTerm.reset` does — before the step's single
+   * Resample **now**, as mjlab's `CommandTerm.reset` does: before the step's single
    * forward, so an `entity_write` it emits is published by that forward rather than
    * leaving the next observation on a stale `xpos`.
    */
@@ -186,7 +186,7 @@ export class OnnxCommand implements CommandTerm {
     return pending;
   }
 
-  /** Whether the drawing is on, or `null` when there is none — no control is offered. */
+  /** Whether the drawing is on, or `null` when there is none, so no control is offered. */
   debugVisEnabled(): boolean | null {
     if (!this.visuals || !this.cfg.debug_vis) return null;
     return this.debugVisOn;
@@ -256,7 +256,7 @@ export class OnnxCommand implements CommandTerm {
     if (commandTensor) this.command = toFloat32(commandTensor.data);
 
     // Only on resample, as mjlab writes the entity from `_resample_command` alone. The
-    // graph cannot say so — `resample_mask` gates the state fields only — so its write
+    // graph cannot say so (`resample_mask` gates the state fields only), so its write
     // outputs are a fresh draw every frame, which would teleport the object each step.
     if (resample) this.applyWrites(outputs);
   }

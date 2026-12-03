@@ -42,7 +42,7 @@ class Builder:
         Args:
             base_path: Base path for subdirectory deployment (e.g., '/mjswan/').
             gtm_id: Google Tag Manager ID (e.g., 'GTM-XXXXXXX'). Injects GTM snippet if set.
-            mt: Enable multi-threaded MuJoCo WASM. Requires COOP/COEP headers — these are
+            mt: Enable multi-threaded MuJoCo WASM. Requires COOP/COEP headers. These are
                 written as a ``_headers`` file (Netlify/Cloudflare Pages/Vercel) and a
                 service worker (required for GitHub Pages hosting). Defaults to False.
             debug: Keep browser console messages in the built app. Defaults to False

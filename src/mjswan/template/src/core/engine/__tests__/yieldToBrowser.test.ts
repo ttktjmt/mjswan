@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { yieldToBrowser } from '../yieldToBrowser';
 
 describe('yieldToBrowser', () => {
-  // Guards issue #103: `await Promise.resolve()` looks like a yield but never reaches the event loop.
+  // `await Promise.resolve()` looks like a yield but never reaches the event loop.
   it('resolves on a later task, after the microtask queue drains', async () => {
     const order: string[] = [];
     const yielded = yieldToBrowser().then(() => order.push('task'));

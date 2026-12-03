@@ -64,7 +64,7 @@ They combine: `pip install 'mjswan[wandb,mjlab]'` is the W&B checkpoint workflow
 
 !!! warning "Policies with MDP terms need the `mjlab` extra"
     mjswan compiles observation, termination, event and command terms to ONNX at build
-    time, which runs `torch.onnx.export` against a live mjlab environment — so a policy
+    time, which runs `torch.onnx.export` against a live mjlab environment, so a policy
     carrying any of those needs `mjlab` and `torch` installed. Both are **build-time
     only**; neither ships to the browser, and a model-only scene needs neither. See
     [How the Build Works](../guides/how-it-works.md).
@@ -97,7 +97,7 @@ Or with yarn:
 yarn add mjswan
 ```
 
-The npm package provides the browser-side runtime — MuJoCo WASM, three.js rendering, and
+The npm package provides the browser-side runtime: MuJoCo WASM, three.js rendering, and
 ONNX Runtime Web behind a `createEngine` API. It is independent of the Python package and
 has no Python dependency. Use it to embed a simulation in an app you own, or to author
 custom MDP terms in TypeScript; see the [Engine API](../api/engine.md).

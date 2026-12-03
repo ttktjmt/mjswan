@@ -66,7 +66,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# --- Sources, one per backend. Each is imported inside a function, so `import mjswan`
+# Sources, one per backend. Each is imported inside a function, so `import mjswan`
 # needs none of them.
 wandb = [
     "wandb>=0.23.1",
@@ -83,11 +83,11 @@ mjlab = [
     "torch>=2.9.1",
 ]
 
-# --- Tooling: only what `make check` runs. The ruff workflow installs this alone, so
+# Tooling: only what `make check` runs. The ruff workflow installs this alone, so
 # a source backend here would make the lint job download torch.
 check = [
     # Pinned exactly, not floored. CI installs this fresh, so a floor resolves
-    # to whatever ruff is newest that day — and a ruff release that stabilizes a
+    # to whatever ruff is newest that day, and a ruff release that stabilizes a
     # preview rule turns the lint job red with no change to this repo. That already
     # happened once: `PLR0917` (too many positional arguments) went stable in
     # 0.16.0 and failed a `__init__` that had passed for months. A lint version is
@@ -209,6 +209,6 @@ required-environments = [
 testpaths = ["tests"]
 pythonpath = ["."]
 markers = [
-    "slow: triggers frontend build — exclude from pre-commit with -m 'not slow'",
+    "slow: triggers frontend build (exclude from pre-commit with -m 'not slow')",
     "mjlab: requires the examples extras (mjlab/torch/onnxruntime) and is skipped otherwise",
 ]

@@ -456,7 +456,7 @@ class SceneConfig:
     """The mjlab env config this scene was built from, when it came from a task.
 
     The source every policy on the scene falls back on for its observations, commands,
-    actions and terminations — mjlab keeps all four on the env config, while mjswan puts
+    actions and terminations. mjlab keeps all four on the env config, while mjswan puts
     them on the policy so that one scene can host several. Set automatically by
     :meth:`ProjectHandle.add_scene_mjlab`; ``None`` for a plain
     :meth:`ProjectHandle.add_scene` scene, which then has nothing to derive from and
@@ -546,7 +546,7 @@ class SceneHandle:
                 f"Scene {self._config.name!r} runs at control_dt={scene_dt} s, but the "
                 f"env_cfg passed for this policy implies {policy_dt} s "
                 "(sim.mujoco.timestep * decimation). The control rate is per scene, not "
-                "per policy — put this policy on its own scene."
+                "per policy. Put this policy on its own scene."
             )
         return env_cfg
 
@@ -727,8 +727,8 @@ class SceneHandle:
             source_path: Optional source path for the policy ONNX file.
             config_path: Optional source path for the policy config JSON file.
             env_cfg: mjlab env config to take this policy's unset term sets from,
-                instead of the scene's — for one scene hosting policies trained against
-                different configs. Its control rate must match the scene's
+                instead of the scene's (for one scene hosting policies trained against
+                different configs). Its control rate must match the scene's
                 ``control_dt``, which the scene owns.
             task_id: mjlab task id whose *runner* config supplies the actor's
                 observation group and ``clip_actions``. Defaults to the scene's task.
@@ -891,7 +891,7 @@ class SceneHandle:
         ``config_path``, ``observations``, ``commands``, ``actions``, and
         ``terminations`` are applied identically to every policy fetched from every run,
         and each defaults to the scene's mjlab env config exactly as in
-        :meth:`add_policy` — so for a scene from
+        :meth:`add_policy`, so for a scene from
         :meth:`ProjectHandle.add_scene_mjlab` the run path alone is enough.
 
         Args:
@@ -900,7 +900,7 @@ class SceneHandle:
                 named like one an earlier run already added is skipped with a warning:
                 a run resumed from another repeats the step it stopped at.
             only_latest: If ``False`` (default), fetches all ``model_*.pt``
-                checkpoints and converts each to ONNX via mjlab — requires
+                checkpoints and converts each to ONNX via mjlab. Requires
                 ``mjlab`` and ``torch`` to be installed and ``task_id`` to be
                 provided.  If ``True``, fetches only the ``.onnx`` file from
                 each run (the latest exported checkpoint).
@@ -915,7 +915,7 @@ class SceneHandle:
                 policies.
             env_cfg: mjlab env config the unset term sets below are taken from,
                 instead of the scene's. See :meth:`add_policy`.
-            observations: Observation groups applied to all fetched policies —
+            observations: Observation groups applied to all fetched policies, as
                 a single group (``env_cfg.observations["actor"]``) or a dict of
                 them; see :meth:`add_policy`.
             commands: Command term configurations applied to all fetched policies.
@@ -934,7 +934,7 @@ class SceneHandle:
 
         Returns:
             Flat list of :class:`PolicyHandle` instances across all runs, in the order
-            the runs were provided — **empty when ``only_latest=False``**, since that
+            the runs were provided. **Empty when ``only_latest=False``**, since that
             path defers its ``.pt`` conversion to ``Builder.build`` and the checkpoint
             names are not known until then.
 
@@ -944,7 +944,7 @@ class SceneHandle:
             ImportError: If ``only_latest=False`` and ``wandb``, ``mjlab`` or
                 ``torch`` is not installed. Raised here, not at build time.
 
-        Example — all logged checkpoints from a single run (default):
+        Example with all logged checkpoints from a single run (default):
             ```python
             scene.add_policy_wandb(
                 run_path="my-org/my-project/run-id",
@@ -954,7 +954,7 @@ class SceneHandle:
             )
             ```
 
-        Example — latest checkpoint only:
+        Example with the latest checkpoint only:
             ```python
             scene.add_policy_wandb(
                 run_path="my-org/my-project/run-id",
@@ -964,7 +964,7 @@ class SceneHandle:
             )
             ```
 
-        Example — multiple runs:
+        Example with multiple runs:
             ```python
             scene.add_policy_wandb(
                 run_path=[
@@ -1503,7 +1503,7 @@ class SceneHandle:
     ) -> SplatHandle:
         """Add a Gaussian Splat background to this scene.
 
-        Provide either ``source`` (recommended) or ``url`` — not both.
+        Provide either ``source`` (recommended) or ``url``, not both.
 
         Using ``source`` copies the .spz file into the built application so it
         is served locally, giving you a fully self-contained deployment with no

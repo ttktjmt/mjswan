@@ -2,15 +2,15 @@
 
 Two *different* bounds live here, and confusing them is the whole risk:
 
-- ``ActionTermCfg.clip`` — per-target, on the action term, applied to
+- ``ActionTermCfg.clip``: per-target, on the action term, applied to
   ``raw * scale + offset``.
-- ``clip_actions`` — symmetric, on the *runner* config, applied to the policy's raw
+- ``clip_actions``: symmetric, on the *runner* config, applied to the policy's raw
   output before any term sees it. rsl-rl's ``RslRlVecEnvWrapper.step`` clamps ahead of
   ``env.step``, so mjlab's action manager records the clamped vector and a
   ``last_action`` observation reads the clamped vector.
 
-`ActionTermCfg.clip` was declared on the config and then dropped — `to_dict()` did
-not emit it and the runtime had nowhere to apply it — so a task that set bounds got
+`ActionTermCfg.clip` was declared on the config and then dropped (`to_dict()` did
+not emit it and the runtime had nowhere to apply it), so a task that set bounds got
 none. `clip_actions` was read from the runner config, handed to the export-time
 wrapper, and never written to the bundle, so it got none either. Both invisible,
 because the reference tasks leave both `None`.
@@ -20,7 +20,7 @@ field is easy to get right. *Where* the clamp goes is not: mjlab clamps
 ``raw * scale + offset`` inside ``BaseAction.process_actions`` and only then does
 each kind's ``apply_actions`` run, which for ``joint_position`` subtracts the
 encoder bias. So the final ``ctrl`` sits outside the declared bound by exactly that
-bias — and an implementation that clamped the *target* instead would look perfectly
+bias, and an implementation that clamped the *target* instead would look perfectly
 plausible while being wrong by the bias on every joint.
 
 That is a contract with a dependency rather than with our own code, so it is pinned
@@ -76,7 +76,7 @@ def test_clip_actions_reaches_the_policy_json(tmp_path, minimal_model, minimal_o
 
 
 def test_clip_actions_zero_is_not_dropped(tmp_path, minimal_model, minimal_onnx):
-    """`0.0` pins every action to zero — a real bound, and the one truthiness eats."""
+    """`0.0` pins every action to zero: a real bound, and the one truthiness eats."""
     import json
 
     from mjswan import Builder
@@ -118,7 +118,7 @@ def test_clip_actions_absent_when_unset(tmp_path, minimal_model, minimal_onnx):
 @pytest.mark.mjlab
 def test_rsl_rl_clamps_before_the_env_sees_the_action():
     """Pin that the clamp precedes `env.step`, since that is what puts it ahead of the
-    action manager — and therefore ahead of any `last_action` observation."""
+    action manager, and therefore ahead of any `last_action` observation."""
     pytest.importorskip("mjlab")
     import inspect
 
@@ -172,16 +172,16 @@ def test_mjlab_clamps_the_processed_action_not_the_final_target():
         n = term.action_dim
         # Large enough that every joint hits the ceiling.
         term.process_actions(torch.full((1, n), 1e3))
-        processed = term._processed_actions[0]  # noqa: SLF001 — the value under test
+        processed = term._processed_actions[0]  # noqa: SLF001 (the value under test)
 
         # 1. The clamp applies to `raw * scale + offset`, and `offset` is the default joint
-        #    position, so the processed action pins at the bound — not at `default + bound`.
+        #    position, so the processed action pins at the bound, not at `default + bound`.
         assert torch.allclose(processed, torch.full_like(processed, bound), atol=1e-6)
 
         # 2. The bias is removed after that, so the written value leaves the band by exactly
-        #    the bias — which is what distinguishes the two clamp placements.
+        #    the bias, which is what distinguishes the two clamp placements.
         bias = env.scene[term.cfg.entity_name].data.encoder_bias[
-            :, term._target_ids  # noqa: SLF001 — mirrors mjlab's own apply_actions
+            :, term._target_ids  # noqa: SLF001 (mirrors mjlab's own apply_actions)
         ][0]
         expected_target = processed - bias
         assert torch.allclose(

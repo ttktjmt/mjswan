@@ -1133,7 +1133,7 @@ export class mjswanRuntime {
     }
   }
 
-  // ── playback + commands (driven by the engine's verbs) ──────────────────
+  // playback + commands (driven by the engine's verbs)
   /** Instance-scoped command manager the engine reads/writes and subscribes to. */
   get commands(): CommandManager {
     return this.commandManager;
@@ -1175,7 +1175,7 @@ export class mjswanRuntime {
     if (term?.mode === 'interval') this.setEventOverride(name, { enabled: armed });
   }
 
-  // ── operator overrides of MDP terms ────────────────────────────────────
+  // operator overrides of MDP terms
   /** Control steps since the reset, in seconds: the clock every override's delay runs on. */
   private episodeTime(): number {
     return this.episodeLength * this.timestep * this.decimation;
@@ -1284,7 +1284,7 @@ export class mjswanRuntime {
     void this.stop().then(() => this.applyPendingTriggers());
   }
 
-  // ── pointer interaction ───────────────────────────────────────────────
+  // pointer interaction
 
   getInteractionMode(): InteractionModeId {
     return this.interaction.getMode();
@@ -1321,7 +1321,7 @@ export class mjswanRuntime {
     };
   }
 
-  // ── WebXR ─────────────────────────────────────────────────────────────
+  // WebXR
 
   /** The sessions this device can start. */
   xrSessions(): XrSessionReport[] {
@@ -1514,7 +1514,7 @@ export class mjswanRuntime {
     return this.running;
   }
 
-  // ── camera (spherical, MuJoCo coordinates) ──────────────────────────────
+  // camera (spherical, MuJoCo coordinates)
   /** Read the current camera pose back in spherical MuJoCo coordinates. */
   getCameraView(): CameraView {
     const offset = threeToMjcCoordinate(this.camera.position.clone().sub(this.controls.target));
@@ -1646,8 +1646,7 @@ export class mjswanRuntime {
       if (budget < stepMs) {
         await new Promise((resolve) => setTimeout(resolve, stepMs - budget));
       } else {
-        // Behind schedule: yield anyway, or rAF stops firing and the tab hangs at 100% CPU
-        // (issue #103).
+        // Behind schedule: yield anyway, or rAF stops firing and the tab hangs at 100% CPU.
         await yieldToBrowser();
       }
     }
@@ -2137,7 +2136,7 @@ export class mjswanRuntime {
       };
     };
 
-    // ── Legacy path: no `actions` block, use flat top-level fields ──────────
+    // Legacy path: no `actions` block, use flat top-level fields
     const actionsConfig = config.actions;
     if (!actionsConfig || Object.keys(actionsConfig).length === 0) {
       const controlType = config.control_type ?? 'joint_position';
@@ -2166,7 +2165,7 @@ export class mjswanRuntime {
       );
     }
 
-    // ── Multi-term path: iterate every entry in the `actions` block ─────────
+    // Multi-term path: iterate every entry in the `actions` block
     const results: ManagedActionTerm[] = [];
 
     for (const [termKey, actionTerm] of Object.entries(actionsConfig)) {

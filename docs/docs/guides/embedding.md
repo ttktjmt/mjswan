@@ -45,7 +45,7 @@ After hosting your app ([Deployment](deployment.md)) or publishing it
 </iframe>
 ```
 
-That exact markup produces this — a real motion-tracking policy running in your browser,
+That exact markup produces this, a real motion-tracking policy running in your browser,
 inside this page:
 
 <iframe
@@ -75,7 +75,7 @@ embedded viewer enter VR.
     directive: "frame-ancestors 'self' …". The request has been blocked.
     ```
 
-    mjswan itself never emits that header — a plain `builder.build()` output is frameable
+    mjswan itself never emits that header. A plain `builder.build()` output is frameable
     from anywhere, and so is GitHub Pages. It comes from the host: a Cloudflare Pages
     `_headers` file, an nginx `add_header`, or a dashboard setting. Widen the directive to
     include the origin you are embedding from, or host a copy you control.
@@ -87,7 +87,7 @@ and chrome you mean rather than the first thing in the build:
 
 | Parameter | Effect |
 |---|---|
-| `project` | Select a project by id — its sanitized name, `newton_s_cradle` for `"Newton's Cradle"`. The display name works too; it is sanitized the same way. Defaults to the project marked `default=True`. |
+| `project` | Select a project by id: its sanitized name, `newton_s_cradle` for `"Newton's Cradle"`. The display name works too; it is sanitized the same way. Defaults to the project marked `default=True`. |
 | `scene` | Select a scene by id. |
 | `policy` | Select a policy by id. Defaults to the one marked `default=True`. |
 | `skin` | Select a skin by id. Defaults to the scene's first; `skin=` (empty) opens on none. |
@@ -123,8 +123,8 @@ Smooth turning is easier to aim with than snapping to fixed steps and harder on 
 stomach, which is why the rate is a modest 90° a second at full deflection.
 
 You arrive where the scene's viewer config points its desktop camera, which is beside the
-tracked body by default — not at the world origin, which on a generated terrain is the
-generator's base plane rather than a place to stand. From there the view is yours: it does
+tracked body by default (not at the world origin, which on a generated terrain is the
+generator's base plane rather than a place to stand). From there the view is yours: it does
 not follow the body around, so a robot that walks off walks off and you go after it with
 the stick. Your floor comes from a ray cast straight down at your feet, so you stand on
 the ground at your own height rather than on the headset's idea of z = 0, which is what
@@ -185,8 +185,8 @@ app = builder.build()
 app.launch(height=600)  # inline iframe in Colab; local server elsewhere
 ```
 
-If you need to control the server yourself — a different port, or serving a `dist/` you
-built earlier — the headers are the only subtle part:
+If you need to control the server yourself (a different port, or serving a `dist/` you
+built earlier), the headers are the only subtle part:
 
 ```python
 import http.server
@@ -225,7 +225,7 @@ and
 
 ## npm engine
 
-When you want your own UI — your own play button, your own sliders, your own layout — skip
+When you want your own UI (your own play button, your own sliders, your own layout), skip
 the iframe and drive the engine directly. It renders into any element and never fetches
 anything itself, so you decide where the bytes come from:
 

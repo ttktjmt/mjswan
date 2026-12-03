@@ -38,7 +38,7 @@ LEGACY_NORMALIZED_CKPT = {
     "model_state_dict": {"actor_obs_normalizer._mean": None, "actor.0.weight": None}
 }
 LEGACY_PLAIN_CKPT = {
-    # Only the critic normalizes — the actor's normalizer must stay off.
+    # Only the critic normalizes: the actor's normalizer must stay off.
     "model_state_dict": {"critic_obs_normalizer._mean": None, "actor.0.weight": None}
 }
 

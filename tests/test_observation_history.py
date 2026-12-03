@@ -1,11 +1,11 @@
 """Per-term observation history, dense and sparse.
 
-Layer: L1 (config serialization only — no env, no trace).
+Layer: L1 (config serialization only, no env, no trace).
 
 mjlab stacks each term's frames *before* concatenating the group, so history is a
 per-term property. Two things here are silent when wrong. A history the build
 declares but the runtime cannot read leaves the policy reading one frame where it
-was trained on many — same length only by accident, and no error either side. And a
+was trained on many: same length only by accident, and no error either side. And a
 group carrying per-term history must not fuse: a fused graph emits one
 concatenation, which the runtime could only stack whole, giving step-major order
 where mjlab gives term-major.
@@ -50,7 +50,7 @@ def test_no_history_ships_no_history_keys():
 
 
 def test_sparse_offsets_ship_verbatim():
-    """The offsets are the policy's, not a count — 21 frames back, 6 of them read."""
+    """The offsets are the policy's, not a count: 21 frames back, 6 of them read."""
     entry = _entry(_term(history_steps=(0, 1, 2, 4, 8, 20)))
     assert entry["history_offsets"] == [0, 1, 2, 4, 8, 20]
     # A length alongside them would be a second, conflicting answer.

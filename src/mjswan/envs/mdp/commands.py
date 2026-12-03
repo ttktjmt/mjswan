@@ -81,8 +81,7 @@ def velocity_command(
     )
 
 
-# --- UniformVelocityCommand (mjlab's locomotion tasks, and anything built on them) ---
-
+# UniformVelocityCommand (mjlab's locomotion tasks, and anything built on them)
 # mjlab's `_debug_vis_impl` runs Python every frame, so its drawing is restated as data
 # `core/command/debugViz.ts` reads.
 _ARROW_WIDTH = 0.015  # As mjlab passes to every `add_arrow`.
@@ -152,8 +151,7 @@ register_command(
 )
 
 
-# --- MotionCommand (mjlab's tracking tasks) ---
-
+# MotionCommand (mjlab's tracking tasks)
 #: The fields ``TrackingCommand.getStateField`` serves itself. Any other field a graph
 #: reads off it comes from the selected motion's ``frame_fields``.
 TRACKING_STATE_FIELDS = frozenset(

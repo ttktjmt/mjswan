@@ -2,7 +2,7 @@
  * `RaycastSensor` against the real MuJoCo WASM.
  *
  * mjlab's height scan is the one sensor mjswan has to *recompute* rather than read
- * — its data is ray hits, not a `sensordata` window — so the numbers are only as
+ * (its data is ray hits, not a `sensordata` window), so the numbers are only as
  * good as this file's reproduction of `RayCastSensor._compute_data`. A fake model
  * would only prove the arithmetic agrees with itself; these load the actual WASM
  * and cast into a scene whose geometry gives every distance a known answer.
@@ -120,7 +120,7 @@ describe('RaycastSensor', () => {
 
   it('rotates the pattern with the frame under `base`, but only by yaw under `yaw`', () => {
     // Pitch the body 90° about +y so its local +x points down: `base` tips the pattern
-    // with it, `yaw` keeps the grid level — the reason a height map uses yaw.
+    // with it, `yaw` keeps the grid level, which is why a height map uses yaw.
     const q = Math.SQRT1_2;
     mjData.qpos[3] = q;
     mjData.qpos[4] = 0;

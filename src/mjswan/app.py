@@ -289,7 +289,7 @@ class MjswanApp:
             bind_host = ""
             chosen_port = _find_available_port(bind_host, port)
             if chosen_port != port:
-                print(f"Port {port} unavailable — using port {chosen_port} instead.")
+                print(f"Port {port} unavailable, using port {chosen_port} instead.")
             port = chosen_port
 
             import threading
@@ -313,7 +313,7 @@ class MjswanApp:
 
         chosen_port = _find_available_port(host, port)
         if chosen_port != port:
-            print(f"Port {port} unavailable — using port {chosen_port} instead.")
+            print(f"Port {port} unavailable, using port {chosen_port} instead.")
         port = chosen_port
 
         print(f"Starting server at http://{host}:{port}")

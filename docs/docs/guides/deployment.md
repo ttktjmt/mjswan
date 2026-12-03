@@ -4,17 +4,17 @@ icon: octicons/rocket-16
 
 # Deployment
 
-mjswan produces a fully static site — the output of `builder.build()` can be served from any static host without a backend. This page covers the common hosting options and the configuration that changes between them.
+mjswan produces a fully static site: the output of `builder.build()` can be served from any static host without a backend. This page covers the common hosting options and the configuration that changes between them.
 
 !!! tip "Or skip hosting entirely"
     [`mjswan publish`](publishing.md) uploads a build's data files to mjswan Cloud and hands
-    back a URL — no static host, no `base_path`, no headers to configure.
+    back a URL: no static host, no `base_path`, no headers to configure.
 
 ## The `base_path` setting
 
 When your site lives at the root of a domain (`https://example.com/`), the default `base_path="/"` works without any changes.
 
-When your site lives at a subdirectory — the typical case for GitHub Pages project pages (`https://user.github.io/myrepo/`) — you must tell mjswan about the prefix so asset URLs resolve correctly:
+When your site lives at a subdirectory, the typical case for GitHub Pages project pages (`https://user.github.io/myrepo/`), you must tell mjswan about the prefix so asset URLs resolve correctly:
 
 ```python
 builder = mjswan.Builder(base_path="/myrepo/")
@@ -97,7 +97,7 @@ No `base_path` change is needed when deploying to a Netlify root domain.
 
 ## Cloudflare Pages
 
-Same shape as Netlify, and the same `_headers` file works — mjswan writes one when
+Same shape as Netlify, and the same `_headers` file works: mjswan writes one when
 `mt=True`. Point the project at your repo with build command `python build.py` and build
 output directory `dist`. The
 [GentleHumanoid](https://mjswan-gentlehumanoid.pages.dev/){:target="_blank"} and
@@ -129,9 +129,9 @@ Cross-Origin-Opener-Policy: same-origin
 Cross-Origin-Embedder-Policy: require-corp
 ```
 
-`app.launch()` always sets these on the local dev server. For production hosts, mjswan emits the right artifacts at build time **only when `mt=True`** — without that flag, the steps below are unnecessary.
+`app.launch()` always sets these on the local dev server. For production hosts, mjswan emits the right artifacts at build time **only when `mt=True`**. Without that flag, the steps below are unnecessary.
 
-**Netlify / Cloudflare Pages / Vercel** — when `mt=True`, mjswan writes a `_headers` file inside `dist/`:
+**Netlify / Cloudflare Pages / Vercel**: when `mt=True`, mjswan writes a `_headers` file inside `dist/`:
 
 ```
 /*
@@ -139,9 +139,9 @@ Cross-Origin-Embedder-Policy: require-corp
   Cross-Origin-Embedder-Policy: require-corp
 ```
 
-**GitHub Pages** — does not support custom response headers. When `mt=True`, mjswan ships a `coi-serviceworker.js` that injects the headers client-side. This is handled automatically by the built application and requires no extra configuration.
+**GitHub Pages** does not support custom response headers. When `mt=True`, mjswan ships a `coi-serviceworker.js` that injects the headers client-side. This is handled automatically by the built application and requires no extra configuration.
 
-**Self-hosted / nginx** — add to your server block:
+**Self-hosted / nginx**: add to your server block:
 
 ```nginx
 add_header Cross-Origin-Opener-Policy "same-origin";
@@ -160,13 +160,13 @@ header {
 
 ## Deployment size and the 1 GB GitHub Pages limit
 
-GitHub Pages enforces a 1 GB repository size limit. If your deployment is large (many scenes, large meshes), use `spec=` instead of `model=` in `add_scene()` — the `.mjz` format applies DEFLATE compression and is typically 3–10× smaller than the binary `.mjb`.
+GitHub Pages enforces a 1 GB repository size limit. If your deployment is large (many scenes, large meshes), use `spec=` instead of `model=` in `add_scene()`: the `.mjz` format applies DEFLATE compression and is typically 3–10× smaller than the binary `.mjb`.
 
 ```python
 # Larger output
 project.add_scene(model=mujoco.MjModel.from_xml_path("scene.xml"), name="My Scene")
 
-# Smaller output — prefer this for large deployments
+# Smaller output: prefer this for large deployments
 project.add_scene(spec=mujoco.MjSpec.from_file("scene.xml"), name="My Scene")
 ```
 
@@ -177,7 +177,7 @@ to find what is actually large:
 mjswan info dist
 ```
 
-The traced MDP graphs are negligible by comparison — a whole observation group is typically
+The traced MDP graphs are negligible by comparison: a whole observation group is typically
 a few kilobytes. Meshes, textures, `.onnx` checkpoints and `.spz` splats are what add up.
 For splats specifically, `url=` instead of `source=` keeps the file out of the build
 entirely ([Core Concepts → Splat](../getting-started/core-concepts.md#splat)).

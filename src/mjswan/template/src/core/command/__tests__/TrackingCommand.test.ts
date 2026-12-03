@@ -27,7 +27,7 @@ describe('reanchorBodyPositions', () => {
       [5, 7, 2],
       [s, 0, 0, s],
     );
-    // Anchor lands at (5, 7, 1) — the robot's x/y, the reference's z, so a reader
+    // Anchor lands at (5, 7, 1): the robot's x/y, the reference's z, so a reader
     // that took the robot's z would put the whole skeleton 1 m too high.
     // The +x offset rotates onto +y; the +z offset is untouched by yaw.
     close(relative, [5, 8, 1, 5, 7, 2]);
@@ -43,7 +43,7 @@ describe('reanchorBodyPositions', () => {
 
 /**
  * The `ref_*` look-ahead window, which mjlab's `MotionCommand` has no equivalent of. A
- * wrong window is silent — the policy runs, tracking the wrong part of the clip — so the
+ * wrong window is silent (the policy runs, tracking the wrong part of the clip), so the
  * offset→frame mapping, edge clamping and not-ready fallback are all pinned. No model
  * needed: the reference buffers are the command's own state.
  */

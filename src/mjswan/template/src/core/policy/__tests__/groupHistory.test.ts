@@ -2,8 +2,8 @@
  * `PolicyRunner`'s group-level frame stack: the `{components, history_steps,
  * interleaved}` config shape a hand-authored `policy.json` can declare.
  *
- * Both layouts are the same length, so getting `interleaved` — or the direction the
- * stack grows in — wrong reaches the policy as reordered numbers rather than as a size
+ * Both layouts are the same length, so getting `interleaved` (or the direction the
+ * stack grows in) wrong reaches the policy as reordered numbers rather than as a size
  * error, hence a test per layout and one pinning the size.
  */
 import { describe, expect, it } from 'vitest';

@@ -20,7 +20,8 @@ Development context is kept in two levels: [CONTEXT.md](CONTEXT.md), the codebas
 - Don't reinvent what already exists upstream. Prefer mjlab ([GitHub](https://github.com/mujocolab/mjlab), [local](.venv/lib/python3.12/site-packages/mjlab)) or other dependencies over new boilerplate in mjswan.
 - Keep comments minimal and concise. Only comment the non-obvious *why*, not the *what*. When touching existing comments, strip anything redundant or self-evident.
 - Write in English everywhere: code, comments, docs, commit messages, PRs.
-- No em dashes. Use a comma, a colon, or parentheses.
+- Prose (comments, docstrings, Markdown, the CHANGELOG) follows [context/writing.md](context/writing.md).
+  [tests/test_writing.py](tests/test_writing.py) checks what a script can see.
 
 ## Layout
 

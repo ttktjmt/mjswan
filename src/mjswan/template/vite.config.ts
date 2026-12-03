@@ -51,7 +51,7 @@ function mtPlugin(enabled: boolean): Plugin | null {
       // On Netlify / Cloudflare Pages / Vercel the _headers file is used instead.
       const swScript =
         `<script>\n` +
-        `    /* Register COOP/COEP service worker — required for GitHub Pages hosting */\n` +
+        `    /* Register COOP/COEP service worker, required for GitHub Pages hosting */\n` +
         `    if (!window.crossOriginIsolated && 'serviceWorker' in navigator) {\n` +
         `      document.documentElement.style.display = 'none';\n` +
         `      navigator.serviceWorker.register('coi-serviceworker.js').then(function() {\n` +

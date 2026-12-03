@@ -4,11 +4,11 @@ icon: octicons/file-code-16
 
 # MDP Terms
 
-A policy attached to a scene needs more than an ONNX file — the browser runtime has to
+A policy attached to a scene needs more than an ONNX file: the browser runtime has to
 know which observations to feed in, how to interpret the action, what commands to expose
 in the UI, when to reset the episode, and what to randomize. Those five term sets are the
-policy's **MDP**, and mjswan takes them as Python kwargs on `add_policy()` — or as one
-[`MdpConfig`](../api/core.md#mdpconfig) shared by several policies — using
+policy's **MDP**, and mjswan takes them as Python kwargs on `add_policy()` (or as one
+[`MdpConfig`](../api/core.md#mdpconfig) shared by several policies) using
 [mjlab](https://github.com/mujocolab/mjlab){:target="_blank"}'s own config classes.
 
 This page is the practical reference for those kwargs. For *how* they become browser
@@ -16,7 +16,7 @@ artifacts, see [How the Build Works](how-it-works.md).
 
 !!! tip "You pass mjlab's functions, not mjswan lookalikes"
     mjswan reimplements none of mjlab's observation, termination, or event functions.
-    Pass the real function object — `ObservationTermCfg(func=obs_fns.base_lin_vel)` — and
+    Pass the real function object, `ObservationTermCfg(func=obs_fns.base_lin_vel)`, and
     the build traces it to ONNX. A function you write yourself gets the same treatment.
     There is no registration step and no name table.
 
@@ -47,16 +47,16 @@ full list):
 |---|---|
 | `policy_joint_names` | Joint names in the order the network's actions come out: for an mjlab policy, each action term's joints in the model's joint order, which is not always actuator order (the Unitree G1 differs). Required for browser-side actuator mapping. |
 | `default_joint_pos` | Default pose, one entry per `policy_joint_names`. Used when `use_default_offset=True` on the action term and when an observation subtracts the default pose. |
-| `observations` | A single `ObservationGroupCfg`, mjlab's whole `env_cfg.observations` dict, or a dict keyed by the slot names `in_keys` uses. Prefer one of the first two — see [below](#why-not-a-dict-of-groups). |
+| `observations` | A single `ObservationGroupCfg`, mjlab's whole `env_cfg.observations` dict, or a dict keyed by the slot names `in_keys` uses. Prefer one of the first two (see [below](#why-not-a-dict-of-groups)). |
 | `actions` | `dict[str, ActionTermCfg]` keyed by term name (e.g. `"joint_pos"`). |
 | `commands` | `dict[str, CommandTermConfig]` keyed by policy-visible command name. |
 | `terminations` | `dict[str, TerminationTermCfg]` keyed by termination name. |
-| `events` | `dict[str, EventTermCfg]` keyed by event name, in any mode. Defaults to the scene's events — see [Events](#events). |
-| `mdp` | An [`MdpConfig`](../api/core.md#mdpconfig) carrying all five term sets, shared by every policy handed the same object. Exclusive with the five kwargs above — see [Sharing one MDP](#sharing-one-mdp-between-policies). |
-| `in_keys` / `out_keys` | The network's input and output **slot tables**: `in_keys` for a multi-input network, `out_keys` for a multi-output one whose action is not the first output — see [Multi-input policies](#multi-input-policies). |
-| `policy_num_actions` | Output width for policies whose action count cannot be inferred from `policy_joint_names` — muscle-driven ones, which drive actuators rather than joints. |
+| `events` | `dict[str, EventTermCfg]` keyed by event name, in any mode. Defaults to the scene's events (see [Events](#events)). |
+| `mdp` | An [`MdpConfig`](../api/core.md#mdpconfig) carrying all five term sets, shared by every policy handed the same object. Exclusive with the five kwargs above (see [Sharing one MDP](#sharing-one-mdp-between-policies)). |
+| `in_keys` / `out_keys` | The network's input and output **slot tables**: `in_keys` for a multi-input network, `out_keys` for a multi-output one whose action is not the first output (see [Multi-input policies](#multi-input-policies)). |
+| `policy_num_actions` | Output width for policies whose action count cannot be inferred from `policy_joint_names`: muscle-driven ones, which drive actuators rather than joints. |
 | `encoder_bias` | Optional per-joint bias; the browser writes `processed_action - encoder_bias` to the actuators (mirrors mjlab). |
-| `clip_actions` | Symmetric bound on the raw policy output, applied before any action term, mirroring rsl-rl's `RslRlVecEnvWrapper`. `add_policy_wandb` fills it in from the task's runner config. Not `ActionTermCfg.clip` — see [Actions](#actions). |
+| `clip_actions` | Symmetric bound on the raw policy output, applied before any action term, mirroring rsl-rl's `RslRlVecEnvWrapper`. `add_policy_wandb` fills it in from the task's runner config. Not `ActionTermCfg.clip` (see [Actions](#actions)). |
 | `extras` | Arbitrary JSON payload merged verbatim into the generated policy config. |
 
 ## Defaults from an mjlab env config
@@ -67,15 +67,15 @@ policy from an mjlab task needs none of them spelled out. Pass one to override t
 only; pass `{}` to say the policy genuinely has none. `clip_actions` likewise defaults to
 the task's runner config.
 
-Per-policy `env_cfg=` takes a different config for one policy — in mjlab terms, several
+Per-policy `env_cfg=` takes a different config for one policy: in mjlab terms, several
 env configs sharing one `scene`, since an env has exactly one observation design. Its
 control rate must match the scene's `control_dt`: the runtime derives its physics substep
 count and every timer from one value per scene, so a mismatch raises rather than being
 silently reinterpreted.
 
 A scene from plain `add_scene` has no config to fall back on, so there every field means
-exactly what it says — and it needs a tracing env, see
-[below](#scenes-that-are-not-mjlab-tasks).
+exactly what it says, and it needs a tracing env (see
+[below](#scenes-that-are-not-mjlab-tasks)).
 
 ## Sharing one MDP between policies
 
@@ -101,7 +101,7 @@ for step in (1000, 2000, 3000):
 Identity is by object: two `MdpConfig`s with equal contents are two MDPs. The build writes
 each one once, under `mdp/<mdp-id>/` in the scene directory, and every policy entry points
 at its MDP by id. Passing the five term sets straight to `add_policy` builds an anonymous
-`MdpConfig` for that policy alone, and the MDP takes **that policy's id** — `mdp/walk/`
+`MdpConfig` for that policy alone, and the MDP takes **that policy's id**: `mdp/walk/`
 beside `policy/walk.onnx`. `add_policy_wandb` and `add_policy_hf` each build one per call,
 so the checkpoints a call adds share it; a config shared like that belongs to no single
 policy and is numbered `mdp_0`, `mdp_1`, … in first-use order unless it carries a `name`
@@ -109,12 +109,12 @@ policy and is numbered `mdp_0`, `mdp_1`, … in first-use order unless it carrie
 
 The first policy to use an `MdpConfig` fills its unset fields from the scene's env config
 and adapts mjlab types in place; policies sharing one must agree on `policy_joint_names`
-and on the sidecar blocks that feed the trace (a disagreement fails the build — give the
+and on the sidecar blocks that feed the trace (a disagreement fails the build, so give the
 odd one its own MDP).
 
 ## Observations
 
-A group is an ordered dict of `ObservationTermCfg` — the runtime concatenates term outputs
+A group is an ordered dict of `ObservationTermCfg`: the runtime concatenates term outputs
 in declaration order. Pass the group directly:
 
 ```python
@@ -148,11 +148,11 @@ obs = ObservationGroupCfg(
 | `scale` | Element-wise scale, applied after `clip` (mjlab's order). |
 | `clip` | `(min, max)`, applied before `scale`. |
 | `history_length` | Past frames to stack, **oldest first** (`[x_{t-n+1} … x_t]`), as mjlab's history buffer flattens them. `0` = current frame only. |
-| `history_steps` | Look-back offsets to stack, in the order the policy reads them, instead of a count — `(16, 8, 4, 2, 1, 0)` reaches 17 frames back at a width of 6, and `(0, 1, 2)` is `history_length=3` reversed. Takes precedence over `history_length`. |
+| `history_steps` | Look-back offsets to stack, in the order the policy reads them, instead of a count: `(16, 8, 4, 2, 1, 0)` reaches 17 frames back at a width of 6, and `(0, 1, 2)` is `history_length=3` reversed. Takes precedence over `history_length`. |
 | `history_interleaved` | Isaac-style element-major layout (`[a0_{t-n+1}, …, a0_t, a1_…]`) instead of frame-major. |
 
 Other mjlab fields (`noise`, `delay_*`, `enable_corruption`, `nan_policy`) are accepted
-for config compatibility and ignored — there is no training in the browser.
+for config compatibility and ignored: there is no training in the browser.
 A field that would change the layout is refused instead: the build fails, naming it,
 when an mjlab config sets `flatten_history_dim=False` with history, a `concatenate_dim`
 other than the feature axis, or a field of its own that mjswan does not carry. Reset
@@ -161,11 +161,11 @@ such a field to its default if it does not change the observation.
 !!! note "History disables fusion for its group"
     mjlab stacks a term's history *before* concatenating the group, so a group with any
     per-term history falls back to one graph per term rather than one fused graph. This is
-    correctness, not an oversight — see [Fusion](how-it-works.md#fusion).
+    correctness, not an oversight (see [Fusion](how-it-works.md#fusion)).
 
 ### Why not a dict of groups?
 
-`observations` also accepts `dict[str, ObservationGroupCfg]`, keyed by **slot name** —
+`observations` also accepts `dict[str, ObservationGroupCfg]`, keyed by **slot name**:
 the name the policy's `in_keys` table uses for the tensor that fills one of the network's
 inputs. A policy exported by mjlab has exactly one input, so the dict form buys nothing:
 a lone group lands under `actor`, the default slot, and the network's own tensor name never
@@ -178,8 +178,8 @@ and evaluate them every control step for a value nothing reads.
 
 ### Multi-input policies
 
-A network with several inputs — a proprioceptive group and a command group, plus a
-recurrent carry — needs a **slot table**: `in_keys[i]` names what fills its *i*-th input,
+A network with several inputs (a proprioceptive group and a command group, plus a
+recurrent carry) needs a **slot table**: `in_keys[i]` names what fills its *i*-th input,
 an observation group or a tensor the runtime synthesizes (`is_init`, `adapt_hx`,
 `time_step`). Nothing else records where the synthesized tensors sit relative to the
 groups, so `add_policy` refuses a multi-input network without one and checks the table's
@@ -208,7 +208,7 @@ are the reference pose the clip carries, named so the table lines up.
 
 ### Coming from mjlab
 
-An mjlab `env_cfg.observations` is keyed by *network* name, not by ONNX input name — two
+An mjlab `env_cfg.observations` is keyed by *network* name, not by ONNX input name: two
 namespaces that happen to look alike. Hand the whole thing over and mjswan picks the
 policy's group:
 
@@ -220,7 +220,7 @@ observations = env_cfg.observations["actor"]  # or just the group; same result
 Which group that is comes from the task's **runner** config
 (`rl_cfg.obs_groups["actor"]`), so a task free to name its groups something else still
 resolves correctly; the `"actor"` name is only the fallback when there is no registered
-task to ask. If a task's actor reads *several* groups concatenated, mjswan raises — it
+task to ask. If a task's actor reads *several* groups concatenated, mjswan raises: it
 feeds one vector per ONNX input and cannot join them, and quietly taking the first would
 feed the policy a short observation.
 
@@ -266,7 +266,7 @@ actions = {
 | `RelativeJointPositionActionCfg` | Supported. The target is the measured joint position plus `scale * a`, read every substep; there is no offset. |
 | `JointVelocityActionCfg` | Supported. The target is a velocity actuator's `ctrl`; for a motor the browser applies `damping * (target - qvel)`. |
 | `JointEffortActionCfg` | Supported. |
-| `MuscleActivationActionCfg` | Supported — drives MuJoCo muscle actuators. See [below](#muscle-actuators). |
+| `MuscleActivationActionCfg` | Supported. Drives MuJoCo muscle actuators. See [below](#muscle-actuators). |
 | `CommandJointPositionActionCfg` | mjswan's own. Joint targets from a command rather than the policy. See [below](#joints-a-command-drives). |
 | `TendonLengthActionCfg`, `TendonVelocityActionCfg`, `TendonEffortActionCfg`, `SiteEffortActionCfg` | Exported so mjlab configs import cleanly, but raise `NotImplementedError` at build time. |
 
@@ -425,8 +425,8 @@ number of joints.
 applies the canonical MyoSuite sigmoid `σ(5(scale·a + offset − 0.5))` to map policy outputs
 into excitation in (0, 1); `normalize=False` clips `scale·a + offset` to [0, 1]. The
 semantics mirror `MuscleActionTermCfg.normalize` in myosuite4, and the mjlab adapter
-translates `MyoMuscleActivationActionCfg` — the class every `myo*` mjlab task actually
-uses — to this one.
+translates `MyoMuscleActivationActionCfg` (the class every `myo*` mjlab task actually
+uses) to this one.
 
 Every term's `actuator_names` must resolve to muscle-dyntype actuators in the scene's
 model; the build raises on the first that does not, rather than producing a bundle that
@@ -442,7 +442,7 @@ misbehaves in the browser.
 | mjlab source | `BaseAction.process_actions` | rsl-rl's `RslRlVecEnvWrapper.step` |
 
 `clip_actions` lands ahead of everything, so a `last_action` observation reads the clamped
-vector — matching mjlab, where the wrapper clamps before `env.step` and the action manager
+vector, matching mjlab, where the wrapper clamps before `env.step` and the action manager
 records what it was handed. Every `add_policy*` reads it from the task's runner config
 when mjlab is installed and the task is known; pass it explicitly for a hand-built policy,
 or where mjlab is not installed.
@@ -491,7 +491,7 @@ the [API reference](../api/core.md#register_command).
 
 ## Terminations
 
-Same shape as observations — pass mjlab's own functions:
+Same shape as observations. Pass mjlab's own functions:
 
 ```python
 from mjlab.envs.mdp import terminations as term_fns
@@ -515,7 +515,7 @@ A termination that reads no simulation state fails the build: a constant fires e
 step or never. Terminations in a group fuse into one graph
 emitting a bool *lane* per term, so the manager keeps per-term reset reasons and its
 terminated-vs-truncated split. A group with a single traced term is deliberately left
-unfused — one graph out of one buys no call and costs a wire shape.
+unfused: one graph out of one buys no call and costs a wire shape.
 
 A termination the tracer cannot express fails the build. Registering a hand-written
 TypeScript class with `register_termination` is the escape hatch.
@@ -524,8 +524,8 @@ TypeScript class with `register_termination` is the escape hatch.
 
 Events are the fifth term set, and the one that most obviously belongs to a policy rather
 than a scene: a policy trained with a push expects the push, a policy trained without one
-does not. Pass them like the others — mjlab's own `EventTermCfg`s, in any of the four modes
-(`startup`, `reset`, `interval`, `manual`) — or leave them to default to the scene's
+does not. Pass them like the others, as mjlab's own `EventTermCfg`s in any of the four modes
+(`startup`, `reset`, `interval`, `manual`), or leave them to default to the scene's
 `events` (`add_scene(events=...)` / `set_events`), which is what an mjlab task's
 `env_cfg.events` becomes:
 
@@ -628,8 +628,8 @@ real functions. So `observations=` remains yours to supply.
 ## Legacy: passing a JSON file via `config_path=`
 
 `add_policy(config_path="policy.json")` still accepts a JSON sidecar for the checkpoint's
-own defaults — `policy_joint_names`, `default_joint_pos`, an `actions` block carrying PD
-gains — as an exporter might write it. mjswan merges it into the policy's manifest entry at
+own defaults (`policy_joint_names`, `default_joint_pos`, an `actions` block carrying PD
+gains) as an exporter might write it. mjswan merges it into the policy's manifest entry at
 build time, Python-side fields winning; the build's output is `manifest.json` alone, and no
 per-policy JSON is written. A sidecar's `onnx` block, and any `in_keys` / `out_keys` in it,
 are ignored with a warning: the slot tables are declared on `add_policy`, where they are

@@ -270,7 +270,7 @@ class TestMotionResetFrame:
 class TestVelocityViz:
     """The drawing restated from mjlab's `_debug_vis_impl`, pinned against its source.
 
-    A drift in scale, axis, or source field still draws a plausible arrow — pointing
+    A drift in scale, axis, or source field still draws a plausible arrow, pointing
     at the wrong thing.
     """
 

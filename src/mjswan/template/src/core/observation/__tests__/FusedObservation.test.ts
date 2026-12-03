@@ -86,7 +86,7 @@ describe('FusedObservation', () => {
 
     const out = await term.compute({} as never);
     expect(Array.from(out)).toEqual([1, 2, 3, 4, 5, 6]);
-    // One run for the whole group — the point of fusing.
+    // One run for the whole group: the point of fusing.
     expect(session.calls.length).toBe(1);
     expect(Object.keys(session.calls[0]).sort()).toEqual([
       'native__actions',
@@ -167,7 +167,7 @@ describe('FusedObservation', () => {
 
   it('refuses to build when a native command input names no command term', () => {
     // A fused group's output *is* the policy's input vector, so an unbound command input
-    // is a zero block at a known offset — as silent as the missing graph this throws for.
+    // is a zero block at a known offset, as silent as the missing graph this throws for.
     const session = new FakeSession(() => new Float32Array(6));
     const config: FusedObservationConfig = {
       ...CFG,

@@ -19,7 +19,7 @@ class TerminationBinding:
             ``Terminations`` registry resolves.
         defaults: Default parameters merged into the JSON config entry.
         ts_src: Absolute path to the ``.ts`` file exporting ``ts_name``, injected into
-            the bundle at build time. Required — mjswan ships no built-in TS classes,
+            the bundle at build time. Required: mjswan ships no built-in TS classes,
             so without it the build fails.
     """
 

@@ -19,7 +19,7 @@ describe('IntervalTrigger', () => {
     const t = new IntervalTrigger({ intervalRangeS: [1.0, 1.0] }, new SeededRng(1));
     let fired = 0;
     // dt=0.25 is exact in binary, so 3.0s against a 1.0s interval fires exactly 3 times.
-    // dt=0.1 would accumulate ~1e-16 and land a tick later — see the drift test below.
+    // dt=0.1 would accumulate ~1e-16 and land a tick later (see the drift test below).
     for (let i = 0; i < 12; i++) if (t.tick(0.25)) fired++;
     expect(fired).toBe(3);
   });

@@ -10,7 +10,7 @@
  *
  * How a bone enters depends on what it has to do:
  *
- * - `grip` bones — the palm and the five fingertips — carry load, so each is a mocap
+ * - `grip` bones (the palm and the five fingertips) carry load, so each is a mocap
  *   target plus a dynamic capsule welded to it. MuJoCo takes contact velocity from body
  *   velocity and a teleported mocap body has none, so a bare mocap bone can push but
  *   never hold: a squeezed object slides straight out of it.
@@ -88,8 +88,8 @@ const PALM_MASS = 0.15;
 
 /**
  * The hand collides with the scene but never with itself: two adjacent bones share a
- * joint, so their caps always overlap, and a mocap wall — immovable, and with no velocity
- * for the solver to work from — shoves the dynamic grip capsule beside it out of its
+ * joint, so their caps always overlap, and a mocap wall (immovable, and with no velocity
+ * for the solver to work from) shoves the dynamic grip capsule beside it out of its
  * weld, leaving the fingertips 78 degrees off their bones on a flat hand held still.
  *
  * MuJoCo pairs two geoms when `(contype1 & conaffinity2) || (contype2 & conaffinity1)`:

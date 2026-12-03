@@ -6,10 +6,10 @@ icon: octicons/arrow-switch-16
 
 [mjlab](https://github.com/mujocolab/mjlab){:target="_blank"} is a GPU-accelerated
 reinforcement learning framework built on MuJoCo Warp. mjswan can visualize mjlab tasks
-directly — there is no need to export or convert anything.
+directly: there is no need to export or convert anything.
 
 An mjlab scene is not just a model: it carries the task's viewer, events, terrain, control
-rate, and — for any policy attached to it — the whole MDP layer. It also supplies the live
+rate, and (for any policy attached to it) the whole MDP layer. It also supplies the live
 environment that [ONNX tracing](how-it-works.md) needs, so everything on this page works
 without a single `set_trace_env` or `control_dt` of your own.
 
@@ -53,7 +53,7 @@ Each attached policy configures itself from the task: its observations, commands
 
 When you need multiple scenes (one per task) or want to mix mjlab tasks with hand-written scenes, use `add_scene_mjlab(task_id)` on a `ProjectHandle`. It loads the task's MuJoCo spec, applies the task's `viewer` / `events` / terrain data (spawning the single env on a random flat patch when the terrain has one), and returns a normal `SceneHandle`.
 
-mjlab registers two configs per task — `env_cfg` (training) and `play_env_cfg` — and `play` selects between them, as its own `load_env_cfg` does. mjswan defaults to **play**, the opposite of mjlab, because that default serves training scripts and this is a playback tool: the training config sets `episode_length_s` to 10–20 s, which mjswan turns into the browser's `time_out` termination, so a viewer built from it resets the robot every few seconds. Pass `play=False` if you want training-time conditions.
+mjlab registers two configs per task: `env_cfg` (training) and `play_env_cfg`. `play` selects between them, as its own `load_env_cfg` does. mjswan defaults to **play**, the opposite of mjlab, because that default serves training scripts and this is a playback tool: the training config sets `episode_length_s` to 10–20 s, which mjswan turns into the browser's `time_out` termination, so a viewer built from it resets the robot every few seconds. Pass `play=False` if you want training-time conditions.
 
 ```python
 import mjswan
@@ -84,11 +84,11 @@ scene.add_policy_wandb("<entity>/<project>/<run_id>")
 builder.build().launch()
 ```
 
-The scene keeps the `env_cfg` it was built from, and every policy added to it defaults its observations, commands, actions and terminations to that config — so the run path is all you need. `task_id` also defaults to the scene's task.
+The scene keeps the `env_cfg` it was built from, and every policy added to it defaults its observations, commands, actions and terminations to that config, so the run path is all you need. `task_id` also defaults to the scene's task.
 
 ### Tracking tasks
 
-mjlab registers its tracking tasks with `commands["motion"].motion_file = ""` for the caller to fill in, but you do not have to: `add_policy_wandb` fetches the run's clip, the builder writes it into the bundle, and the tracing env — constructed at build time, not when the scene is added — reads it from there. So a tracking task is the same two lines as any other:
+mjlab registers its tracking tasks with `commands["motion"].motion_file = ""` for the caller to fill in, but you do not have to: `add_policy_wandb` fetches the run's clip, the builder writes it into the bundle, and the tracing env (constructed at build time, not when the scene is added) reads it from there. So a tracking task is the same two lines as any other:
 
 ```python
 scene = project.add_scene_mjlab("Mjlab-Tracking-Flat-Unitree-G1")
@@ -101,14 +101,14 @@ Each distinct clip is written once per scene and shared by every policy that use
 
 ### Editing the config first
 
-To change anything else about the task, load the config, edit it, and pass it to `add_scene_mjlab` — the policies then inherit your edited version, because the scene holds the same object:
+To change anything else about the task, load the config, edit it, and pass it to `add_scene_mjlab`. The policies then inherit your edited version, because the scene holds the same object:
 
 ```python
 from mjlab.tasks.registry import load_env_cfg
 
 task_id = "Mjlab-Tracking-Flat-Unitree-G1"
 # `play=True` here, not on `add_scene_mjlab`: `env_cfg` *is* one of the two configs, so
-# there is nothing left for `play` to select — passing both raises.
+# there is nothing left for `play` to select. Passing both raises.
 env_cfg = load_env_cfg(task_id, play=True)
 env_cfg.terminations.pop("anchor_ori")
 
@@ -129,15 +129,15 @@ scene.add_policy_wandb(
 )
 ```
 
-mjswan adapts mjlab config classes automatically. `observations` also accepts the task's whole `env_cfg.observations` dict or a single group — see [MDP Terms](policy-config.md), which explains why the key matters.
+mjswan adapts mjlab config classes automatically. `observations` also accepts the task's whole `env_cfg.observations` dict or a single group. See [MDP Terms](policy-config.md), which explains why the key matters.
 
 `add_policy_wandb` accepts a `list[str]` for the run path if you want to bundle checkpoints from multiple runs together, such as a run and its resumptions: a `model_<step>` an earlier run in the list already added is skipped with a warning, since a resumed run first saves the step it stopped at. The latest checkpoint (highest training step) is marked as the default unless the scene already has one, and a later `add_policy(..., default=True)` takes over from it.
 
-If you only want the exported `.onnx` artifact (skipping the `.pt → .onnx` conversion), pass `only_latest=True` — `task_id` is then optional.
+If you only want the exported `.onnx` artifact (skipping the `.pt → .onnx` conversion), pass `only_latest=True`. `task_id` is then optional.
 
 ## 3. Full manual form
 
-For a model-only viewer of an mjlab task — no policy, no MDP layer — you can go through
+For a model-only viewer of an mjlab task (no policy, no MDP layer), you can go through
 mjlab's own `Scene` and hand the `MjSpec` to plain `add_scene`:
 
 ```python
@@ -163,9 +163,9 @@ builder.build().launch()
 
 !!! warning "This drops everything except the model"
     A scene built this way has no task attached, so it gets no viewer config, no events, no
-    terrain spawning, no `control_dt`, and no tracing environment — and its policies inherit
-    no term-set defaults. To customise a task *and* keep all of that, edit the config and
-    pass it to `add_scene_mjlab(task_id, env_cfg=...)` as shown
+    terrain spawning, no `control_dt`, and no tracing environment. Its policies inherit no
+    term-set defaults either. To customise a task *and* keep all of that, edit the config
+    and pass it to `add_scene_mjlab(task_id, env_cfg=...)` as shown
     [above](#editing-the-config-first). Reach for this form only when you genuinely want
     just the geometry.
 
@@ -200,5 +200,5 @@ textures and shadows are read as mujoco_warp reads them, whatever the scene's
 [graphics settings](../api/core.md#viewerconfig). `depth`
 and `segmentation` are not rendered yet, and an orthographic camera is refused.
 
-Rewards, curricula, metrics and recorders are training-only and simply ignored — mjswan is
+Rewards, curricula, metrics and recorders are training-only and simply ignored: mjswan is
 a playback tool, so they never reach the bundle.

@@ -55,8 +55,8 @@ class SliderConfig:
     enabled_when: str | None = None
     """Optional input name in the same command group that enables this slider."""
     adjustable_range: SliderRangeConfig | None = None
-    """Optional companion slider rescaling this one's reach — see
-    :class:`SliderRangeConfig`. Symmetric around zero."""
+    """Optional companion slider rescaling this one's reach (see
+    :class:`SliderRangeConfig`). Symmetric around zero."""
 
     @property
     def min(self) -> float:
@@ -178,15 +178,15 @@ class CommandTermConfig:
     params: dict[str, Any] = field(default_factory=dict)
     ui: CommandUiConfig | None = None
     pending_trace: PendingCommandTrace | None = None
-    """When set, this term is not yet resolved — see :class:`PendingCommandTrace`."""
+    """When set, this term is not yet resolved (see :class:`PendingCommandTrace`)."""
     pending_reset_trace: PendingResetTrace | None = None
-    """A native term's reset-time graph, not yet traced — see :class:`PendingResetTrace`."""
+    """A native term's reset-time graph, not yet traced (see :class:`PendingResetTrace`)."""
 
     def to_dict(self) -> dict[str, Any]:
         if self.pending_trace is not None or self.pending_reset_trace is not None:
             raise TypeError(
-                f"CommandTermConfig({self.term_name!r}) is pending ONNX trace — "
-                "use mjswan.build.mdp.serialize_command(name, cfg, env, out_dir) "
+                f"CommandTermConfig({self.term_name!r}) is pending ONNX trace. "
+                "Use mjswan.build.mdp.serialize_command(name, cfg, env, out_dir) "
                 "instead of to_dict() directly (the Builder does this automatically)."
             )
         data = {"name": self.term_name, **self.params}
@@ -200,7 +200,7 @@ class PendingResetTrace:
     """A reset-time graph a *native* command term applies.
 
     A native command can still have randomization that is term math rather than a data
-    lookup — ``MotionCommand``'s reference-state jitter, say — which traces exactly like
+    lookup (``MotionCommand``'s reference-state jitter, say), which traces exactly like
     a reset Event while the class itself stays native.
     """
 

@@ -33,8 +33,6 @@ from mjswan.cloud.auth import (
     save_credentials,
 )
 
-# ── Fakes / fixtures ──────────────────────────────────────────────────────────
-
 
 @pytest.fixture(autouse=True)
 def _isolated_config(tmp_path, monkeypatch):
@@ -99,7 +97,7 @@ class FakeAuthTransport(AuthTransport):
         return _Response(200, json.dumps(self._user_obj()).encode())
 
 
-# ── AuthTransport User-Agent (Cloudflare 1010 guard) ────────────────────────
+# AuthTransport User-Agent (Cloudflare 1010 guard)
 
 
 class TestAuthTransportUserAgent:
@@ -129,9 +127,6 @@ class TestAuthTransportUserAgent:
         t.post_json("https://x/auth/v1/token", {}, {"apikey": "k"})
         t.get("https://x/auth/v1/user", {"apikey": "k"})
         assert seen == [USER_AGENT, USER_AGENT]
-
-
-# ── PKCE ────────────────────────────────────────────────────────────────────
 
 
 class TestPkce:
@@ -167,9 +162,6 @@ class TestSupabaseConfig:
         monkeypatch.setattr(auth, "DEFAULT_SUPABASE_PUBLISHABLE_KEY", "")
         with pytest.raises(AuthError, match="publishable key"):
             auth.supabase_publishable_key()
-
-
-# ── Credential storage ──────────────────────────────────────────────────────
 
 
 class TestCredentialStorage:
@@ -209,9 +201,6 @@ class TestCredentialStorage:
         assert credentials_path() == tmp_path / "xdg" / "mjswan" / "credentials.json"
 
 
-# ── Expiry / refresh ──────────────────────────────────────────────────────────
-
-
 class TestExpiryAndRefresh:
     def test_is_expired_within_skew(self):
         assert Credentials("a", "r", expires_at=time.time() + 10).is_expired()
@@ -237,9 +226,6 @@ class TestExpiryAndRefresh:
             refresh_credentials(old, transport)
 
 
-# ── current_access_token (precedence + auto-refresh) ────────────────────────
-
-
 class TestCurrentAccessToken:
     def test_none_when_logged_out(self):
         assert current_access_token() is None
@@ -257,9 +243,6 @@ class TestCurrentAccessToken:
         assert len(transport.calls) == 1
 
 
-# ── login flow (token exchange; loopback callback faked) ────────────────────
-
-
 def _fake_server_factory(*, code=None, error=None):
     """An HTTPServer stand-in whose `handle_request` injects a callback result.
 
@@ -273,7 +256,7 @@ def _fake_server_factory(*, code=None, error=None):
             self.result = auth._CallbackResult()
             self.timeout = 0
 
-        def handle_request(self):  # the thread target — returns immediately
+        def handle_request(self):  # the thread target: returns immediately
             self.result.code = code
             self.result.error = error
 
@@ -316,9 +299,6 @@ class TestLoginExchange:
             auth.login(open_browser=False, transport=FakeAuthTransport(), timeout=1)
 
 
-# ── resolve_token integration ─────────────────────────────────────────────
-
-
 class TestResolveTokenWithStoredSession:
     def test_falls_back_to_stored_session(self, monkeypatch):
         from mjswan.cloud.publish import resolve_token
@@ -340,9 +320,6 @@ class TestResolveTokenWithStoredSession:
         monkeypatch.delenv("MJSWAN_TOKEN", raising=False)
         with pytest.raises(PublishError, match="mjswan login"):
             resolve_token(None)
-
-
-# ── login / logout CLI ────────────────────────────────────────────────────
 
 
 class TestAuthCli:
@@ -391,9 +368,6 @@ class TestAuthCli:
         result = self._runner().invoke(app, ["logout"])
         assert result.exit_code == 0
         assert "Not logged in" in result.output
-
-
-# ── username extraction + identity (whoami) ───────────────────────────────
 
 
 class TestIdentity:

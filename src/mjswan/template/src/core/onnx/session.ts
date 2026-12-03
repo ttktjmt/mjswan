@@ -1,6 +1,6 @@
 /**
  * The one place that talks to `onnxruntime-web`, kept minimal so a term handler stays
- * testable with a fake — no ORT, browser or WASM.
+ * testable with a fake: no ORT, browser or WASM.
  */
 import type * as ort from 'onnxruntime-web/wasm';
 
@@ -11,7 +11,7 @@ import type { ModelElements } from './slotReader/model';
 /** Minimal ORT-Web surface a command/event handler needs. */
 export interface OnnxSession {
   run(feeds: Record<string, OnnxTensorLike>): Promise<Record<string, OnnxTensorLike>>;
-  /** The graph's input names, when the session knows them — see {@link declaredFeeds}. */
+  /** The graph's input names, when the session knows them. See {@link declaredFeeds}. */
   readonly inputNames?: readonly string[];
   /** Free the backing WASM memory. */
   release?(): Promise<void>;
@@ -29,7 +29,7 @@ export interface OnnxTensorLike {
  * `action`, or `model`.
  *
  * `input` is the graph input name, build-supplied because sensor and command names
- * carry dots the build folds to identifiers — not reproducible here. `shape` is the
+ * carry dots the build folds to identifiers (not reproducible here). `shape` is the
  * traced shape, batch axis included, since a slot reader hands back a flat array.
  */
 export interface OnnxInputSlot extends ModelElements {
@@ -67,7 +67,7 @@ export function slotInputName(slot: OnnxInputSlot): string {
 /**
  * The dims to feed a slot's flat value as. Not every field is rank 2 (`site_pos_w` is
  * `(batch, sites, 3)`) and ORT rejects a rank mismatch, so the traced shape wins, batch
- * pinned to 1 — except where it disagrees with the actual element count.
+ * pinned to 1, except where it disagrees with the actual element count.
  */
 export function slotDims(slot: OnnxInputSlot, length: number): number[] {
   const shape = slot.shape;
@@ -112,8 +112,8 @@ export function buildFeeds(
 /**
  * `feeds` less anything the graph does not declare.
  *
- * The export prunes an input the body never reads — a term that draws nothing has no
- * `rand` — and ORT rejects a feed it cannot place. Callers assemble everything they
+ * The export prunes an input the body never reads (a term that draws nothing has no
+ * `rand`), and ORT rejects a feed it cannot place. Callers assemble everything they
  * *might* owe; this drops the rest. A session not reporting its inputs is fed unchanged.
  */
 export function declaredFeeds(
@@ -133,7 +133,7 @@ export function declaredFeeds(
 function toOrtTensor(t: OnnxTensorLike): ort.Tensor {
   const { Tensor } = getOrt();
   if (t.data instanceof Uint8Array) {
-    // ORT's 'bool' dtype takes a Uint8Array of 0/1 — a direct pass-through.
+    // ORT's 'bool' dtype takes a Uint8Array of 0/1: a direct pass-through.
     return new Tensor('bool', t.data, t.dims);
   }
   if (t.data instanceof BigInt64Array) {

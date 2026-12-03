@@ -12,8 +12,8 @@ export type WriteKind = 'joint_state' | 'root_pose' | 'root_velocity' | 'root_ve
 
 export interface WriteTarget {
   kind: WriteKind;
-  /** Entity the write applies to. One term may write several — mjlab resolves each
-   * entity's own addresses — and the model's first free joint is not always the one. */
+  /** Entity the write applies to. One term may write several (mjlab resolves each
+   * entity's own addresses), and the model's first free joint is not always the one. */
   entity?: string | null;
   fields: string[];
   /** Graph outputs holding `fields`, in the same order. Absent in bundles built before
@@ -52,7 +52,7 @@ export function findFreeJoint(mjModel: MjModel): number {
  * Which of `entity`'s joints a write reaches, by mjlab's rule: it resolves an entity's
  * addresses from that entity's own spec joints, whose names it namespaces `entity/…`.
  *
- * An unprefixed model is a single-entity scene, where every joint is the entity's — the
+ * An unprefixed model is a single-entity scene, where every joint is the entity's: the
  * hand-built scenes mjswan also serves. A *prefixed* model with no such entity owns
  * nothing the write belongs to, so it gets nothing: mjlab would raise on the scene
  * lookup, and landing on another entity is how a thrown ball launches the robot.
@@ -80,7 +80,7 @@ export function findEntityFreeJoint(mjModel: MjModel, entity?: string | null): n
 
 /**
  * What `joint_ids` indexes: the entity's 1-DoF joints in model order, as mjlab's
- * `Entity.joint_names` lists them. The model's own joint list is not the same — it
+ * `Entity.joint_names` lists them. The model's own joint list is not the same: it
  * includes the free joint, whose `qpos[0]` is the root's x, not an angle.
  */
 function entityJointIds(mjModel: MjModel, entity: string | null | undefined): number[] {
@@ -198,7 +198,7 @@ function writeRootPose(
   return true;
 }
 
-/** Rotate `v` by the conjugate of the (w, x, y, z) quaternion `q` — mjlab's `quat_apply_inverse`. */
+/** Rotate `v` by the conjugate of the (w, x, y, z) quaternion `q` (mjlab's `quat_apply_inverse`). */
 function rotateByQuatInverse(
   q: ArrayLike<number>,
   qAdr: number,
@@ -245,7 +245,7 @@ function writeRootVelocity(
   if (j < 0) return false;
   // A free joint's qvel holds world-frame linear and *body*-frame angular velocity, while
   // the term wrote both in the world frame, as mjlab's `write_root_velocity` takes them.
-  // The quaternion comes from qpos, so a pose written first is the one used — mjlab's
+  // The quaternion comes from qpos, so a pose written first is the one used: mjlab's
   // order too, and what `write_root_state_to_sim` splits into.
   const angB = rotateByQuatInverse(mjData.qpos, mjModel.jnt_qposadr[j] + 3, velocity, 3);
   const adr = mjModel.jnt_dofadr[j];

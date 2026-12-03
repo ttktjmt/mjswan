@@ -306,7 +306,7 @@ describe('FusedTermination', () => {
   });
 
   it('keeps the truncation split per lane', async () => {
-    // `time_out` truncates while its neighbour does not — a single OR would lose that.
+    // `time_out` truncates while its neighbour does not: a single OR would lose that.
     const session = laneSession([0, 0, 0, 1]);
     const manager = new TerminationManager({ __fused__: FUSED } as never, {}, runner, {
       onnxSessions: { get: () => session } as never,

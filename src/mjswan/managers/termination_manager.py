@@ -58,7 +58,7 @@ class TerminationTermCfg:
             return self._to_dict_legacy()
         raise TypeError(
             f"TerminationTermCfg.to_dict() cannot serialize a plain callable "
-            f"func ({self.func!r}) — it must be traced to ONNX against a live "
+            f"func ({self.func!r}): it must be traced to ONNX against a live "
             f"env. Use mjswan.build.mdp.serialize_termination(cfg, env, "
             f"out_dir) instead (the Builder does this automatically)."
         )

@@ -26,7 +26,7 @@ export interface ModelFieldDrConfig {
   /** `mjModel` field to perturb, e.g. `geom_friction`. */
   field: string;
   entity_type: 'geom' | 'body' | 'site';
-  /** Model names of the elements to perturb — ids differ between build and browser. */
+  /** Model names of the elements to perturb: ids differ between build and browser. */
   entity_names: string[];
   /** Axis index → `[lo, hi]`. Only these axes are written. */
   axis_ranges: Record<string, [number, number]>;
@@ -41,7 +41,7 @@ export interface ModelFieldDrConfig {
   recompute_bounds?: boolean;
 }
 
-/** `mjtGeom` values whose bounds follow from `geom_size` — mjlab's supported set. */
+/** `mjtGeom` values whose bounds follow from `geom_size` (mjlab's supported set). */
 const GEOM_SPHERE = 2;
 const GEOM_CAPSULE = 3;
 const GEOM_ELLIPSOID = 4;
@@ -171,7 +171,7 @@ export function applyModelFieldDr(
 
 /**
  * `geom_rbound` and `geom_aabb` from the sizes just written, as
- * `dr.geom_size._recompute_geom_bounds` computes them — without it a grown geom keeps its
+ * `dr.geom_size._recompute_geom_bounds` computes them. Without it a grown geom keeps its
  * compiled bound and stops colliding at its own surface. `geom_aabb` is `(ngeom, 2, 3)`,
  * centre then half-size, and a primitive's centre stays at its origin.
  */

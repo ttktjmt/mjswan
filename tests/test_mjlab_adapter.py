@@ -38,9 +38,7 @@ from mjswan.mjlab import (
     traced_actuator_cfgs,
 )
 
-# ---------------------------------------------------------------------------
-# Fake mjlab types — classes whose __module__ starts with "mjlab"
-# ---------------------------------------------------------------------------
+# Fake mjlab types: classes whose __module__ starts with "mjlab"
 
 
 def _make_mjlab_class(class_name: str, **defaults: Any) -> type:
@@ -149,11 +147,6 @@ FakeMjlabMotionCommandCfg = _make_mjlab_class(
     body_names=("pelvis", "torso_link"),
     entity_name="robot",
 )
-
-
-# ===================================================================
-# Tests: Observations
-# ===================================================================
 
 
 class TestAdaptObservations:
@@ -349,7 +342,7 @@ class TestObservationGroupKey:
         with pytest.warns(RuntimeWarning, match="critic"):
             result = adapt_observations({"policy": actor, "critic": critic})
 
-        # mjlab exports only the actor, so a critic group has no input to feed — leaving
+        # mjlab exports only the actor, so a critic group has no input to feed. Leaving
         # it in would trace it, bundle it, and evaluate it every control step for nothing.
         assert result == {"policy": actor}
 
@@ -462,7 +455,7 @@ class TestMjlabGroupDictSelection:
     def test_concatenated_groups_are_refused_not_truncated(self):
         # rsl-rl lets one network read several groups concatenated. mjswan feeds one vector
         # per input, so silently taking the first would mean a short observation and a
-        # policy fed garbage — the one case that has to be loud.
+        # policy fed garbage: the one case that has to be loud.
         with pytest.raises(ValueError, match="cannot concatenate"):
             adapt_observations(
                 {
@@ -582,11 +575,6 @@ class TestCameraGroups:
         assert camera_groups({"actor": group}, None) == frozenset()
 
 
-# ===================================================================
-# Tests: Terminations
-# ===================================================================
-
-
 class TestAdaptTerminations:
     def test_none_passthrough(self):
         assert adapt_terminations(None) is None
@@ -647,11 +635,6 @@ class TestAdaptTerminations:
         result = adapt_terminations({"x": mjlab_cfg})
         assert result is not None
         assert result["x"].func is mjlab_func
-
-
-# ===================================================================
-# Tests: Actions
-# ===================================================================
 
 
 def _forked_joint_position_cfg() -> type:
@@ -944,11 +927,6 @@ class TestAdaptCommands:
         assert isinstance(result["torque"], JointEffortActionCfg)
 
 
-# ===================================================================
-# Tests: the actuators whose torque law the build traces
-# ===================================================================
-
-
 def _env_cfg_with(*actuators: Any, entity: str = "robot") -> Any:
     entity_cfg = SimpleNamespace(articulation=SimpleNamespace(actuators=actuators))
     return SimpleNamespace(scene=SimpleNamespace(entities={entity: entity_cfg}))
@@ -1134,17 +1112,12 @@ class TestUnsupportedMjlabActions:
         assert adapted == {}
 
 
-# ===================================================================
-# Tests: End-to-end serialization after adaptation
-# ===================================================================
-
-
 class TestAdaptedSerialization:
     """Ensure adapted plain-callable terms defer to ONNX tracing."""
 
     def test_adapted_obs_to_dict_requires_tracing(self):
         # A plain-callable func (mjlab's own, resolved by the adapter with no mirror lookup)
-        # cannot be serialized via to_dict()/to_list() directly — it must be traced to ONNX
+        # cannot be serialized via to_dict()/to_list() directly. It must be traced to ONNX
         # against a live env at build time (mjswan.build.mdp.serialize_observation_group).
         mjlab_func = _make_mjlab_obs_func("last_action")
         mjlab_term = FakeMjlabObsTermCfg(func=mjlab_func)
@@ -1181,11 +1154,6 @@ class TestAdaptedSerialization:
         assert d["scale"] == {"hip": 0.5, "knee": 0.3}
         assert d["stiffness"] == 40.0
         assert d["damping"] == 2.5
-
-
-# ---------------------------------------------------------------------------
-# Muscle action adaptation: MyoMuscleActivationActionCfg → MuscleActivationActionCfg
-# ---------------------------------------------------------------------------
 
 
 class TestMuscleActionAdaptation:
@@ -1283,15 +1251,10 @@ class TestMuscleActionAdaptation:
         assert "muscles" in result
 
 
-# ===================================================================
-# Tests: mjlab runner config (rl_cfg) — the two fields playback needs
-# ===================================================================
-
-
 class TestResolveRunnerDefaults:
     """`obs_groups` and `clip_actions` live on the *runner* config, not the env config.
 
-    Everything else on it is training-only or already inside the exported ONNX — rsl-rl
+    Everything else on it is training-only or already inside the exported ONNX: rsl-rl
     bakes the observation normalizer into the graph ahead of the MLP, so playback does
     not have to reproduce it.
     """
@@ -1354,7 +1317,7 @@ class TestResolveRunnerDefaults:
     def test_against_a_real_mjlab_task(self):
         """Pin the shape against mjlab itself, since this reads its config directly."""
         pytest.importorskip("mjlab")
-        import mjlab.tasks  # noqa: F401 — populates the registry
+        import mjlab.tasks  # noqa: F401 (populates the registry)
 
         result = resolve_runner_defaults("Mjlab-Velocity-Flat-Unitree-G1")
         # mjlab's default is `{"actor": ("actor",), "critic": ("critic",)}`; if upstream
@@ -1362,9 +1325,7 @@ class TestResolveRunnerDefaults:
         assert result.obs_groups["actor"] == ("actor",)
 
 
-# ---------------------------------------------------------------------------
 # A non-default field the adapter would drop fails the build
-# ---------------------------------------------------------------------------
 
 
 @dataclass
@@ -1478,9 +1439,7 @@ class TestRefuseDroppedFields:
         assert adapt_observations({"actor": group}) is not None
 
 
-# ---------------------------------------------------------------------------
 # A term or group set to None is switched off, as mjlab's managers treat it
-# ---------------------------------------------------------------------------
 
 
 class TestNoneEntriesAreSkipped:

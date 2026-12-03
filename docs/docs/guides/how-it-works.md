@@ -4,8 +4,8 @@ icon: octicons/cpu-16
 
 # How the Build Works
 
-A mjswan app has no server. Everything the browser needs — the model, the policy
-network, and the MDP logic that surrounds it — is compiled into static files at build
+A mjswan app has no server. Everything the browser needs (the model, the policy
+network, and the MDP logic that surrounds it) is compiled into static files at build
 time. This page explains what `builder.build()` produces and why, so that error messages
 and artifact layouts read as intentional rather than mysterious.
 
@@ -46,7 +46,7 @@ ObservationGroupCfg(
 )
 ```
 
-A term you write yourself is treated identically — same signature, same treatment, no
+A term you write yourself is treated identically: same signature, same treatment, no
 registration step.
 
 **Nothing is silently dropped.** A term the tracer cannot express fails the build and
@@ -58,7 +58,7 @@ build.
 **Numbers are verified, not assumed.** A parity harness steps the real mjlab environment
 and feeds the same states through the exported graphs, asserting every term's output
 matches every step. Across the seven reference mjlab tasks (73 terms) the worst
-disagreement is ~9e-08 — float32 rounding.
+disagreement is ~9e-08 (float32 rounding).
 
 ## The pipeline
 
@@ -103,7 +103,7 @@ substep, not once per control step), and it must be synchronous. Only a task's o
 `process`, once per control step, is a graph.
 
 Only these five managers exist. Reward, curriculum, metrics, and recorders are training
-concerns and mjswan is a playback tool, so a task's reward config is simply ignored — it
+concerns and mjswan is a playback tool, so a task's reward config is simply ignored: it
 is never emitted into the bundle.
 
 ### Fusion
@@ -113,7 +113,7 @@ motivation is per-call overhead, not arithmetic: a JS→WASM crossing, tensor ma
 and a promise round-trip cost the same whether the graph has one node or a hundred.
 
 A real measurement, Velocity-Flat-G1: five observation terms compiled to five graphs of
-**one node each** — three of them a bare `Identity`, because the term body was
+**one node each**, three of them a bare `Identity`, because the term body was
 `sensor.data`. At 50 Hz that is 250 ONNX Runtime calls per second whose entire arithmetic,
 per step, is 58 float subtractions and 9 copied floats. Fused, it is one 59-node graph and
 one call per control step. Fusion also removes duplicated slot work, since a slot feeding
@@ -165,8 +165,8 @@ browser needs to compute it: the rays of a `RayCastSensor`, the layout of a
 browser renders. Like every slot it is fed as float32, and the graph casts a uint8 image
 back before the term's own arithmetic.
 
-A raw field is served whole unless the build could tell which rows the term indexes —
-`rows` then names them, in the order the graph takes them, and the graph gathers
+A raw field is served whole unless the build could tell which rows the term indexes.
+Then `rows` names them, in the order the graph takes them, and the graph gathers
 nothing: `site_xmat` on a 2038-site model is 18,342 floats a step read whole, 153 for
 the 17 sites a term uses. A read the build cannot pin down statically (an index computed
 from data, a boolean mask) ships the whole field.
@@ -220,7 +220,7 @@ snapshot, so an app can persist the seed it ran with. The PRNG is reseeded from 
 every scene load and every switch to a policy with a different MDP, so the randomization a
 policy starts from does not depend on how long the previous one ran.
 
-Stateful terms — a velocity command holding a heading target, say — are exported the way
+Stateful terms (a velocity command holding a heading target, say) are exported the way
 an RNN cell is: hidden state promoted to explicit input and output, with the orchestrator
 holding it across frames. A reset is not a separate code path; it is the same graph
 called with `resample_mask = 1`, and with `reset_mask = 1` for what a term's `reset` adds
@@ -280,12 +280,12 @@ Every path resolves against the scene directory, and every key is `snake_case`.
 
 An MDP is written once however many policies share it. Two policies handed *different*
 `MdpConfig`s get `mdp_0` and `mdp_1`, so a group or term name only has to be unique within
-one MDP — the two fused groups above would otherwise land on the same file. Events sit in
+one MDP. The two fused groups above would otherwise land on the same file. Events sit in
 the MDP like everything else: a policy switch swaps them, and the engine restores the model
 values the previous MDP's events changed before running the new one's.
 
-`app.save_document()` packs the manifest and the project directories — nothing of the
-engine — into one `.swn` file, a ZIP of this same tree.
+`app.save_document()` packs the manifest and the project directories (nothing of the
+engine) into one `.swn` file, a ZIP of this same tree.
 
 ## What can fail, and what to do about it
 
@@ -294,11 +294,11 @@ engine — into one `.swn` file, a ZIP of this same tree.
 The build fails and names the term. Two ways out, both via
 [`register_observation`](../api/core.md#mdp-extension-registries) and its siblings:
 
-1. **A trace-friendly replacement callable** — same signature, rewritten so
+1. **A trace-friendly replacement callable**: same signature, rewritten so
    `torch.onnx.export` can follow it. Reach for this when the task's own function is
    correct but not exportable *as written* (tensor-method RNG, data-dependent control
    flow). This is the usual answer.
-2. **A `*Binding` with `ts_src`** — for logic ONNX cannot express at all. `ts_src` is the
+2. **A `*Binding` with `ts_src`**: for logic ONNX cannot express at all. `ts_src` is the
    absolute path of a `.ts` file exporting the class named by `ts_name`; the builder
    injects it into the browser bundle. A binding *without* `ts_src` also fails the build:
    mjswan ships no built-in TypeScript term classes, so there is nothing to fall back on.
@@ -323,14 +323,14 @@ rather than the browser.
 
 In practice tracing failures are rare, because mjlab must run thousands of parallel
 environments on a GPU. That forces term bodies to avoid per-environment Python
-`if`/`for` over tensor values in favour of masking — which is exactly the shape
+`if`/`for` over tensor values in favour of masking, which is exactly the shape
 `torch.onnx.export` needs.
 
 ### A scene has no tracing environment
 
 Tracing needs a live environment to read shapes and resolve `SceneEntityCfg` patterns
 into static indices. An [mjlab scene](mjlab.md) builds one from its task automatically. A
-plain `add_scene()` scene has none, so a policy with traced terms on it raises — supply
+plain `add_scene()` scene has none, so a policy with traced terms on it raises. Supply
 one explicitly:
 
 ```python
@@ -341,7 +341,7 @@ scene.set_trace_env(build_single_entity_trace_env(build_spec))
 ```
 
 `build_single_entity_trace_env` builds a minimal environment out of mjlab's own `Entity`
-and `Scene` from a single model spec. It configures no managers and is never stepped — it
+and `Scene` from a single model spec. It configures no managers and is never stepped: it
 is only the tracer's read/write target.
 
 !!! warning "`mjlab` and `torch` are build-time dependencies for traced terms"
@@ -352,8 +352,8 @@ is only the tracer's read/write target.
 
 ### A scene with a policy has no `control_dt`
 
-The MuJoCo model carries only the physics timestep. The rate the *policy* acts at —
-mjlab's `timestep * decimation` — is not in the model, and nothing else can supply it. A
+The MuJoCo model carries only the physics timestep. The rate the *policy* acts at
+(mjlab's `timestep * decimation`) is not in the model, and nothing else can supply it. A
 wrong control rate raises no error at playback; it just runs the policy at a speed it was
 never trained for. So the build requires it:
 
@@ -365,6 +365,6 @@ project.add_scene(name="Robot", spec=spec, control_dt=0.02)  # 50 Hz
 
 ## Next steps
 
-- [MDP Terms](policy-config.md) — the practical reference for the term kwargs
-- [Using mjlab](mjlab.md) — visualize a trained mjlab task
-- [Python API](../api/core.md) — every public symbol
+- [MDP Terms](policy-config.md): the practical reference for the term kwargs
+- [Using mjlab](mjlab.md): visualize a trained mjlab task
+- [Python API](../api/core.md): every public symbol

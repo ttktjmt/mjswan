@@ -60,8 +60,7 @@ from .transport import (
     require_token_safe,
 )
 
-# ── Client-side constraints (mirror the server's; fail fast and locally) ──────
-
+# Client-side constraints (mirror the server's; fail fast and locally)
 #: File extensions uploaded as simulation *data*: a document's, less ``.mjb``, which
 #: loads only in the MuJoCo that wrote it. Everything else in ``dist/`` (``.html`` /
 #: ``.js`` / ``.css`` / ``.wasm`` / fonts / images) is the engine shell and is never
@@ -144,9 +143,6 @@ class PublishError(Exception):
         self.file = None if file is None else _printable(str(file))
 
 
-# ── HTTP transport (injectable so tests need no network) ──────────────────────
-
-
 @dataclass
 class HttpResponse:
     status: int
@@ -205,13 +201,10 @@ class HttpTransport:
         except urllib.error.HTTPError as exc:
             if exc.code in REDIRECT_CODES:
                 raise PublishError(refused_redirect(req, exc)) from None
-            # 4xx/5xx — read the structured error body instead of raising.
+            # 4xx/5xx: read the structured error body instead of raising.
             return HttpResponse(status=exc.code, body=exc.read())
         except urllib.error.URLError as exc:
             raise PublishError(f"Network error contacting mjswan Cloud: {exc.reason}")
-
-
-# ── File collection ───────────────────────────────────────────────────────────
 
 
 @dataclass
@@ -548,9 +541,6 @@ def _check_size(label: str, size: int) -> None:
         )
 
 
-# ── Token resolution ───────────────────────────────────────────────────────────
-
-
 def resolve_token(token: str | None) -> str:
     """Resolve the Supabase access token (GitHub OAuth).
 
@@ -579,9 +569,6 @@ def resolve_token(token: str | None) -> str:
         f"the {TOKEN_ENV_VAR} environment variable to a Supabase access token "
         "(GitHub OAuth), or pass token=... explicitly."
     )
-
-
-# ── The publish flow ───────────────────────────────────────────────────────────
 
 
 @dataclass
@@ -844,7 +831,7 @@ def _check_presigned_url(url: str, path: str) -> None:
     if parsed.scheme not in ("http", "https") or not host or "undefined" in url:
         raise PublishError(
             f"Server returned an invalid upload URL for {path} ({url!r}). "
-            "This is a server-side misconfiguration — the mjswan Cloud API could "
+            "This is a server-side misconfiguration: the mjswan Cloud API could "
             "not sign an R2 upload URL (its R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / "
             "R2_SECRET_ACCESS_KEY are likely unset). No client change can fix this.",
             file=path,
@@ -874,7 +861,7 @@ def _parse_json(resp: HttpResponse, step: str) -> dict:
     """Parse a successful response body as JSON, or raise an actionable error.
 
     A 2xx whose body is *not* JSON usually means the request was intercepted
-    before it reached the API — most often an access proxy's login page (e.g.
+    before it reached the API: most often an access proxy's login page (e.g.
     Cloudflare Access), or ``$MJSWAN_API_BASE`` pointing at the wrong host.
     Surface that instead of a raw ``JSONDecodeError``.
     """
@@ -884,8 +871,8 @@ def _parse_json(resp: HttpResponse, step: str) -> dict:
         snippet = resp.body[:160].decode("utf-8", "replace").strip().replace("\n", " ")
         raise PublishError(
             f"{step}: expected a JSON response but got non-JSON (HTTP "
-            f"{resp.status}). The request was likely intercepted — e.g. a "
-            "login page from an access proxy (Cloudflare Access), or "
+            f"{resp.status}). The request likely never reached the API: an access "
+            "proxy's login page (Cloudflare Access) answered it, or "
             "$MJSWAN_API_BASE points somewhere that isn't the mjswan Cloud API. "
             f"First bytes: {snippet!r}"
         )

@@ -216,7 +216,7 @@ def run_parity(
     action_reports, action_state = _trace_action_terms(env)
     report.terms.extend(action_reports)
 
-    # --- Trace observation and termination terms; classify the rest. -----
+    # Trace observation and termination terms; classify the rest.
     checks: list[
         tuple[TermReport, TermExport, Any, Callable[..., torch.Tensor], dict[str, Any]]
     ] = []
@@ -272,7 +272,7 @@ def run_parity(
 
     action_dim = env.action_manager.total_action_dim
 
-    # --- Step and compare every term every step. ------------------------
+    # Step and compare every term every step.
     for _ in range(n_steps):
         action = torch.rand((env.num_envs, action_dim)) * 2.0 - 1.0
         env.step(action)
@@ -292,7 +292,7 @@ def run_parity(
             if not np.allclose(onnx_out, live_out, atol=atol, rtol=rtol):
                 tr.passed = False
 
-    # --- Event terms: trace once, then replay fresh recorded RNG draws. -----
+    # Event terms: trace once, then replay fresh recorded RNG draws.
     for mode in event_modes:
         for term_name, func, params, is_global_time in _iter_event_terms(env, mode):
             tr = TermReport(name=term_name, kind="event", representation="onnx")
@@ -311,7 +311,7 @@ def run_parity(
                     mode=mode,
                     is_global_time=is_global_time,
                 )
-            except Exception as exc:  # noqa: BLE001 — untraceable term → native fallback
+            except Exception as exc:  # noqa: BLE001 (untraceable term → native fallback)
                 tr.representation = "native"
                 tr.note = f"{type(exc).__name__}: {str(exc).splitlines()[0][:80]}"
                 # As the build, which fails on any other untraceable event.

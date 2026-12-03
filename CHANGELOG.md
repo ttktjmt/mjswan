@@ -394,14 +394,14 @@ shortcuts.
   `format` integer versions the layout (an engine refuses a newer document, naming both
   values); `version` is the release that wrote it, and never a gate.
 - **`.swn`**: the document as one file. `MjswanApp.save_document()` writes the manifest
-  and the project directories — nothing of the engine — as a ZIP of the same tree;
+  and the project directories (nothing of the engine) as a ZIP of the same tree;
   `mjswan info`, `mjswan serve`, `mjswan publish` and `publish_dist` accept a `.swn`
   wherever they take a directory, and a `.swn` publishes exactly the file set its directory
   would. Serving one expands it beside the packaged engine (`MjswanApp.from_document`) into
   a temporary app; a custom-JS document is refused, since its plugin module ships with the
   engine rather than in the document.
-- **`MdpConfig`**: the five term sets a policy runs against — observations, actions,
-  terminations, commands and now **events** — as one object. Policies handed the same
+- **`MdpConfig`**: the five term sets a policy runs against (observations, actions,
+  terminations, commands and now **events**) as one object. Policies handed the same
   `MdpConfig` share one MDP, traced and written once under `mdp/<mdp-id>/`; the term-set
   kwargs on `add_policy` build an anonymous one, and `add_policy_wandb` builds one per
   call so a run's checkpoints share it. An MDP built for a single policy takes that
@@ -412,7 +412,7 @@ shortcuts.
   `set_events` are the default for policies that declare none, so an mjlab task's
   `env_cfg.events` lands where it did before. Switching to a policy with a different MDP
   restores the model values the previous MDP's startup randomization changed, reseeds the
-  term PRNG from `termSeed`, and runs the new MDP's startup events — so randomization no
+  term PRNG from `termSeed`, and runs the new MDP's startup events, so randomization no
   longer compounds across switches and A → B → A reproduces A's draw.
 - `add_policy(in_keys=..., out_keys=...)`: the network's slot tables, declared beside the
   network and checked against its input and output counts. A multi-input network without
@@ -435,13 +435,13 @@ shortcuts.
   `MAX_DOCUMENT_FORMAT` are 2; the guard is a ceiling, so the new engine still reads a
   format-1 document.
 - **Raw `mjData` fields as graph inputs.** A term reading `entity.data.data.<field>`
-  (mjlab's `SimData` — a muscle model's `act`, the sim `time`) traces to a `sim` slot the
+  (mjlab's `SimData`: a muscle model's `act`, the sim `time`) traces to a `sim` slot the
   browser serves from `mjData`, and an `EntityData` property the browser has no native
   reader for is traced *through*: mjlab's own property math enters the graph and the raw
   fields it reads become `sim` slots. Such a term used to build and then freeze its
   observation group at its previous value; a property that cannot be traced now fails the
-  build. The TypeScript readers remain a shortcut — a property they serve is one value
-  slot with no math in the graph — and now cover all 55 `EntityData` properties rather
+  build. The TypeScript readers remain a shortcut (a property they serve is one value
+  slot with no math in the graph) and now cover all 55 `EntityData` properties rather
   than 15, under `core/onnx/slotReader/fields/`, one file per section of mjlab's
   `entity/data.py`. A `sim` slot carries only the `rows` the term indexes where the build
   can tell which (unioned across a group's terms, whole otherwise), so the graph gathers
@@ -990,7 +990,7 @@ shortcuts.
   a host serving `dist/` from its own origin had to allow in `script-src`. The build now
   emits ORT's wasm into `dist/assets/` and names that file in `wasmPaths`, resolved against
   `import.meta.url`: no second origin, and no `.mjs` fetched at all, since the bundled ORT
-  build carries its loader inlined. The ORT version is still fixed at build time — now the
+  build carries its loader inlined. The ORT version is still fixed at build time, now by the
   bytes in the package rather than a URL. A consumer serving `dist/` as published sees only
   the change of origin; one that mirrored `onnxruntime-web` for the old URL can stop.
 
@@ -998,8 +998,8 @@ shortcuts.
 
 - **`dist/` ships each WASM once, and `dist/` is 47 MiB instead of 87**
   ([#123](https://github.com/ttktjmt/mjswan/issues/123)): the SPA and library builds write
-  into one directory and had been disagreeing about where — the SPA under `assets/`, the
-  library build renaming everything to `mjswan-engine-<hash>.wasm` — so 40 MiB of
+  into one directory and had been disagreeing about where (the SPA under `assets/`, the
+  library build renaming everything to `mjswan-engine-<hash>.wasm`), so 40 MiB of
   byte-identical MuJoCo and ONNX Runtime WASM shipped twice: in the npm package, in the
   wheel (`dist/` is packaged despite being gitignored), and in every built app, which
   copies the whole directory. Both now name each file from its source basename plus a Vite
@@ -1024,7 +1024,7 @@ shortcuts.
   case is gone; the mapping from `in_keys` onto a network's inputs is positional, so what
   the network calls its tensors never matters.
 - **Every project, scene, MDP, policy and splat has an id**, `name2id(name)`, unique
-  within its parent — the directory it is written to and the value `?project=` /
+  within its parent: the directory it is written to and the value `?project=` /
   `?scene=` / `?policy=` take. Two siblings whose names sanitize alike get `<id>` and
   `<id>_1` with a `RuntimeWarning` naming both. The frontend's `sanitizeName` is the same
   function, pinned to `name2id` by a shared table of cases (apostrophes, parentheses and
@@ -1040,7 +1040,7 @@ shortcuts.
 - `mjswan/manifest`: `parseManifest` takes the new `Manifest` shape (`AppConfig` remains
   as a deprecated alias), maps its `snake_case` onto the engine's camelCase
   (`ViewerConfig`, `SplatTransform`), orders the default project first, and gives the
-  engine a policy config that is the manifest entry merged with its MDP — slot tables at
+  engine a policy config that is the manifest entry merged with its MDP: slot tables at
   the top level, events included. `SceneInput` lost `events` and `graphs`; `PolicyInput.graphs`
   carries the whole MDP's graphs, events included, keyed by scene-relative path.
 - **Methods**

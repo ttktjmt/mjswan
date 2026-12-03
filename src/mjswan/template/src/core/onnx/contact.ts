@@ -4,7 +4,7 @@
  *
  * No contact physics here: the values are MuJoCo's own `sensordata` and the build ships
  * the layout. Only the rolling history is ours, advancing per *physics substep* as
- * mjlab's `scene.update(dt=physics_dt)` does — hence `advance()` from the step loop.
+ * mjlab's `scene.update(dt=physics_dt)` does, hence `advance()` from the step loop.
  */
 
 import { BufferBudget } from '../policy/bufferBudget';
@@ -24,7 +24,7 @@ export interface ContactSensorDescriptor {
   kind: 'contact';
   num_slots: number;
   history_length: number;
-  /** Fields with a history buffer — a subset of `fields`. */
+  /** Fields with a history buffer, a subset of `fields`. */
   history_fields: string[];
   fields: Record<string, ContactFieldDescriptor>;
 }
@@ -148,7 +148,7 @@ export class ContactSensorSet {
 
   /**
    * One field: `force` reads `sensordata`, `force_history` the buffer. Null when this
-   * set does not own the sensor or cannot serve the field — the caller's cue to warn.
+   * set does not own the sensor or cannot serve the field: the caller's cue to warn.
    */
   read(
     sensor: string,

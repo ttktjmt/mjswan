@@ -26,7 +26,7 @@ export default defineConfig({
         launchOptions: {
           // Escape hatch for a sandbox whose pre-installed Chromium does not match the build
           // this Playwright version wants to download (e.g. a CI container that ships one at
-          // a fixed path). Unset locally — Playwright resolves its own browser.
+          // a fixed path). Unset locally, so Playwright resolves its own browser.
           ...(process.env.PW_CHROMIUM_PATH
             ? { executablePath: process.env.PW_CHROMIUM_PATH }
             : {}),

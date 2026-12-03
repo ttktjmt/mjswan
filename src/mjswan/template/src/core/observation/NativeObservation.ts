@@ -47,7 +47,7 @@ export function isNativeObservationConfig(
 }
 
 /**
- * The stored actions at one term's `action_offset` — mjlab's `get_term(name).raw_action`.
+ * The stored actions at one term's `action_offset` (mjlab's `get_term(name).raw_action`).
  * An entry with no offset is the bare `last_action`, which is the whole vector.
  */
 export function sliceStoredActions(
@@ -86,8 +86,8 @@ export function assertCommandTermBound(
   throw new Error(
     `Observation term "${label}" reads the command "${commandName}", which this scene ` +
       `does not define. Available: ${available.length ? available.join(', ') : '(none)'}. ` +
-      'Unchecked, this feeds the policy a zero block of the declared width — a ' +
-      'silently wrong input vector — so the scene fails to load instead. A command ' +
+      'Unchecked, this feeds the policy a zero block of the declared width (a ' +
+      'silently wrong input vector), so the scene fails to load instead. A command ' +
       'slot the scene deliberately does not drive belongs as native:"constant".',
   );
 }

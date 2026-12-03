@@ -106,7 +106,7 @@ def test_constant_observation_entry_carries_provenance(tmp_path):
         return torch.zeros(1, 5)
 
     class _Env:
-        class scene:  # noqa: N801 — mirrors env.scene
+        class scene:  # noqa: N801 (mirrors env.scene)
             sensors: dict = {}
 
     entry = serialize_observation_term(

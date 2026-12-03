@@ -28,7 +28,7 @@ export const LoadingProvider: React.FC<LoadingProviderProps> = ({ children }) =>
 
   // Set-based (not ref-counted): callers map an authoritative loading boolean
   // (chiefly the engine's `state.loading`) to show/hide. Ref-counting assumed
-  // balanced show/hide pairs, which the createEngine client does not do —
+  // balanced show/hide pairs, which the createEngine client does not do:
   // config-load, engine-create, and the engine-state mirror each `showLoading`,
   // so a counter never returned to zero and the overlay stuck after load.
   const showLoading = useCallback((message?: string | null) => {

@@ -88,7 +88,7 @@ test('the handles move, resize and turn the preview, and keep their press from t
   // A side view a little from above, where no world axis points at the eye.
   const side = { azimuth: 30, elevation: -20 };
 
-  // ── move: the z arrow starts at the centre; the geom follows the pointer up ──
+  // move: the z arrow starts at the centre; the geom follows the pointer up
   await stage('move', side);
   const before = await azimuth();
   await drag(page, [await screenOf(page, [0, 0, 0.75]), await screenOf(page, [0, 0, 0.95])]);
@@ -100,14 +100,14 @@ test('the handles move, resize and turn the preview, and keep their press from t
   expect(moved!.geom.size, 'a move leaves the size').toEqual(BOX.size);
   expect(await azimuth(), 'the camera never saw the press').toBeCloseTo(before, 3);
 
-  // ── size: the z arrow starts on the top face, and the bottom stays ──
+  // size: the z arrow starts on the top face, and the bottom stays
   await stage('size', side);
   await drag(page, [await screenOf(page, [0, 0, 0.8]), await screenOf(page, [0, 0, 0.9])]);
   const sized = await last();
   expect(Math.abs(sized!.geom.size[2] - 0.15), 'the top face followed the pointer').toBeLessThan(0.01);
   expect(Math.abs(sized!.geom.pos[2] - sized!.geom.size[2] - 0.5), 'the bottom stayed').toBeLessThan(1e-6);
 
-  // ── turn: from above, a quarter sweep anticlockwise round the z ring ──
+  // turn: from above, a quarter sweep anticlockwise round the z ring
   await stage('turn', { azimuth: 30, elevation: -89 });
   const centre = await screenOf(page, BOX.pos);
   const on = (degrees: number) => ({
@@ -122,7 +122,7 @@ test('the handles move, resize and turn the preview, and keep their press from t
   expect([w, x, y, z].map((v) => Number((v * sign).toFixed(2)) + 0), 'a quarter turn about z').toEqual([0.71, 0, 0, 0.71]);
   expect(turned!.geom.pos, 'a turn leaves the centre').toEqual(BOX.pos);
 
-  // ── the preview knows where it is, and a press off the handles orbits ──
+  // the preview knows where it is, and a press off the handles orbits
   const hit = (point: { x: number; y: number }) =>
     page.evaluate(([px, py]) => (window.__engine as HarnessEngine).preview.hit(px, py), [point.x, point.y] as const);
   expect(await hit(centre), 'the box is under its centre').toBe(true);

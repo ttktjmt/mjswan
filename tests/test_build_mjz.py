@@ -40,9 +40,6 @@ from mjswan.build.mjz import (
 )
 
 
-# ===========================================================================
-# L1: _strip_leading_dotdot
-# ===========================================================================
 class TestStripLeadingDotdot:
     def test_no_dotdot_unchanged(self):
         assert _strip_leading_dotdot("meshes/foo.stl") == "meshes/foo.stl"
@@ -76,9 +73,6 @@ class TestStripLeadingDotdot:
         )
 
 
-# ===========================================================================
-# L1: _make_zip_safe_path
-# ===========================================================================
 class TestMakeZipSafePath:
     def test_clean_relative_path_unchanged(self):
         assert _make_zip_safe_path("meshes/foo.stl") == "meshes/foo.stl"
@@ -107,9 +101,6 @@ class TestMakeZipSafePath:
         assert _make_zip_safe_path("../..") == ""
 
 
-# ===========================================================================
-# L1: _absolute_entry_names
-# ===========================================================================
 class TestAbsoluteEntryNames:
     def test_a_unique_basename_stays_a_basename(self):
         assert _absolute_entry_names(["/models/bowl/textured.obj"]) == {
@@ -144,9 +135,6 @@ class TestAbsoluteEntryNames:
         assert _absolute_entry_names(["meshes/foo.stl", "../bar.png"]) == {}
 
 
-# ===========================================================================
-# L1: _rewrite_xml_paths
-# ===========================================================================
 class TestRewriteXmlPaths:
     def test_meshdir_removed_from_compiler(self):
         xml = '<mujoco><compiler meshdir="../" angle="radian"/></mujoco>'
@@ -271,9 +259,6 @@ class TestDefaultsUnreadable:
         assert _defaults_unreadable(root)
 
 
-# ===========================================================================
-# L1: _buffer_texture_to_png
-# ===========================================================================
 class TestBufferTextureToPng:
     def test_rgb_output_has_png_signature(self):
         png = _buffer_texture_to_png(bytes(4 * 4 * 3), 4, 4)
@@ -296,9 +281,6 @@ class TestBufferTextureToPng:
             _buffer_texture_to_png(bytes(7), 2, 2)  # 7 / 4 pixels is not integer
 
 
-# ===========================================================================
-# L2: to_zip_deflated (synthetic MjSpec, no external asset files)
-# ===========================================================================
 class TestToZipDeflated:
     def test_compression_type_is_deflate(self, minimal_spec):
         buf = io.BytesIO()
@@ -440,9 +422,6 @@ class TestToZipDeflated:
             assert mesh.get("file") == "models/meshes/arm.stl"
 
 
-# ===========================================================================
-# L2: to_zip_deflated on attached models (synthetic MjSpec, files on disk)
-# ===========================================================================
 TETRA = "v 0 0 0\nv {s} 0 0\nv 0 {s} 0\nv 0 0 {s}\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n"
 
 
@@ -606,9 +585,6 @@ class TestAttachedModels:
             to_zip_deflated(FakeSpec(), io.BytesIO())
 
 
-# ===========================================================================
-# L2: what the build reads, and asset_root (files on disk)
-# ===========================================================================
 def _model_beside_its_meshes(root: Path, size: float = 0.2) -> mujoco.MjSpec:
     """A model in ``xmls/`` with its mesh in a sibling ``meshes/`` (a ROS-style layout)."""
     (root / "meshes").mkdir(parents=True)
@@ -905,9 +881,6 @@ class TestDefaultClasses:
         assert model.geom("g_r").group == reference.geom("g_r").group
 
 
-# ===========================================================================
-# L2: collect_spec_assets (synthetic MjSpec)
-# ===========================================================================
 class TestCollectSpecAssets:
     def test_returns_empty_dict_for_spec_with_no_assets(self, minimal_spec):
         assets = collect_spec_assets(minimal_spec)

@@ -2,8 +2,8 @@
  * Lists the traced-graph paths a config refers to, so a caller can resolve them to
  * bytes before `loadScene` (the engine never fetches).
  *
- * Structural rather than schema-aware — every `onnx` string under the term-bearing
- * sections — so a new term kind needs no change here. A missing graph is caught by
+ * Structural rather than schema-aware (every `onnx` string under the term-bearing
+ * sections), so a new term kind needs no change here. A missing graph is caught by
  * the manager that wanted it.
  */
 

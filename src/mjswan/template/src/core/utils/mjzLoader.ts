@@ -265,7 +265,7 @@ function inflate(entry: ZipEntry, room: number): Uint8Array {
 
 /**
  * Unzip an .mjz archive into the Emscripten VFS under /working and return the
- * root XML path **relative to /working** (e.g. `scene.xml`) — the form
+ * root XML path **relative to /working** (e.g. `scene.xml`), the form
  * loadSceneFromURL expects, which prefixes /working itself.
  *
  * With `limits`, the archive is refused, before MuJoCo compiles any of it, for a file

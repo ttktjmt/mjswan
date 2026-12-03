@@ -95,8 +95,8 @@ def add_project(
 ) -> ProjectHandle
 ```
 
-Add a project to the application. Its id — the directory it is written to and its
-`?project=` value — is `name2id(name)`: lowercased, every run of characters other than
+Add a project to the application. Its id (the directory it is written to and its
+`?project=` value) is `name2id(name)`: lowercased, every run of characters other than
 `a-z0-9` collapsed to one `_`, edges trimmed (`"Newton's Cradle"` → `newton_s_cradle`). Two
 projects whose names sanitize alike are kept, the second renamed `<name>_1` with the id
 `<id>_1` (the next `_2`, and so on) and a warning, so the viewer never lists two alike.
@@ -175,7 +175,7 @@ A `spec`'s files are read wherever the model names them, as MuJoCo reads them (`
 | `model` | `mujoco.MjModel \| None` | `None` | Compiled MuJoCo model. Saved as `.mjb` (binary). Loads faster; larger files. Opens only in the MuJoCo version that saved it, goes without the XR hands, and cannot be published to mjswan Cloud. |
 | `spec` | `mujoco.MjSpec \| None` | `None` | MuJoCo spec. Saved as `.mjz` (DEFLATE-compressed ZIP). Smaller files; slightly slower to load. |
 | `metadata` | `dict \| None` | `None` | Arbitrary key-value metadata kept on the scene. |
-| `control_dt` | `float \| None` | `None` | Seconds per control step — mjlab's `timestep * decimation`. Required once the scene carries a policy: the model holds only the physics timestep, and a wrong control rate raises nothing at playback. `add_scene_mjlab` fills it in from the task. |
+| `control_dt` | `float \| None` | `None` | Seconds per control step (mjlab's `timestep * decimation`). Required once the scene carries a policy: the model holds only the physics timestep, and a wrong control rate raises nothing at playback. `add_scene_mjlab` fills it in from the task. |
 | `events` | `Mapping[str, Any] \| None` | `None` | The scene's default events (`EventTermCfg` instances, mjswan or mjlab). Same as calling `SceneHandle.set_events` afterwards. Events belong to a policy's MDP; these are what a policy gets when it declares none of its own (see [`MdpConfig`](#mdpconfig)). |
 | `asset_root` | `str \| PathLike \| Sequence \| None` | `None` | Folders to keep the `spec`'s files to, for a model you do not trust: any other file must be in `spec.assets`. A Hugging Face snapshot also admits its `blobs/`. |
 
@@ -205,8 +205,8 @@ Load an mjlab task's MuJoCo spec from the task registry and add it as a scene. N
 |---|---|---|---|
 | `task_id` | `str` | required | mjlab task identifier (e.g. `"Mjlab-Velocity-Flat-Unitree-G1"`). |
 | `name` | `str \| None` | `None` | Display name in the scene list; its id is the `?scene=` value. Defaults to the task id. |
-| `play` | `bool \| None` | `None` | Which of the task's two registered configs to load. mjlab keeps them as `env_cfg` (training) and `play_env_cfg`; this selects between them exactly as its `load_env_cfg(task_id, play=...)` does. **Unset means play — the opposite of mjlab's own default, deliberately**: that one serves training scripts, and this is a playback tool. mjlab's training config sets `episode_length_s` to 10–20 s, which mjswan serializes into the browser's `time_out` termination, so a viewer built from it resets the robot every few seconds; it also keeps `push_robot` and the terrain-bounds termination, and lacks `randomize_terrain`. Pass `False` to reproduce training-time conditions. **Mutually exclusive with `env_cfg`** — passing both raises. |
-| `env_cfg` | `Any \| None` | `None` | Pre-loaded (and possibly edited) env config to use instead of loading `task_id` fresh. Load it with the `play` you want — `load_env_cfg(task_id, play=True)` — since `play` here then has nothing left to select. The scene keeps whichever config it used, and policies added to it default their term sets to it. A tracking task does not need this: mjlab registers it with `commands["motion"].motion_file = ""`, and the builder points that at the clip it bundles. |
+| `play` | `bool \| None` | `None` | Which of the task's two registered configs to load. mjlab keeps them as `env_cfg` (training) and `play_env_cfg`; this selects between them exactly as its `load_env_cfg(task_id, play=...)` does. **Unset means play, deliberately the opposite of mjlab's own default**: that one serves training scripts, and this is a playback tool. mjlab's training config sets `episode_length_s` to 10–20 s, which mjswan serializes into the browser's `time_out` termination, so a viewer built from it resets the robot every few seconds; it also keeps `push_robot` and the terrain-bounds termination, and lacks `randomize_terrain`. Pass `False` to reproduce training-time conditions. **Mutually exclusive with `env_cfg`**: passing both raises. |
+| `env_cfg` | `Any \| None` | `None` | Pre-loaded (and possibly edited) env config to use instead of loading `task_id` fresh. Load it with the `play` you want (`load_env_cfg(task_id, play=True)`), since `play` here then has nothing left to select. The scene keeps whichever config it used, and policies added to it default their term sets to it. A tracking task does not need this: mjlab registers it with `commands["motion"].motion_file = ""`, and the builder points that at the clip it bundles. |
 | `events` | `Mapping[str, Any] \| None` | `None` | Scene events, overriding the task's own `env_cfg.events`. Omit to take the task's; pass `{}` for a scene with none. |
 | `asset_root` | `str \| PathLike \| Sequence \| None` | `None` | As on [`add_scene`](#projecthandleadd_scene), for every entity's files. |
 
@@ -318,12 +318,12 @@ def add_policy(
 ) -> PolicyHandle
 ```
 
-Attach an ONNX policy to the scene. The policy runs against an MDP — `observations`,
-`actions`, `terminations`, `commands` and `events` — which it either shares with other
+Attach an ONNX policy to the scene. The policy runs against an MDP (`observations`,
+`actions`, `terminations`, `commands` and `events`), which it either shares with other
 policies (pass one [`MdpConfig`](#mdpconfig) as `mdp`) or gets built from the five term-set
 kwargs; not both. The term sets accept mjlab-compatible config classes (mjswan converts
 them via the adapter layer; mjlab is a soft dependency), and each defaults to the matching
-field of the scene's mjlab env config when it has one — events to the scene's own — so pass
+field of the scene's mjlab env config when it has one (events to the scene's own), so pass
 `{}` for a policy that genuinely has none.
 
 **Parameters**
@@ -334,19 +334,19 @@ field of the scene's mjlab env config when it has one — events to the scene's 
 | `policy` | `onnx.ModelProto` | required | Loaded ONNX model (e.g. from `onnx.load("policy.onnx")`). |
 | `metadata` | `dict \| None` | `None` | Arbitrary key-value metadata. |
 | `source_path` | `str \| None` | `None` | Path to the source `.onnx` file, kept for reference. |
-| `config_path` | `str \| None` | `None` | Path to a JSON sidecar with the checkpoint's own defaults — `policy_joint_names`, `default_joint_pos`, an `actions` block with PD gains. Merged into the policy's manifest entry at build time; Python-side fields win. Its `onnx` block and any `in_keys` / `out_keys` are ignored with a warning: the slot tables are declared here. See [MDP Terms](../guides/policy-config.md#legacy-passing-a-json-file-via-config_path). |
+| `config_path` | `str \| None` | `None` | Path to a JSON sidecar with the checkpoint's own defaults: `policy_joint_names`, `default_joint_pos`, an `actions` block with PD gains. Merged into the policy's manifest entry at build time; Python-side fields win. Its `onnx` block and any `in_keys` / `out_keys` are ignored with a warning: the slot tables are declared here. See [MDP Terms](../guides/policy-config.md#legacy-passing-a-json-file-via-config_path). |
 | `env_cfg` | `Any \| None` | `None` | mjlab env config to take this policy's unset term sets from, instead of the scene's. Its control rate must match the scene's `control_dt`. |
 | `task_id` | `str \| None` | `None` | mjlab task id used to read the task's runner config (which observation group the actor reads, and `clip_actions`). Defaults to the scene's task. |
 | `mdp` | `MdpConfig \| None` | `None` | The MDP to run against. Every policy handed the same object shares it: one set of traced graphs, one `mdp/<id>/` directory. Exclusive with the five term-set kwargs. |
-| `observations` | `ObservationGroupCfg \| dict[str, ObservationGroupCfg] \| None` | `None` | A single observation group — mjlab's `env_cfg.observations["actor"]` — mjlab's whole `env_cfg.observations` dict, or a dict keyed by the **slot names** `in_keys` uses. Prefer the first two: a lone group lands under `actor`, the default slot, and needs no `in_keys`. A `"critic"` group is dropped (only the actor is exported to ONNX). Accepts both mjswan and mjlab `ObservationGroupCfg` instances. |
+| `observations` | `ObservationGroupCfg \| dict[str, ObservationGroupCfg] \| None` | `None` | A single observation group (mjlab's `env_cfg.observations["actor"]`), mjlab's whole `env_cfg.observations` dict, or a dict keyed by the **slot names** `in_keys` uses. Prefer the first two: a lone group lands under `actor`, the default slot, and needs no `in_keys`. A `"critic"` group is dropped (only the actor is exported to ONNX). Accepts both mjswan and mjlab `ObservationGroupCfg` instances. |
 | `commands` | `Mapping[str, CommandTermConfig] \| None` | `None` | Command terms keyed by policy-visible name (e.g. `"velocity"`). Use `mjswan.velocity_command()` or `mjswan.ui_command([...])` to construct values. Accepts mjlab `CommandTermCfg` instances too. |
 | `actions` | `Mapping[str, ActionTermCfg] \| None` | `None` | Action term configs keyed by name (e.g. `"joint_pos"`). |
 | `terminations` | `dict[str, TerminationTermCfg] \| None` | `None` | Termination term configs keyed by name. |
 | `events` | `Mapping[str, EventTermCfg] \| None` | `None` | Event terms keyed by name, in any of the four modes. Defaults to the scene's events; `{}` means none. |
-| `in_keys` | `Sequence[str] \| None` | `None` | The network's **input slot table**: `in_keys[i]` names what fills its *i*-th input — an observation group, or a tensor the runtime synthesizes (`is_init`, `adapt_hx`, `time_step`). Positional; the network's own input names never matter. Required when the network has more than one input, checked here against its input count; a single-input network takes its one observation group and needs none. |
+| `in_keys` | `Sequence[str] \| None` | `None` | The network's **input slot table**: `in_keys[i]` names what fills its *i*-th input, either an observation group or a tensor the runtime synthesizes (`is_init`, `adapt_hx`, `time_step`). Positional; the network's own input names never matter. Required when the network has more than one input, checked here against its input count; a single-input network takes its one observation group and needs none. |
 | `out_keys` | `Sequence[str \| Sequence[str]] \| None` | `None` | The output slot table, `out_keys[i]` naming the *i*-th output. `action` is the one the runtime drives the actuators from; a recurrent policy also carries `["next", "adapt_hx"]`. Defaults to `["action"]`. |
 | `policy_joint_names` | `list[str] \| None` | `None` | Joint names in the order the network's actions come out: for an mjlab policy, each action term's joints in the model's joint order, which is not always actuator order. Required by the browser runtime to map outputs to actuators. |
-| `policy_num_actions` | `int \| None` | `None` | Output width for policies whose action count cannot be inferred from `policy_joint_names` — e.g. muscle-driven ones, which drive actuators rather than joints. |
+| `policy_num_actions` | `int \| None` | `None` | Output width for policies whose action count cannot be inferred from `policy_joint_names` (e.g. muscle-driven ones, which drive actuators rather than joints). |
 | `default_joint_pos` | `list[float] \| None` | `None` | Default (resting) joint positions corresponding to `policy_joint_names`. |
 | `encoder_bias` | `list[float] \| None` | `None` | Per-joint encoder bias (mirrors mjlab's joint-position action path). |
 | `clip_actions` | `float \| None` | `None` | Symmetric bound on the raw policy output, applied before any action term sees it (rsl-rl's `RslRlVecEnvWrapper`). Distinct from `ActionTermCfg.clip`, which bounds `raw * scale + offset` per target. Defaults to the task's runner config; `0.0` is a real bound. |
@@ -385,9 +385,9 @@ def add_policy_wandb(
 
 Fetch ONNX policies from one or more W&B runs and attach them to the scene. Same `observations` / `commands` / `actions` / `terminations` are applied to every policy. With several runs, a checkpoint named like one an earlier run already added is skipped with a warning: a resumed mjlab run first saves the step its predecessor stopped at, so the two are the same policy. Needs the `wandb` extra, and with `only_latest=False` the `mjlab` extra too.
 
-When `only_latest=False` (the default), all `model_*.pt` checkpoints in each run are downloaded and converted to ONNX via mjlab + torch — `task_id` is required, and comes from the scene unless the scene is a plain one. When `only_latest=True`, only the exported `.onnx` artifact is fetched.
+When `only_latest=False` (the default), all `model_*.pt` checkpoints in each run are downloaded and converted to ONNX via mjlab + torch. `task_id` is required, and comes from the scene unless the scene is a plain one. When `only_latest=True`, only the exported `.onnx` artifact is fetched.
 
-Every term set defaults to the scene's mjlab env config (or to `env_cfg=`, when given), and `task_id` to the scene's task — so for a scene from `add_scene_mjlab` the run path alone is enough. `clip_actions` is read from the task's runner config automatically.
+Every term set defaults to the scene's mjlab env config (or to `env_cfg=`, when given), and `task_id` to the scene's task, so for a scene from `add_scene_mjlab` the run path alone is enough. `clip_actions` is read from the task's runner config automatically.
 
 **Returns:** `list[PolicyHandle]`, flat across all runs; empty when `only_latest=False`, whose checkpoints are converted and added when `build()` reaches the scene. The highest `_<step>` opens the scene, unless the scene has a default by then.
 
@@ -594,8 +594,8 @@ def set_events(events: Mapping[str, Any]) -> SceneHandle
 ```
 
 Set the scene's default events: a dict of `EventTermCfg` instances (mjswan or mjlab), in
-any of the four modes — `"startup"` once when the policy is loaded, `"interval"` on a
-countdown timer, `"reset"` on episode reset, `"manual"` from a button. Events belong to a
+any of the four modes (`"startup"` once when the policy is loaded, `"interval"` on a
+countdown timer, `"reset"` on episode reset, `"manual"` from a button). Events belong to a
 policy's MDP ([`MdpConfig`](#mdpconfig)); these are what a policy on this scene gets when
 it declares none of its own, and a scene with events but no policy writes none.
 
@@ -655,7 +655,7 @@ def set_trace_env(env: Any) -> SceneHandle
 Set the live environment that ONNX tracing runs the scene's term bodies against.
 
 Required for a plain [`add_scene`](#projecthandleadd_scene) scene whose policies carry
-observation or termination terms — without it, the build raises. An
+observation or termination terms. Without it, the build raises. An
 [`add_scene_mjlab`](#projecthandleadd_scene_mjlab) scene builds its own at build time;
 setting one here pre-empts that.
 
@@ -684,7 +684,7 @@ mjswan.build_single_entity_trace_env(
 
 Build a minimal single-entity mjlab environment for ONNX tracing, out of mjlab's own
 `Entity` and `Scene` rather than reimplemented kinematics. It configures no managers and is
-never stepped — it is only the tracer's read/write target. Returns it already `reset()`;
+never stepped: it is only the tracer's read/write target. Returns it already `reset()`;
 pass it to [`SceneHandle.set_trace_env`](#scenehandleset_trace_env).
 
 **Parameters**
@@ -695,7 +695,7 @@ pass it to [`SceneHandle.set_trace_env`](#scenehandleset_trace_env).
 | `entity_name` | `str` | `"robot"` | Must match whatever the traced functions use as `asset_cfg.name`. |
 | `device` | `str` | `"cpu"` | Torch device for the entity's tensors. |
 | `zero_geom_margins` | `bool` | `True` | Zero every geom's contact margin before compiling, which mujoco_warp's collision backend requires of some robot XMLs. Safe here since nothing is simulated. |
-| `commands` | `dict[str, Any] \| None` | `None` | Trace-time stand-ins for commands the browser owns — a `ui_command` has no Python side, so a term doing arithmetic on its value needs a shape to trace against. |
+| `commands` | `dict[str, Any] \| None` | `None` | Trace-time stand-ins for commands the browser owns: a `ui_command` has no Python side, so a term doing arithmetic on its value needs a shape to trace against. |
 | `control_dt` | `float \| None` | `None` | The scene's `control_dt`, the unit `time_out`'s horizon is counted in. |
 | `episode_length_s` | `float \| None` | `None` | When `time_out` ends an episode. Unset means no time limit, as in mjlab's play configs; set, it needs `control_dt`. |
 
@@ -1000,7 +1000,7 @@ def from_position(
 ) -> ViewerConfig
 ```
 
-Build a `ViewerConfig` from explicit Cartesian viewer/target positions — `lookat`, `distance`, `elevation`, and `azimuth` are computed.
+Build a `ViewerConfig` from explicit Cartesian viewer/target positions, computing `lookat`, `distance`, `elevation`, and `azimuth`.
 
 ## SkinConfig
 
@@ -1274,7 +1274,7 @@ mjswan.velocity_command(
 
 Build a standard `"velocity"` command group (three sliders: `lin_vel_x`, `lin_vel_y`, `ang_vel_z`). Pass it via `commands={"velocity": mjswan.velocity_command(...)}` to `add_policy()`.
 
-This is a manual control panel, not mjlab's `UniformVelocityCommand` — nothing resamples, and the command is whatever the slider says. A scene built on an mjlab task should pass `UniformVelocityCommandCfg` itself, which mjswan binds to a traced term and gives mjlab's own joystick (Enable + per-axis `Max` + `Zero`).
+This is a manual control panel, not mjlab's `UniformVelocityCommand`: nothing resamples, and the command is whatever the slider says. A scene built on an mjlab task should pass `UniformVelocityCommandCfg` itself, which mjswan binds to a traced term and gives mjlab's own joystick (Enable + per-axis `Max` + `Zero`).
 
 ### register_command
 
@@ -1290,7 +1290,7 @@ mjswan binds two of mjlab's command classes itself: `UniformVelocityCommandCfg`,
 
 ## MDP extension registries
 
-Every observation / termination / event term is normally traced to ONNX from its own Python function — mjswan ships no built-in TypeScript term classes, so nothing needs registering to work. These three override what one mjlab name resolves to when tracing it as-authored will not do:
+Every observation / termination / event term is normally traced to ONNX from its own Python function: mjswan ships no built-in TypeScript term classes, so nothing needs registering to work. These three override what one mjlab name resolves to when tracing it as-authored will not do:
 
 ```python
 mjswan.register_observation(name: str, func: ObservationBinding | Callable) -> None
@@ -1300,10 +1300,10 @@ mjswan.register_event(name: str, func: EventBinding) -> None
 
 Two things to register:
 
-- **A trace-friendly replacement callable** (observations only) — same signature as the original, written so `torch.onnx.export` can follow it. What to reach for when the task's own function is correct but not exportable as written (tensor-method RNG, data-dependent control flow).
-- **A `*Binding`** — the escape hatch for a term ONNX tracing cannot express at all. `ts_src` is the absolute path of a `.ts` file exporting the class named by `ts_name`; the builder injects it into the browser bundle. A binding without `ts_src` fails the build: mjswan has no built-in class to fall back on.
+- **A trace-friendly replacement callable** (observations only): same signature as the original, written so `torch.onnx.export` can follow it. What to reach for when the task's own function is correct but not exportable as written (tensor-method RNG, data-dependent control flow).
+- **A `*Binding`**: the escape hatch for a term ONNX tracing cannot express at all. `ts_src` is the absolute path of a `.ts` file exporting the class named by `ts_name`; the builder injects it into the browser bundle. A binding without `ts_src` fails the build: mjswan has no built-in class to fall back on.
 
-A term that fails to trace and has neither of these fails the build, with a message naming both options. It is never silently dropped — a missing observation shortens the vector the policy was trained on, and a missing termination or event leaves the browser without a reset condition the task is configured to have.
+A term that fails to trace and has neither of these fails the build, with a message naming both options. It is never silently dropped: a missing observation shortens the vector the policy was trained on, and a missing termination or event leaves the browser without a reset condition the task is configured to have.
 
 Four event terms are exempt, because there is provably nothing for the browser to write:
 `randomize_terrain` (one baked terrain, one origin), `encoder_bias` (the runtime applies it
@@ -1331,7 +1331,7 @@ def save_document(path: str | Path | None = None) -> Path
 ```
 
 Write the simulation as one `.swn` file and return its path. The document is the build's
-data — `manifest.json` and every project directory — packaged as a ZIP of the same tree,
+data (`manifest.json` and every project directory) packaged as a ZIP of the same tree,
 with no engine in it. `path` defaults to the build directory's name with `.swn`, beside
 it. `mjswan info`, `mjswan publish` and `MjswanApp.publish` take a `.swn` wherever they
 take a directory.
@@ -1350,7 +1350,7 @@ def launch(
 
 Start a local HTTP server and (optionally) open the application in a browser. When running inside Google Colab, an inline iframe is rendered instead of starting a blocking server.
 
-The server automatically sets `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` headers — required for `SharedArrayBuffer`, which MuJoCo WASM uses for threading.
+The server automatically sets `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` headers, required for `SharedArrayBuffer`, which MuJoCo WASM uses for threading.
 
 **Parameters**
 
@@ -1377,8 +1377,8 @@ def publish(
 ```
 
 Upload this build's data files to [mjswan Cloud](../guides/publishing.md) and return the
-result, whose `id` gives the hosted page URL. Only the simulation document travels —
-`manifest.json`, the scene/policy/motion/splat assets and traced graphs — never the
+result, whose `id` gives the hosted page URL. Only the simulation document travels
+(`manifest.json`, the scene/policy/motion/splat assets and traced graphs), never the
 compiled JavaScript.
 
 **Parameters**
@@ -1413,8 +1413,8 @@ class mjswan.MdpConfig:
 ```
 
 The MDP a policy runs against, as one unit: the five term sets mjlab's managers own. Two
-policies handed the **same object** share one MDP — its terms are traced once and written
-once, under `mdp/<mdp-id>/` in the scene directory — which is the shape of the common
+policies handed the **same object** share one MDP (its terms are traced once and written
+once, under `mdp/<mdp-id>/` in the scene directory), which is the shape of the common
 case, the checkpoints of one training run:
 
 ```python
@@ -1429,16 +1429,16 @@ scene's own events) and mjlab types adapted, in place, by the first policy to us
 `add_policy_wandb` builds one `MdpConfig` per call, so every checkpoint of a run shares it.
 
 `name` fixes the MDP's id (`name2id(name)`). Unnamed, an MDP the `add_policy` term-set
-kwargs built takes the id of the policy it was built for; one shared by several policies —
-what `add_policy_wandb` does — is numbered `mdp_0`, `mdp_1`, … per scene in first-use
+kwargs built takes the id of the policy it was built for; one shared by several policies
+(what `add_policy_wandb` does) is numbered `mdp_0`, `mdp_1`, … per scene in first-use
 order. Switching policy to a different MDP restores the compiled model, reseeds the term
-PRNG, and runs the new MDP's startup events — see
-[Core Concepts → Events](../getting-started/core-concepts.md#events).
+PRNG, and runs the new MDP's startup events (see
+[Core Concepts → Events](../getting-started/core-concepts.md#events)).
 
 ## Action term configs
 
 `mjswan.envs.mdp.actions` mirrors `mjlab.envs.mdp.actions`, so the import pattern
-translates directly. Action is the one manager that is **not** traced to ONNX — it is a
+translates directly. Action is the one manager that is **not** traced to ONNX: it is a
 closed set implemented natively in TypeScript, because it runs once per physics substep.
 
 ```python
@@ -1461,7 +1461,7 @@ build time, not import time.
 Common `BaseActionCfg` fields: `entity_name`, `actuator_names` (regex patterns, default
 `(".*",)`), `scale`, `offset`, `clip` (a `{pattern: (min, max)}` dict), `preserve_order`.
 
-`stiffness` / `damping` are mjswan-specific — the browser computes PD externally for motor
+`stiffness` / `damping` are mjswan-specific: the browser computes PD externally for motor
 actuators with `biastype=none`. Each accepts a scalar, a per-joint list aligned with
 `policy_joint_names`, or a dict keyed by joint name. See
 [MDP Terms → Actions](../guides/policy-config.md#actions).
@@ -1486,18 +1486,18 @@ API-compatible with their mjlab counterparts, so an mjlab config assigns straigh
 | `scale` | `float \| tuple \| None` | `None` | Element-wise scale, applied after `clip`. |
 | `clip` | `tuple[float, float] \| None` | `None` | Applied before `scale`, matching mjlab's order. |
 | `history_length` | `int` | `0` | Frames to stack, **oldest first** (`[x_{t-n+1} … x_t]`), as mjlab's history buffer flattens them. `0` = current frame only. |
-| `history_steps` | `tuple[int, ...] \| None` | `None` | Look-back offsets in the order the policy reads them, instead of a count — `(16, 8, 4, 2, 1, 0)` reaches 17 frames back with 6 values, and `(0, 1, 2)` is `history_length=3` reversed. Takes precedence over `history_length`. |
+| `history_steps` | `tuple[int, ...] \| None` | `None` | Look-back offsets in the order the policy reads them, instead of a count: `(16, 8, 4, 2, 1, 0)` reaches 17 frames back with 6 values, and `(0, 1, 2)` is `history_length=3` reversed. Takes precedence over `history_length`. |
 | `history_interleaved` | `bool` | `False` | Isaac-style element-major layout instead of frame-major. |
 
 `noise`, `delay_*`, and `flatten_history_dim` are accepted for mjlab compatibility and
-ignored — there is no training in the browser.
+ignored: there is no training in the browser.
 
 ### ObservationGroupCfg
 
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `terms` | `dict[str, ObservationTermCfg]` | `{}` | Concatenated in declaration order. |
-| `history_length` | `int \| None` | `None` | Group-level override applied to every term whenever it is set — `0` included, which switches the group's history off, as in mjlab. |
+| `history_length` | `int \| None` | `None` | Group-level override applied to every term whenever it is set (`0` included, which switches the group's history off, as in mjlab). |
 
 `concatenate_terms`, `enable_corruption`, and `flatten_history_dim` are accepted and
 ignored.
@@ -1549,7 +1549,7 @@ dist/
 ├── logo.svg
 ├── robots.txt
 ├── manifest.json            ← the document's one descriptor: format, version, projects
-├── assets/                  ← compiled JS / CSS / WASM — the engine, never uploaded
+├── assets/                  ← compiled JS / CSS / WASM (the engine), never uploaded
 ├── LICENSE                  ← the engine's Apache-2.0, never the work's; never uploaded
 ├── THIRD_PARTY_LICENSES.md  ← the licenses of the packages the engine bundles; never uploaded
 ├── _headers                 ← only when Builder(mt=True)
@@ -1580,11 +1580,11 @@ scene's `credits`), since a static host lists no directory.
 
 Every key in `manifest.json` is `snake_case`, and every path under a scene entry resolves
 against that scene's directory, so a policy entry reads `"onnx": "policy/walk.onnx"` and
-its MDP's fused group `"mdp/walk/obs/actor.onnx"`. A key carrying its default is omitted
-— `in_keys` when it is `["actor"]`, `out_keys` when it is `["action"]`. The manifest also
+its MDP's fused group `"mdp/walk/obs/actor.onnx"`. A key carrying its default is omitted:
+`in_keys` when it is `["actor"]`, `out_keys` when it is `["action"]`. The manifest also
 stamps `format` (the layout's version, currently 10; an engine refuses a document newer than
 it knows) and `version` (the mjswan release that wrote it), independently.
 
-`MjswanApp.save_document()` packs the document — the manifest and the project directories,
-nothing of the engine — into one `.swn` file, a ZIP of the same tree. See
+`MjswanApp.save_document()` packs the document (the manifest and the project directories,
+nothing of the engine) into one `.swn` file, a ZIP of the same tree. See
 [How the Build Works](../guides/how-it-works.md#artifact-layout).

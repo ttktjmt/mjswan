@@ -213,10 +213,8 @@ def test_write_command_artifact(tmp_path):
     assert cfg["onnx"] == "command/twist.onnx"
 
 
-# ---------------------------------------------------------------------------
 # A native command's traced reset graph: `MotionCommand`'s RSI jitter. The clip lookup
 # stays native, the `sample_uniform` around it is traced.
-# ---------------------------------------------------------------------------
 
 
 def _write_capture_env():
@@ -327,7 +325,7 @@ def test_native_command_emits_a_traced_reset_graph(tmp_path):
     assert graph["onnx"] == "command/motion_reset.onnx"
     assert graph["rand_dim"] == 2  # one draw per joint
     # The graph consumes the sampler's output, so without these the runtime draws
-    # [0, 1) — a radian of joint jitter where the term asked for ±0.1.
+    # [0, 1): a radian of joint jitter where the term asked for ±0.1.
     flat = [v for pair in graph["rand_ranges"] for v in pair]
     assert flat == pytest.approx([-0.1, 0.1, -0.1, 0.1], abs=1e-7)
     assert [t["kind"] for t in graph["write_targets"]] == ["joint_state"]
@@ -339,7 +337,7 @@ def test_element_bounds_broadcasts_mjlab_per_axis_ranges():
     """A per-axis range column has to land on the right elements.
 
     mjlab's `_resample_command` draws a 6-dof pose offset with `ranges[:, 0]`,
-    `ranges[:, 1]` — tensors, not scalars — and an omitted `pose_range` key means a
+    `ranges[:, 1]` (tensors, not scalars), and an omitted `pose_range` key means a
     zero-width range for that axis: mjlab draws exactly 0.0 there. Broadcasting the
     columns wrong would hand those axes somebody else's range.
     """
@@ -368,11 +366,9 @@ def test_command_without_a_reset_trace_is_unchanged(tmp_path):
     assert entry == {"name": "TrackingCommand", "sampling_mode": "start"}
 
 
-# ---------------------------------------------------------------------------
 # An untraceable observation must fail the build: dropping it shortens the vector the
 # network was trained on, and baking it freezes a live input (187 frozen terrain heights,
 # in `height_scan`'s case).
-# ---------------------------------------------------------------------------
 
 
 def _opaque_state_env():
@@ -403,7 +399,7 @@ def _opaque_state_env():
 
 
 def _reads_opaque_state(env, *, entity_name="robot"):
-    """A term whose only env read yields no tensor — the untraceable shape.
+    """A term whose only env read yields no tensor: the untraceable shape.
 
     mjlab's `height_scan` used to land here (its `RayCastSensor.data` is a struct
     of ray hits); the tracer now follows that per field, so this fixture uses a
@@ -416,7 +412,7 @@ def _reads_opaque_state(env, *, entity_name="robot"):
 
 
 def _reads_nothing(env, *, width=3):
-    """A genuine constant — a fixed-size padding term with no env dependency."""
+    """A genuine constant: a fixed-size padding term with no env dependency."""
     del env
     return torch.zeros((1, width))
 
@@ -469,7 +465,7 @@ def test_observation_binding_without_ts_src_fails_rather_than_dropping():
 
     mjswan ships no built-in TS observation classes, so such a binding resolves to
     nothing in the browser and the term goes missing from a bundle that reports
-    itself complete — shortening the vector the policy was trained on.
+    itself complete, shortening the vector the policy was trained on.
     """
     from mjswan.build.mdp import serialize_observation_term
     from mjswan.envs.mdp.observations import ObservationBinding
@@ -484,7 +480,7 @@ def test_termination_binding_without_ts_src_fails_rather_than_dropping():
     """Same treatment as the observation above, for the same reason.
 
     An unresolvable termination used to be dropped from the config with nothing
-    logged — and dropped *at build time*, so the runtime never saw the term either
+    logged, and dropped *at build time*, so the runtime never saw the term either
     and could not warn the way it does for a term whose graph failed to load. The
     episode then silently never checks a reset condition it is configured to have.
     """
@@ -564,7 +560,7 @@ def test_structured_sensor_fields_become_one_slot_each():
             "field": "hit_pos_w",
         },
     ]
-    # Only the fields the term touched — `normals_w` and the rest stay out.
+    # Only the fields the term touched: `normals_w` and the rest stay out.
     assert export.reference_output.shape == (1, 2)
 
 
@@ -656,10 +652,8 @@ def test_a_cameras_uint8_image_is_fed_as_float32_and_cast_back():
     assert out == pytest.approx(expected)
 
 
-# ---------------------------------------------------------------------------
 # Termination fusion, whose payoff scales with the traced-term count: two or three in the
 # locomotion and manipulation tasks, four in the tracking tasks.
-# ---------------------------------------------------------------------------
 
 
 def _term_env():
@@ -798,10 +792,8 @@ def test_a_lone_traced_termination_is_not_fused(tmp_path):
     assert entries["too_low"]["onnx"] == "term/too_low.onnx"
 
 
-# ---------------------------------------------------------------------------
 # `time_out` traces through the episode counter; a termination that reads nothing
 # fails the build.
-# ---------------------------------------------------------------------------
 
 
 def test_a_lone_time_out_is_a_graph_over_the_episode_counter(tmp_path):
@@ -932,7 +924,7 @@ def test_discovery_refuses_an_env_read_the_tracer_does_not_serve():
 
 
 def test_fused_lanes_match_the_terms_run_individually(tmp_path):
-    """The graph's lane *i* must be term *i* — a swap would be silent."""
+    """The graph's lane *i* must be term *i*: a swap would be silent."""
     pytest.importorskip("mjlab")
     onnxruntime = pytest.importorskip("onnxruntime")
     from mjswan.compile.group import GroupTermSpec, trace_termination_group
@@ -961,10 +953,8 @@ def test_fused_lanes_match_the_terms_run_individually(tmp_path):
     assert expected == [True, False, False]
 
 
-# ---------------------------------------------------------------------------
 # Stateful-term initial values: without them the runtime zero-fills, which is wrong for
 # a term carrying a counter or a held value rather than resampling every field.
-# ---------------------------------------------------------------------------
 
 
 class _StatefulTerm:
@@ -1000,7 +990,7 @@ def test_traced_state_fields_carry_the_terms_initial_values(tmp_path):
     )
     specs = {sf["name"]: sf for sf in export.state_fields}
 
-    # The values `build()` left, not zeros — and flattened to the declared width.
+    # The values `build()` left, not zeros, and flattened to the declared width.
     assert specs["bias"]["init"] == [0.25, -0.5, 1.75]
     assert specs["bias"]["shape"] == [1, 3]
     # A bool field round-trips as a bool rather than as 1.0.
@@ -1077,7 +1067,7 @@ class TestATermThatReadsNumEnvs:
         from mjswan.compile import trace_term
 
         export = trace_term(self._term, {}, self._env(4), name="root_pos")
-        # 4 rows in, 4 rows out — a baked `view(1, -1)` would collapse them to 1.
+        # 4 rows in, 4 rows out: a baked `view(1, -1)` would collapse them to 1.
         assert export.reference_output.shape[0] == 4
 
     def test_an_undeclared_env_attr_still_raises(self):
@@ -1095,7 +1085,7 @@ def test_a_command_terms_replay_env_does_not_forward_back_into_the_term():
     """`_EventReplayEnv` must forward to the env it replaced, not to the term.
 
     `ManagerTermBase.num_envs` is a property returning `self._env.num_envs`, and the
-    command tracer swaps `term._env` for the replay env — so pointing the replay env's
+    command tracer swaps `term._env` for the replay env, so pointing the replay env's
     forwarding at the term makes `num_envs` recurse until the stack dies. Only the
     slow command-parity suite caught this, which is too late to be useful.
     """

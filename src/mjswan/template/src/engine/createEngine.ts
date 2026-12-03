@@ -79,7 +79,7 @@ async function resolvePolicy(input: PolicyInput): Promise<ResolvedPolicy> {
     config: input.config as PolicyConfig,
     onnx: await resolveBytes(input.onnx),
     graphs: await resolveGraphs(input.graphs),
-    // Motion bytes stay lazy — loaded on demand when a motion is selected.
+    // Motion bytes stay lazy: loaded on demand when a motion is selected.
     motions: (input.motions ?? []).map((m) => ({ name: m.name, data: m.data, default: m.default })),
     plugins: input.plugins,
   };
@@ -388,7 +388,7 @@ class Engine implements MjswanEngine {
 
   async setPolicy(input: PolicyInput | null): Promise<void> {
     // Records and rethrows like `loadScene`. `refresh()` runs either way, so a rejected
-    // `setPolicy` still leaves the snapshot describing what is loaded — on failure, nothing.
+    // `setPolicy` still leaves the snapshot describing what is loaded (on failure, nothing).
     try {
       const policy = input ? await resolvePolicy(input) : null;
       await this.exclusive(() => this.runtime.loadPolicyConfig(policy), undefined);
@@ -474,7 +474,7 @@ class Engine implements MjswanEngine {
 
 /**
  * Prepare an engine (MuJoCo WASM + WebGL) in `element`, then `loadScene(...)`.
- * `multithreaded` lazily loads `mujoco/mt`, which needs COOP/COEP — the app's call.
+ * `multithreaded` lazily loads `mujoco/mt`, which needs COOP/COEP, so it is the app's call.
  */
 export async function createEngine(
   element: HTMLElement,

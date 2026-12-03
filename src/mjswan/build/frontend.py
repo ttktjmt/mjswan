@@ -295,8 +295,8 @@ class ClientBuilder:
 
         Uses esbuild to inline the terms plus their engine base classes into one
         self-contained module (no bare imports), exporting term constructors
-        grouped by kind (``events``/``observations``/``terminations``/``commands``)
-        — the ``EnginePlugins`` shape the app hands to ``createEngine`` at load.
+        grouped by kind (``events``/``observations``/``terminations``/``commands``),
+        the ``EnginePlugins`` shape the app hands to ``createEngine`` at load.
         The engine bundle is never rebuilt. Returns False when there are no
         custom terms. Needs Node (esbuild), unlike declarative builds.
         """
@@ -309,7 +309,7 @@ class ClientBuilder:
         for names in terms.values():
             for ts_name, src in names.items():
                 by_src.setdefault(src, []).append(ts_name)
-        lines = ["// Auto-generated plugin entry — do not edit."]
+        lines = ["// Auto-generated plugin entry. Do not edit."]
         for src, names in by_src.items():
             lines.append(
                 f"import {{ {', '.join(sorted(set(names)))} }} from {json.dumps(str(src))};"

@@ -19,7 +19,7 @@ npm install mjswan
 ```
 
 !!! note "Two layers, deliberately separate"
-    `createEngine` is **bytes in, snapshot out** — it knows nothing about `manifest.json`
+    `createEngine` is **bytes in, snapshot out**: it knows nothing about `manifest.json`
     and never fetches anything. `mjswan/manifest` parses a build's `manifest.json` into a
     catalog of loadable things. Keeping them apart is what lets the same engine serve the
     bundled React app, mjswan Cloud, and your own page.
@@ -55,7 +55,7 @@ coexist; each owns its own MuJoCo module, scene graph, and RNG state.
 | `handTracking` | `boolean` | `false` | Starting state of the hand-tracking switch ([`xr.setHandTracking`](#webxr)). When on, a headset's tracked hands enter the simulation as mocap-driven capsules, so a viewer can push and grasp what they see ([details](../guides/embedding.md#hand-tracking-in-vr)). |
 
 !!! note "The one thing the engine does fetch"
-    `dist/mjswan.js` resolves its own WebAssembly — MuJoCo's and ORT's — relative to itself
+    `dist/mjswan.js` resolves its own WebAssembly (MuJoCo's and ORT's) relative to itself
     via `import.meta.url`, so serving the published `dist/` from your own origin is enough:
     no CDN, and `script-src 'self'` covers it.
 
@@ -106,7 +106,7 @@ that renders documents of different authors gives each document its own engine.
 
 ### `MjswanEngineState`
 
-The immutable snapshot pushed to every `subscribe` listener — build your UI off this.
+The immutable snapshot pushed to every `subscribe` listener. Build your UI off this.
 
 ```ts
 interface MjswanEngineState {
@@ -147,8 +147,8 @@ interface MjswanEngineState {
 ```
 
 `commands` is the generic description of the policy's UI: each `CommandDescriptor` carries
-an `id` (`"group:name"`), a `type` of `'slider' | 'checkbox' | 'button'`, a `label`, and —
-for a slider — `min` / `max` / `step`, an optional `enabledWhen` naming a gating checkbox,
+an `id` (`"group:name"`), a `type` of `'slider' | 'checkbox' | 'button'`, a `label`, and
+(for a slider) `min` / `max` / `step`, an optional `enabledWhen` naming a gating checkbox,
 and an optional `adjustableRange` companion. Render them however you like and drive them
 through `engine.commands`.
 
@@ -465,7 +465,7 @@ An engine before this release has no `hit` or `onChange`, and ignores `handles` 
 
 ### Inputs
 
-The engine never fetches. Every asset arrives as `Bytes` — an `ArrayBuffer`, or a
+The engine never fetches. Every asset arrives as `Bytes`: an `ArrayBuffer`, or a
 `() => Promise<ArrayBuffer>` thunk if you want it loaded on demand.
 
 === "SceneInput"
@@ -516,7 +516,7 @@ The engine never fetches. Every asset arrives as `Bytes` — an `ArrayBuffer`, o
     }
     ```
 
-`graphs` is keyed by the path the config refers to a graph by — the scene-relative
+`graphs` is keyed by the path the config refers to a graph by: the scene-relative
 `mdp/<mdp-id>/{obs,term,command,event}/` layout the
 [build emits](../guides/how-it-works.md#artifact-layout). Events travel with the policy:
 they are part of its MDP, so `setPolicy` swaps them along with everything else. A missing
@@ -537,9 +537,9 @@ function documentUrl(base: string | URL, path: string): string
 ```
 
 Turns a build's `manifest.json` plus a byte source into a typed catalog. `source` maps a
-build-relative path (`my_robots/g1/scene.mjz`) to bytes — usually a `fetch` wrapper over
-the deployment's base URL, but an in-memory resolver works too, which is how a page can
-render locally-selected files, or an unpacked `.swn`, without an upload round-trip.
+build-relative path (`my_robots/g1/scene.mjz`) to bytes. It is usually a `fetch` wrapper
+over the deployment's base URL, but an in-memory resolver works too, which is how a page
+can render locally-selected files, or an unpacked `.swn`, without an upload round-trip.
 `documentUrl(base, path)` is that URL: `path` under `base`, read as a directory.
 
 The parser refuses a manifest whose `format` is newer than it understands, naming both
@@ -587,7 +587,7 @@ only when named.
 order; `license()` and `notice()` fetch a file's text only when called. An app with its own
 UI shows them itself, as the bundled app does in About › Credits.
 
-Every entry carries its `id` — `name2id(name)`, the directory it lives in and the value
+Every entry carries its `id`: `name2id(name)`, the directory it lives in and the value
 the bundled app's `?project=` / `?scene=` / `?policy=` parameters take. `sanitizeName(name)`
 is the same function in TypeScript, pinned to the Python one by a shared table of cases,
 so a URL written from a display name resolves to the same entry on both sides.
@@ -640,7 +640,7 @@ does). Point `ts_src` on an
 Python builder injects it into the bundle.
 
 !!! tip "Prefer tracing"
-    A custom term is only needed when ONNX tracing genuinely cannot express the logic — and
+    A custom term is only needed when ONNX tracing genuinely cannot express the logic, and
     it makes the build unpublishable to Cloud. Try a trace-friendly replacement callable
     first; see [How the Build Works](../guides/how-it-works.md#a-term-cannot-be-traced).
 

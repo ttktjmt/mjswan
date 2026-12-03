@@ -74,7 +74,7 @@ function expectClose(actual: Float32Array, expected: number[], label: string): v
   }
 }
 
-describe.each(Object.keys(TASKS))('slot reader vs mjlab — %s', taskId => {
+describe.each(Object.keys(TASKS))('slot reader vs mjlab: %s', taskId => {
   const task = TASKS[taskId];
   // The walking tasks randomize the `encoder_bias` that `joint_pos_biased` observes, so
   // the reader gets the same lookup. Merging every entity's is safe: joint names are unique.
@@ -87,7 +87,7 @@ describe.each(Object.keys(TASKS))('slot reader vs mjlab — %s', taskId => {
   const biasOf = (name: string): number => jointBias.get(name) ?? 0;
   const read = createSlotReader(() => contextFor(task), { jointBias: biasOf });
 
-  // mjlab attaches terrain with `prefix=""`, so it is not name-resolvable — asserted below.
+  // mjlab attaches terrain with `prefix=""`, so it is not name-resolvable (asserted below).
   const entities = Object.entries(task.entities).filter(([entity]) => entity !== 'terrain');
   const cases: Array<[string, string, number[]]> = [];
   for (const [entity, { fields }] of entities) {
@@ -138,7 +138,7 @@ describe.each(Object.keys(TASKS))('slot reader vs mjlab — %s', taskId => {
   );
 });
 
-describe('slot reader vs mjlab — coverage', () => {
+describe('slot reader vs mjlab: coverage', () => {
   it('compares every reader with mjlab in at least one entity', () => {
     // Guards a field added to the reader but never compared: regenerate, and it appears.
     // The tasks carry no tendons, which is what the synthetic entity is in the fixture for.

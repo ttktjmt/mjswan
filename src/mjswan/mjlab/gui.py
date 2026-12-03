@@ -18,7 +18,7 @@ class _Handle:
 
     mjlab stores handles to read ``.value`` later and its ``on_update`` callbacks
     assign ``.min``/``.max``; plain attributes cover both. Callbacks are never
-    replayed — they only re-derive what the recording already holds.
+    replayed: they only re-derive what the recording already holds.
     """
 
     kind: str
@@ -58,7 +58,7 @@ class _Folder:
 class _GuiRecorder:
     """``server.gui``, recording in call order.
 
-    Only the ``add_*`` mjlab's command terms use — an unknown one raises
+    Only the ``add_*`` mjlab's command terms use. An unknown one raises
     ``AttributeError`` rather than silently dropping a control the viewer shows.
     """
 
@@ -156,7 +156,7 @@ def to_ui_descriptor(handles: list[_Handle]) -> dict[str, Any] | None:
     - The first checkbox is named ``enabled``, which is what ``OnnxCommand.isUiEnabled``
       looks for.
     - A one-sided slider is a "Max <label>" companion rescaling the next axis, never an
-      axis itself — an axis straddles zero.
+      axis itself: an axis straddles zero.
     - Order is the contract: axis sliders map onto the command vector positionally.
     """
     inputs: list[dict[str, Any]] = []
@@ -216,7 +216,7 @@ def to_ui_descriptor(handles: list[_Handle]) -> dict[str, Any] | None:
 def record_gui(term: Any, name: str) -> dict[str, Any] | None:
     """A built term's ``create_gui`` recorded as a UI descriptor.
 
-    ``None`` when it declares no controls — ``create_gui`` is a base-class no-op, so an
+    ``None`` when it declares no controls: ``create_gui`` is a base-class no-op, so an
     empty recording is the only signal that a term does not override it.
     """
     server = _ServerRecorder()

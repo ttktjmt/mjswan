@@ -43,8 +43,6 @@ from mjswan.license import (
     tier_of,
 )
 
-# ── The naming rule ───────────────────────────────────────────────────────────
-
 
 class TestNamingRule:
     def test_project_level_license_and_notice(self):
@@ -90,9 +88,6 @@ class TestNamingRule:
         assert component_id("ANYmal C (v2)") == "ANYmal_C_v2"
         assert component_id("...") == "component"
         assert len(component_id("x" * 100)) == 64
-
-
-# ── Identification and tiers ──────────────────────────────────────────────────
 
 
 class TestIdentification:
@@ -216,9 +211,6 @@ class TestIdentification:
         assert declare("LICENSE", b"the engine's") is None
 
 
-# ── Generation ────────────────────────────────────────────────────────────────
-
-
 class TestGeneration:
     def test_a_generated_text_is_tagged_and_carries_the_holder(self):
         text = generate_license_text("BSD-3-Clause", "2026 Example Lab")
@@ -268,9 +260,6 @@ class TestGeneration:
         )
 
 
-# ── Known assets ──────────────────────────────────────────────────────────────
-
-
 class TestKnownAssets:
     def test_matches_menagerie_directories_model_names_and_task_ids(self):
         assert known_asset("unitree_g1").component == "unitree_g1"
@@ -301,8 +290,6 @@ class TestKnownAssets:
         assert attribution.origin.startswith("known asset")
         assert attribution.files() == {"LICENSE.unitree_g1": attribution.license}
 
-
-# ── Detection beside a model ──────────────────────────────────────────────────
 
 _BSD = license_template("BSD-3-Clause").encode()
 _APACHE = license_template("Apache-2.0").encode()
@@ -440,9 +427,6 @@ class TestDetection:
         spec = mujoco.MjSpec.from_file(str(xml))
         found = detect_attributions(spec_asset_directories(spec))
         assert [a.component for a in found] == ["m" * 64, "m" * 62 + "_2"]
-
-
-# ── The build ─────────────────────────────────────────────────────────────────
 
 
 def _project_with_scene(builder: Builder, minimal_model, name="Demo"):

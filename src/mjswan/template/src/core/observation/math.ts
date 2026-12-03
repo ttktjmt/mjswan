@@ -41,7 +41,7 @@ export function quatInverse(quat: ArrayLike<number>): number[] {
   return [w * inv, -x * inv, -y * inv, -z * inv];
 }
 
-/** Rotate `vec` by `quat` (w, x, y, z) — mjlab's `quat_apply`. */
+/** Rotate `vec` by `quat` (w, x, y, z): mjlab's `quat_apply`. */
 export function quatApply(quat: ArrayLike<number>, vec: ArrayLike<number>): number[] {
   const w = quat[0] ?? 1;
   const x = quat[1] ?? 0;
@@ -76,7 +76,7 @@ export function quatApplyInv(quat: ArrayLike<number>, vec: ArrayLike<number>): n
   return [vx - w * tx + cx, vy - w * ty + cy, vz - w * tz + cz];
 }
 
-/** The yaw-only part of `quat` (w, x, y, z) — mjlab's `yaw_quat`. */
+/** The yaw-only part of `quat` (w, x, y, z): mjlab's `yaw_quat`. */
 export function yawQuat(quat: ArrayLike<number>): number[] {
   const w = quat[0] ?? 1;
   const x = quat[1] ?? 0;
@@ -122,13 +122,13 @@ export function clampFutureIndices(
   });
 }
 
-/** `sqrt(max(0, x))` — mjlab's `_sqrt_positive_part`. */
+/** `sqrt(max(0, x))` (mjlab's `_sqrt_positive_part`). */
 function sqrtPositivePart(x: number): number {
   return x > 0 ? Math.sqrt(x) : 0;
 }
 
 /**
- * A rotation matrix (row-major, 9 values) as a quaternion (w, x, y, z) — mjlab's
+ * A rotation matrix (row-major, 9 values) as a quaternion (w, x, y, z). This is mjlab's
  * `quat_from_matrix`, pytorch3d's algorithm: four candidates, the best-conditioned one
  * kept, so the sign convention is mjlab's and not merely equivalent up to sign.
  */

@@ -124,7 +124,7 @@ project = builder.add_project(name="Robot")
 scene = project.add_scene(
     spec=build_spec(),
     name="G1",
-    control_dt=0.02,  # 50 Hz — required once a scene carries a policy
+    control_dt=0.02,  # 50 Hz (required once a scene carries a policy)
 )
 scene.set_trace_env(build_single_entity_trace_env(build_spec))
 
@@ -165,7 +165,7 @@ builder.build().launch()
 
 The observation terms are mjlab's own functions; mjswan traces them to ONNX at build time,
 so `mjlab` and `torch` must be installed. `set_trace_env` gives the tracer a live
-environment to read shapes from — an [mjlab scene](../guides/mjlab.md) builds one itself.
+environment to read shapes from. An [mjlab scene](../guides/mjlab.md) builds one itself.
 See [MDP Terms](../guides/policy-config.md).
 
 ## Multiple policies on one scene
@@ -302,7 +302,7 @@ without it the build follows the repository's default branch.
 
 ## Multiple splats on one scene
 
-Add several splats to the same scene — the viewer shows a selector to switch between them at runtime.
+Add several splats to the same scene, and the viewer shows a selector to switch between them at runtime.
 
 ```python
 scene.add_splat("Lab A", source="lab_a.spz", scale=1.35, z_offset=0.71)

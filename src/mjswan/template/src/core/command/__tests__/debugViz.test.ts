@@ -117,7 +117,7 @@ describe('CommandDebugVisuals: arrows', () => {
     const direction = new THREE.Vector3(0, 1, 0).applyQuaternion(
       draw(angular, [9, 9, 1]).quaternion,
     );
-    // Body +z is world +z is three's +y — unaffected by the yaw.
+    // Body +z is world +z is three's +y, unaffected by the yaw.
     expect(direction.y).toBeCloseTo(1, 6);
   });
 

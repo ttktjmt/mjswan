@@ -47,7 +47,7 @@ def test_unknown_term_raises_and_names_the_available_ones() -> None:
     """Degrading would hand the runtime the vector's head at the right width.
 
     That is the silently-wrong observation the offset exists to prevent, so an
-    unresolvable name fails the build instead — as mjlab's own `get_term` does.
+    unresolvable name fails the build instead, as mjlab's own `get_term` does.
     """
     manager = _StubActionManager({"arm": 7, "gripper": 1})
     with pytest.raises(ValueError, match=r"does not define.*arm, gripper"):

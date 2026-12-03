@@ -1,4 +1,4 @@
-"""A traced graph ships only if it computes what its term's body computes (#168): each
+"""A traced graph ships only if it computes what its term's body computes: each
 tracer runs its module against the graph on perturbed inputs, and refuses a read the body
 went on without."""
 

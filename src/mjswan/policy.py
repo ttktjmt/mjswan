@@ -284,8 +284,8 @@ class PolicyConfig:
     """Symmetric bound the raw policy output is clamped to, or ``None`` for unbounded.
 
     rsl-rl's ``RslRlVecEnvWrapper.step`` clamps to ``[-clip_actions, +clip_actions]``
-    *before* ``env.step``, so the action manager — and therefore any ``last_action``
-    observation — sees the clamped vector. The browser mirrors that placement: the clamp
+    *before* ``env.step``, so the action manager (and therefore any ``last_action``
+    observation) sees the clamped vector. The browser mirrors that placement: the clamp
     lands on the ONNX output before the action terms or the ``action`` slot read it.
 
     Not ``ActionTermCfg.clip``, which bounds ``raw * scale + offset`` per target and

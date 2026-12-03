@@ -110,8 +110,8 @@ describe('applyResetTerms', () => {
   });
 
   it('waits for an async command reset before returning to the caller', async () => {
-    // A traced term's reset *is* its resample — an `ort.run()` that may write to the
-    // sim — and the caller's `mj_forward` has to publish those writes, not precede them.
+    // A traced term's reset *is* its resample (an `ort.run()` that may write to the
+    // sim), and the caller's `mj_forward` has to publish those writes, not precede them.
     const order: string[] = [];
     await applyResetTerms({
       events: null,

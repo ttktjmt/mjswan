@@ -481,9 +481,7 @@ describe('stepPhysics', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // `clip` (mjlab's `BaseActionCfg.clip`), which no reference task sets.
-// ---------------------------------------------------------------------------
 
 describe('applyAction: clip', () => {
   it('bounds the processed action *before* the encoder bias is removed', () => {
@@ -636,10 +634,8 @@ describe('readClipActions / clampActions', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Native per-substep options: mjlab's relative target and command delay, and
 // the hold and ramp task terms add.
-// ---------------------------------------------------------------------------
 
 /** A one-joint position term on a position actuator, `override` on top. */
 function oneJoint(over: Partial<ResolvedActionTerm> = {}): ResolvedActionTerm {

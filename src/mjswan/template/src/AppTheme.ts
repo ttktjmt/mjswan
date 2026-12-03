@@ -81,7 +81,7 @@ export const theme = createTheme({
       },
     }),
     // mjviser's slider: a thin `xs` track with square corners, and a thumb that is a
-    // bar — `thumbSize: 0` collapses Mantine's circle so the box below is the shape.
+    // bar. `thumbSize: 0` collapses Mantine's circle so the box below is the shape.
     Slider: Slider.extend({
       defaultProps: {
         size: "xs",

@@ -81,11 +81,9 @@ def test_reset_events_are_onnx_and_match(cartpole_report):
         assert ev.max_abs_diff <= cartpole_report.atol
 
 
-# ---------------------------------------------------------------------------
 # The sweep: the same harness over every reference task, not just Cartpole, whose four
-# scalar observations miss the bugs the wide tasks had — a frozen `height_scan` on
+# scalar observations miss the bugs the wide tasks had: a frozen `height_scan` on
 # Velocity-Rough, an unresolved `SceneEntityCfg` widening `ee_to_cube` on Lift.
-# ---------------------------------------------------------------------------
 
 # The reference tasks, with why each one earns its place in the sweep.
 SWEEP_TASKS = [
@@ -170,11 +168,9 @@ def test_every_event_with_something_to_write_is_checked(sweep_report):
         assert term.steps_checked > 0
 
 
-# ---------------------------------------------------------------------------
 # The traced path: every `EntityData` property recomputed in the graph from the raw sim
 # fields it reads, mjlab's own math included. The other half of the chain is
 # `slotReaderParity.test.ts`, which checks the browser's value-slot readers.
-# ---------------------------------------------------------------------------
 
 _TRACED_TASKS = [
     # Site-indexed reads and a command; `root_link_*` through `compute_velocity_from_cvel`.
@@ -224,15 +220,13 @@ def test_every_property_traced_through_matches_mjlab(traced_report):
         assert not (set(entity_fields) & properties), term.input_slots
 
 
-# ---------------------------------------------------------------------------
 # `push_robot`: the interval-mode event, which the sweep above cannot reach.
 #
 # mjlab's play configs pop it (`go1/env_cfgs.py`: `cfg.events.pop("push_robot")`), and
 # the sweep builds every task with `play=True`, so re-adding it here is the only way to
-# exercise an event that *reads* live state — `root_link_vel_w` as a dynamic slot — and
+# exercise an event that *reads* live state (`root_link_vel_w` as a dynamic slot) and
 # writes root velocity back as an `entity_write`. Every other traced event on the
 # reference tasks is reset-mode and reads only baked constants.
-# ---------------------------------------------------------------------------
 
 
 @pytest.fixture(scope="module")
@@ -284,23 +278,21 @@ def test_push_robot_matches_mjlab(push_robot_report):
 
 def test_push_robot_is_a_graph_over_a_dynamic_slot(push_robot_report):
     push = next((t for t in push_robot_report.terms if t.name == "push_robot"), None)
-    assert push is not None, "push_robot missing — did play mode pop it again?"
+    assert push is not None, "push_robot missing: did play mode pop it again?"
     assert push.representation == "onnx"
     # Six draws (x, y, z, roll, pitch, yaw) against the live root velocity it adds to.
     assert push.rand_dim == 6
     assert push.input_slots, (
         "push_robot reported no dynamic slot, so the graph baked `root_link_vel_w` "
-        "as a constant — the failure this task is in the suite to catch"
+        "as a constant: the failure this task is in the suite to catch"
     )
     assert push.steps_checked > 0
     assert push.max_abs_diff <= push_robot_report.atol
 
 
-# ---------------------------------------------------------------------------
 # Reset events that draw nothing: the export prunes their `rand` input, so the harness
 # must not feed one. `park_slider` writes only constants, which fold into an
 # initializer that must keep the output's name.
-# ---------------------------------------------------------------------------
 
 
 def _hold_joints(env, env_ids, *, asset_cfg) -> None:
@@ -367,12 +359,10 @@ def test_draw_free_event_matches_mjlab(draw_free_report, name):
     assert event.max_abs_diff <= draw_free_report.atol
 
 
-# ---------------------------------------------------------------------------
 # The Builder serializes from the task config while the harness above reads the env's
-# prepared managers — two sources for the same terms, which diverged once when an
+# prepared managers: two sources for the same terms, which diverged once when an
 # unresolved `SceneEntityCfg` widened `ee_to_cube` from 3 to 6. Pinned here to the width
 # mjlab itself computes.
-# ---------------------------------------------------------------------------
 
 _SIZE_TASKS = [
     "Mjlab-Cartpole-Balance",

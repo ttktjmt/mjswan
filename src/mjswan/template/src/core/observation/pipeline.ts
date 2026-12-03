@@ -14,7 +14,7 @@ export interface ObservationPipelineConfig {
   clip?: ObservationClip;
 }
 
-/** Apply clip then scale in place — mjlab's order, since limits are in term units. */
+/** Apply clip then scale in place: mjlab's order, since limits are in term units. */
 export function applyObservationPipeline(
   values: Float32Array,
   config: ObservationPipelineConfig,

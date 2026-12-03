@@ -2,7 +2,7 @@
 
 Mirrors ``mjlab.envs.mdp.actions.actions`` class hierarchy.  In mjswan
 these configuration objects are **not** built into runtime ``ActionTerm``
-instances — instead they serialize to JSON config entries consumed by the
+instances. Instead they serialize to JSON config entries consumed by the
 browser-side ``runtime.ts``.
 
 Usage (identical to mjlab)::
@@ -128,7 +128,7 @@ class ReferenceJointPositionActionCfg(BaseActionCfg):
     :class:`JointPositionActionCfg` except that the offset is the tracking command's
     reference pose for the current step, not the constant default pose.
 
-    The policy must own a command publishing ``ref_joint_pos`` — ``TrackingCommand`` does.
+    The policy must own a command publishing ``ref_joint_pos`` (``TrackingCommand`` does).
     """
 
     command_name: str = "motion"
@@ -454,10 +454,6 @@ def validate_muscle_actuators(
     return unique_ids
 
 
-# ---------------------------------------------------------------------------
-# Tendon actions (stubs — not supported in browser runtime)
-# ---------------------------------------------------------------------------
-
 _TENDON_UNSUPPORTED = (
     "Tendon actions are not supported in mjswan: the browser runtime does "
     "not expose tendon control APIs."
@@ -492,11 +488,6 @@ class TendonEffortActionCfg(BaseActionCfg):
 
     def to_dict(self) -> dict[str, Any]:
         raise NotImplementedError(self.unsupported_reason)
-
-
-# ---------------------------------------------------------------------------
-# Site actions (stub — not supported in browser runtime)
-# ---------------------------------------------------------------------------
 
 
 @dataclass(kw_only=True)

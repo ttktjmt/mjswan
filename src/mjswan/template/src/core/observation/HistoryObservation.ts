@@ -1,6 +1,6 @@
 /**
  * Per-term observation history (mjlab's `ObservationTermCfg.history_length`), wrapping a
- * single term because mjlab stacks each term's frames *before* concatenating — where
+ * single term because mjlab stacks each term's frames *before* concatenating, where
  * `PolicyRunner`'s group-level buffer would give step-major order. That is also why a
  * group with per-term history does not fuse.
  *

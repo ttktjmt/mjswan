@@ -1,5 +1,5 @@
 /**
- * The one PRNG behind every `rand` input the runtime feeds a term graph — never
+ * The one PRNG behind every `rand` input the runtime feeds a term graph: never
  * `Math.random()`, and never ONNX's own `RandomUniform`/`RandomNormal`, whose PRNG the
  * spec leaves open. With the seed owned here, a recorded session replays bit-for-bit.
  *

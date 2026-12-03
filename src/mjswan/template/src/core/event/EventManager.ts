@@ -29,8 +29,8 @@ export interface EventControl {
   label: string;
   /** `manual` renders a button, `interval` an arm checkbox. */
   kind: 'manual' | 'interval';
-  /** `interval`: its schedule is running. `manual`: its button can fire — false while
-   * the term's `disabled_when` schedule owns the job. */
+  /** `interval`: its schedule is running. `manual`: its button can fire (false while
+   * the term's `disabled_when` schedule owns the job). */
   armed: boolean;
 }
 
@@ -54,7 +54,7 @@ export interface EventTermReport extends EventOverride {
   firedAt: number | null;
 }
 
-/** A plugin-supplied event class — reset-only, no traced graph. */
+/** A plugin-supplied event class: reset-only, no traced graph. */
 type PluginTerm = { kind: 'plugin'; name: string; term: EventBase; trigger: ResetTrigger };
 type OnnxResetTerm = { kind: 'onnx'; name: string; term: OnnxEvent; trigger: ResetTrigger };
 type ResetEntry = PluginTerm | OnnxResetTerm;
@@ -71,7 +71,7 @@ type TermState = {
  * `ResetTrigger`, `mode="interval"` on the frames their `IntervalTrigger` allows,
  * `mode="startup"` once, and `mode="manual"` only when {@link fire} is called.
  *
- * One graph per term, unfused — the reference tasks have at most two reset terms and
+ * One graph per term, unfused: the reference tasks have at most two reset terms and
  * none of the other modes, and fusing would have to reproduce the config-order write
  * semantics `onReset` gets for free.
  */

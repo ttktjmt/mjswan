@@ -1,11 +1,11 @@
 """Custom event registry.
 
-mjswan reimplements none of mjlab's event functions: a task's real function object —
-``func(env, env_ids, **params)``, writing via ``entity.write_*_to_sim`` — is traced to
+mjswan reimplements none of mjlab's event functions: a task's real function object
+(``func(env, env_ids, **params)``, writing via ``entity.write_*_to_sim``) is traced to
 ONNX at build time.
 
 It carries the ``EventBinding`` escape hatch, for a term that cannot be traced at all,
-plus :func:`reset_root_state_on_flat_patch` — the one event mjswan owns.
+plus :func:`reset_root_state_on_flat_patch`, the one event mjswan owns.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ class EventBinding:
             ``Events`` registry resolves.
         defaults: Default parameters merged into the JSON config entry.
         ts_src: Absolute path to the ``.ts`` file exporting ``ts_name``, injected into
-            the bundle at build time. Required — mjswan ships no built-in TS classes,
+            the bundle at build time. Required: mjswan ships no built-in TS classes,
             so without it the build fails.
     """
 
@@ -80,8 +80,8 @@ def reset_root_state_on_flat_patch(
     tensors the browser has no counterpart for. ``patches`` is the generator's sampled
     ``(x, y, z)`` list instead, baked into the graph.
 
-    Standing height and orientation come from ``default_root_state``, as mjlab's do —
-    never from the live root pose, which the browser's keyframe restore has zeroed by
+    Standing height and orientation come from ``default_root_state``, as mjlab's do,
+    and never from the live root pose, which the browser's keyframe restore has zeroed by
     the time a reset event runs.
     """
     asset = env.scene[asset_cfg.name]

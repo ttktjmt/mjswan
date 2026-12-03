@@ -43,7 +43,7 @@ def build_mjlab_env(env_cfg: Any, *, device: str = "cpu") -> Any:
     """Build a ``ManagerBasedRlEnv``, growing ``nconmax``/``njmax`` until it fits.
 
     Those buffers are sized for the training scene, and a single-env re-use can need
-    more — which mujoco_warp only reports once the build fails.
+    more, which mujoco_warp only reports once the build fails.
 
     mjlab's manager tables are held back so they do not bury the build's progress, and
     replayed if the build fails.
@@ -233,7 +233,7 @@ def build_single_entity_trace_env(
 ) -> Any:
     """Build a minimal single-entity ``ManagerBasedRlEnv`` for ONNX tracing.
 
-    The env configures no managers and is never stepped — it is only the tracer's
+    The env configures no managers and is never stepped: it is only the tracer's
     ``env.scene[entity_name]`` read/write target. Returns it already ``reset()``; pass
     it to :meth:`mjswan.SceneHandle.set_trace_env`.
 

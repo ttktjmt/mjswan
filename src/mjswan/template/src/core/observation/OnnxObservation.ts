@@ -7,7 +7,7 @@
  * synchronously at load, while inference is async.
  *
  * Unlike `OnnxCommand`/`OnnxEvent`, which skip a frame rather than queue, `compute()`
- * returns a promise the group awaits — a stale observation degrades control directly.
+ * returns a promise the group awaits: a stale observation degrades control directly.
  */
 
 import { ObservationBase, type ObservationConfig } from './ObservationBase';

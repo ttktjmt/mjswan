@@ -19,6 +19,6 @@ Based on the above changes, output a concise and descriptive commit message foll
 5. **Default to a single subject line.** Only add a body if the changes are genuinely large and span multiple unrelated concerns that cannot be summarized in one line.
 6. If a body is needed, separate it from the subject with a blank line and use short bullet points.
 
-Output only the commit message itself — no explanations, no extra text.
+Output only the commit message itself: no explanations, no extra text.
 
 **Do NOT run `git commit` or any other write operation. Only read and suggest.**

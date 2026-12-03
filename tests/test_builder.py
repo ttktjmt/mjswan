@@ -1,4 +1,4 @@
-"""Tests for mjswan.Builder — project ID assignment, config JSON structure, and build output.
+"""Tests for mjswan.Builder: project ID assignment, config JSON structure, and build output.
 
 Layer breakdown:
   L1 (pure logic / lightweight I/O): TestProjectIdAssignment, TestBuilderValidation,
@@ -49,9 +49,6 @@ def _entry(
     return {**policy, **{k: v for k, v in mdp.items() if k != "id"}}
 
 
-# ===========================================================================
-# L1 — project ID assignment rules
-# ===========================================================================
 def _two_output_onnx() -> onnx.ModelProto:
     """A network with two outputs, for slot-table tests."""
     x = helper.make_tensor_value_info("x", TensorProto.FLOAT, [1, 2])
@@ -269,9 +266,6 @@ class TestSceneAndPolicyIds:
             build_manifest(scene._project._builder, tmp_path / "out")
 
 
-# ===========================================================================
-# L1 — GTM ID handling
-# ===========================================================================
 class TestSceneCamera:
     """Every scene carries a resolved `camera`, so the browser never invents a view."""
 
@@ -515,9 +509,6 @@ class TestBuildPluginsModule:
         assert "three" not in code.split("\n")[0]  # no bare `three` import survived
 
 
-# ===========================================================================
-# L1 — validation
-# ===========================================================================
 class TestBuilderValidation:
     def test_build_with_no_projects_raises_value_error(self, tmp_path):
         with pytest.raises(ValueError, match="Cannot build an empty application"):
@@ -526,8 +517,8 @@ class TestBuilderValidation:
     def test_scene_with_a_policy_needs_a_control_dt(
         self, tmp_path, minimal_model, minimal_onnx, build_manifest
     ):
-        # Nothing about a wrong control rate raises at playback — it just plays at the
-        # wrong speed — so the build refuses to guess.
+        # Nothing about a wrong control rate raises at playback (it just plays at the
+        # wrong speed), so the build refuses to guess.
         builder = Builder()
         scene = builder.add_project(name="P").add_scene(name="S", model=minimal_model)
         scene.add_policy(name="Policy", policy=minimal_onnx)
@@ -565,9 +556,6 @@ class TestBuilderValidation:
         assert manifest["projects"][0]["scenes"][0]["control_dt"] == 0.05
 
 
-# ===========================================================================
-# L1 — from_mjlab wiring (no mjlab/wandb required, dependencies monkeypatched)
-# ===========================================================================
 class TestFromMjlab:
     """Verify Builder.from_mjlab forwards run_path to SceneHandle.add_policy_wandb."""
 
@@ -635,9 +623,7 @@ class TestFromMjlab:
         assert scene_handle.seen["play"] is None
 
 
-# ===========================================================================
-# L1 — manifest.json structure (frontend build mocked)
-# ===========================================================================
+# manifest.json structure (frontend build mocked)
 class TestSaveConfigJson:
     def _read_config(self, tmp_path: Path) -> dict:
         return json.loads((tmp_path / "out" / "manifest.json").read_text())
@@ -833,9 +819,6 @@ class TestSaveConfigJson:
         assert projects[1]["default"] is True
 
 
-# ===========================================================================
-# L1: uses_custom_js manifest flag
-# ===========================================================================
 class TestUsesCustomJsFlag:
     """Builds with any `ts_src`-bearing sentinel must mark themselves
     custom-TS so mjswan Cloud can refuse them.  Declarative-only builds must
@@ -904,7 +887,7 @@ class TestUsesCustomJsFlag:
     def test_declarative_override_does_not_flip_flag(
         self, tmp_path, minimal_model, build_manifest, monkeypatch
     ):
-        """Registered sentinel without ts_src is a declarative param override —
+        """Registered sentinel without ts_src is a declarative param override, so
         the build is still declarative-only."""
         self._isolate_registries(monkeypatch)
         from mjswan.envs.mdp import terminations as term_mod
@@ -923,7 +906,6 @@ class TestUsesCustomJsFlag:
         assert self._read_config(tmp_path)["uses_custom_js"] is False
 
 
-# ===========================================================================
 # A live env for tracing, standing in for a task's own when the scene is a raw
 # `add_scene(model=...)`. Satisfies `env.scene[name].data.<field>` with torch tensors.
 def _fake_trace_env():
@@ -1017,9 +999,6 @@ def _fake_time_out(env, **_):
     return env.episode_length_buf >= env.max_episode_length
 
 
-# ===========================================================================
-# L1 — _save_web: actions/terminations serialization into policy JSON
-# ===========================================================================
 class TestSaveWebPolicyJson:
     """Tests for _save_web: verify actions/terminations are emitted into the
     generated policy JSON, covering both the no-config_path and config_path
@@ -1047,7 +1026,7 @@ class TestSaveWebPolicyJson:
 
     def test_spec_scene_config_path_matches_written_file(self, tmp_path, minimal_spec):
         """`_save_web` frees `scene.spec` right after writing `scene.mjz`, and writes
-        `config.json` after that — the recorded path must still be the `.mjz` on disk,
+        `config.json` after that. The recorded path must still be the `.mjz` on disk,
         or the app 404s on the scene it just shipped."""
         builder = Builder()
         builder.add_project(name="P").add_scene(name="S", spec=minimal_spec)
@@ -1085,9 +1064,7 @@ class TestSaveWebPolicyJson:
         with pytest.raises(ValueError, match="set_trace_env"):
             self._run(builder, tmp_path)
 
-    # -----------------------------------------------------------------------
     # no-config_path branch
-    # -----------------------------------------------------------------------
 
     def test_no_config_path_actions_emitted(
         self, tmp_path, minimal_model, minimal_onnx
@@ -1367,8 +1344,8 @@ class TestSaveWebPolicyJson:
     def test_plain_observation_term_traces_against_live_env(
         self, tmp_path, minimal_model, minimal_onnx
     ):
-        # A plain-callable observation func — mjlab's own or self-authored, treated the
-        # same — is traced against the scene's live env, never reimplemented.
+        # A plain-callable observation func (mjlab's own or self-authored, treated
+        # the same) is traced against the scene's live env, never reimplemented.
         pytest.importorskip("torch")
         builder = Builder()
         scene = builder.add_project(name="P").add_scene(
@@ -1588,7 +1565,7 @@ class TestSaveWebPolicyJson:
     def test_last_action_naming_no_action_term_fails_the_build(
         self, tmp_path, minimal_model, minimal_onnx
     ):
-        # Degrading would hand over the action vector's head — the silent wrong answer.
+        # Degrading would hand over the action vector's head: the silent wrong answer.
         pytest.importorskip("torch")
         builder = Builder()
         scene = builder.add_project(name="P").add_scene(
@@ -1645,9 +1622,7 @@ class TestSaveWebPolicyJson:
         assert terms[0]["scale"] == 0.5
         assert terms[0]["history_length"] == 3
 
-    # -----------------------------------------------------------------------
     # config_path branch
-    # -----------------------------------------------------------------------
 
     def test_config_path_actions_merged_into_existing_config(
         self, tmp_path, minimal_model, minimal_onnx
@@ -1776,9 +1751,9 @@ class TestSaveWebPolicyJson:
     ):
         """A term names what it changes; the rest of the authored entry stays.
 
-        For a motor-actuator robot the PD gains live in the policy's own config —
-        the model has none — so a scene that only wants a different offset must not
-        have to restate them.
+        For a motor-actuator robot the PD gains live in the policy's own config (the
+        model has none), so a scene that only wants a different offset must not have
+        to restate them.
         """
         config_file = tmp_path / "policy_cfg.json"
         config_file.write_text(
@@ -1999,9 +1974,7 @@ class TestSaveWebPolicyJson:
         assert "actions" not in data
         assert "terminations" not in data
 
-    # -----------------------------------------------------------------------
     # Serialization correctness
-    # -----------------------------------------------------------------------
 
     def test_joint_effort_action_scale_serialized(
         self, tmp_path, minimal_model, minimal_onnx
@@ -2089,9 +2062,6 @@ class TestSaveWebPolicyJson:
         assert "time_out" not in fallen
 
 
-# ===========================================================================
-# L2: what a build reads for a scene (frontend mocked out)
-# ===========================================================================
 _TETRA = "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n"
 
 
@@ -2158,9 +2128,6 @@ class TestSceneFiles:
         assert not (tmp_path / "out" / "p" / "s" / "scene.mjz").exists()
 
 
-# ===========================================================================
-# L3 slow — full build pipeline (triggers frontend compilation) Run with: pytest -m slow
-# ===========================================================================
 @pytest.mark.slow
 class TestFullBuild:
     def test_build_creates_the_root_manifest(self, tmp_path, minimal_model):
@@ -2246,9 +2213,6 @@ class TestFullBuild:
         assert (out / "index.html").exists() and (out / "manifest.json").exists()
 
 
-# ===========================================================================
-# L1: mt parameter: write_mt_headers / no-headers when mt=False
-# ===========================================================================
 class TestMtHeaders:
     def test_mt_defaults_to_false(self):
         assert Builder()._mt is False
@@ -2332,9 +2296,7 @@ class TestMtHeaders:
         assert not (out / "_mt").exists()
 
 
-# ===========================================================================
-# L3 slow — Phase 4: cache reuse + custom-TS runtime plugin module Run with: pytest -m slow
-# ===========================================================================
+# Phase 4: cache reuse + custom-TS runtime plugin module
 @pytest.mark.slow
 class TestFullBuildPhase4:
     def test_second_build_reuses_cached_frontend(self, tmp_path, minimal_model, capsys):
@@ -2388,9 +2350,6 @@ class TestFullBuildPhase4:
         assert "mjswan/event" not in plugins  # standalone (base class bundled)
 
 
-# ===========================================================================
-# L3 slow — full mt=True build (triggers frontend compilation) Run with: pytest -m slow
-# ===========================================================================
 @pytest.mark.slow
 class TestFullBuildMt:
     def test_mt_false_no_headers_file(self, tmp_path, minimal_model):

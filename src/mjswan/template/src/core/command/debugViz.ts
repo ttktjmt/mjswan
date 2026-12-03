@@ -3,7 +3,7 @@
  * method would have drawn, and this evaluates them for every command alike.
  *
  * Vectors are evaluated in MuJoCo coordinates, frame transform included, and converted
- * to three's only at the end — the arithmetic stays mjlab's.
+ * to three's only at the end, so the arithmetic stays mjlab's.
  */
 
 import * as THREE from 'three';

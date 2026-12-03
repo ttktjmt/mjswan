@@ -36,7 +36,6 @@ const INPUT_STYLE: React.CSSProperties = {
   touchAction: 'none',
 };
 
-// --- ScrubInput ----------------------------------------------------------
 // Blender-style: drag up/down to scrub, click to type directly in the field.
 
 interface ScrubInputProps {
@@ -84,7 +83,7 @@ function ScrubInput({ axis, value, min = -Infinity, max = Infinity, step, onChan
 
   const onPointerUp = () => {
     if (dragRef.current && !dragRef.current.moved) {
-      // Plain click — enter text-edit mode
+      // Plain click: enter text-edit mode
       const el = inputRef.current;
       if (el) { el.focus(); el.select(); }
     }
@@ -126,8 +125,6 @@ function ScrubInput({ axis, value, min = -Infinity, max = Infinity, step, onChan
   );
 }
 
-// --- VectorRow ----------------------------------------------------------
-
 interface VectorRowProps {
   label: string;
   x: number; y: number; z: number;
@@ -148,8 +145,6 @@ function VectorRow({ label, x, y, z, step, xLabel = 'X', yLabel = 'Y', zLabel = 
     </Box>
   );
 }
-
-// --- SplatSection -------------------------------------------------------
 
 /** Dev-mode calibration controls for a Gaussian Splat background. */
 export function SplatSection({ scale: initialScale, xOffset: initialXOffset, yOffset: initialYOffset, zOffset: initialZOffset, roll: initialRoll, pitch: initialPitch, yaw: initialYaw, onCalibrate }: SplatSectionProps) {

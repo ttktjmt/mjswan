@@ -364,7 +364,7 @@ class ProjectHandle:
 
                 Mutually exclusive with ``env_cfg``, which is already one of the two.
             env_cfg: Pre-loaded (and possibly edited) env config, loaded with the
-                ``play`` you want. A tracking task does not need this — the builder aims
+                ``play`` you want. A tracking task does not need this: the builder aims
                 mjlab's empty ``motion_file`` at the clip it bundles.
 
                 The scene keeps whichever config it used, and its policies default their
@@ -398,7 +398,7 @@ class ProjectHandle:
             raise ValueError(
                 "Provide either 'play' or 'env_cfg', not both. `env_cfg` is already one "
                 "of the task's two registered configs, so `play` has nothing left to "
-                "select — load it as `load_env_cfg(task_id, play=...)` instead."
+                "select. Load it as `load_env_cfg(task_id, play=...)` instead."
             )
 
         ensure_mjlab_extensions()
@@ -437,7 +437,7 @@ class ProjectHandle:
 
         # The trace env comes later, from `mjswan.build.pipeline`: a tracking task
         # cannot build one until its clip has been written into the bundle.
-        # Rates differ per task — Cartpole 0.05, locomotion 0.02 — so read it here.
+        # Rates differ per task (Cartpole 0.05, locomotion 0.02), so read it here.
         control_dt = env_cfg_control_dt(env_cfg)
         if control_dt is None:
             raise ValueError(

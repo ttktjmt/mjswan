@@ -30,10 +30,10 @@ See [Custom MDP terms](#custom-mdp-terms) below for why).
 
 The package ships a self-contained library build (`dist/mjswan.js`) that renders an mjswan
 simulation into any element. It bundles every dependency and co-locates its WASM, runs
-single-threaded by default (no COOP/COEP headers needed), and works cross-origin — so it
+single-threaded by default (no COOP/COEP headers needed), and works cross-origin, so it
 can be loaded straight from a CDN. Two layers, deliberately separate: `createEngine` is
 **bytes in, snapshot out** and never fetches; `mjswan/manifest` turns a build's
-`manifest.json` — the simulation document's one descriptor — into a lazy catalog of
+`manifest.json` (the simulation document's one descriptor) into a lazy catalog of
 loadable things, and the page owns the fetching.
 
 ```js
@@ -61,7 +61,7 @@ import { createEngine } from 'mjswan';
 import { parseManifest } from 'mjswan/manifest';
 ```
 
-The catalog's `buildScene({ policy, splat })` takes ids — `name2id` of the display names,
+The catalog's `buildScene({ policy, splat })` takes ids: `name2id` of the display names,
 the same values the bundled app's `?scene=` / `?policy=` parameters use. A `.swn` document
 (the same tree as a ZIP) renders the same way once unpacked into an in-memory resolver. See
 the [Engine API](https://mjswan.readthedocs.io/en/latest/api/engine/) for `setPolicy`,

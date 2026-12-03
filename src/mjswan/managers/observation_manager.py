@@ -74,21 +74,20 @@ class ObservationTermCfg:
 
     history_steps: tuple[int, ...] | None = None
     """Look-back offsets to stack, in the order the policy reads them, instead of a
-    count. Says two things a count cannot: a *sparse* window — ``(16, 8, 4, 2, 1, 0)``
-    reaches 17 frames back at a width of 6, where ``history_length`` would give 17 — and
+    count. Says two things a count cannot: a *sparse* window (``(16, 8, 4, 2, 1, 0)``
+    reaches 17 frames back at a width of 6, where ``history_length`` would give 17) and
     a different *order*, ``(0, 1, 2, 3)`` being ``history_length=4`` reversed. Takes
     precedence over ``history_length`` when both are set."""
 
     history_interleaved: bool = False
-    """Isaac-style element-major layout — ``[a0_{t-n+1}, …, a0_t, a1_…]`` instead of
+    """Isaac-style element-major layout: ``[a0_{t-n+1}, …, a0_t, a1_…]`` instead of
     frame-major ``[x_{t-n+1}, …, x_t]``. Only meaningful alongside history."""
 
     flatten_history_dim: bool = True
     """Whether to flatten history into the feature dimension.
     Accepted for API compatibility; mjswan always flattens."""
 
-    # --- mjlab training-only fields (accepted, ignored at build time) ---
-
+    # mjlab training-only fields (accepted, ignored at build time)
     noise: Any = None
     """Noise config. Accepted for mjlab compatibility; ignored in mjswan."""
 
@@ -109,7 +108,7 @@ class ObservationTermCfg:
             return self._to_dict_legacy()
         raise TypeError(
             f"ObservationTermCfg.to_dict() cannot serialize a plain callable "
-            f"func ({self.func!r}) — it must be traced to ONNX against a live "
+            f"func ({self.func!r}): it must be traced to ONNX against a live "
             f"env. Use mjswan.build.mdp.serialize_observation_group(group, "
             f"env, out_dir) instead (the Builder does this automatically)."
         )
@@ -150,8 +149,8 @@ class ObservationGroupCfg:
     """Accepted for mjlab compatibility; ignored (no training in browser)."""
 
     history_length: int | None = None
-    """Group-level history override. If not None, replaces every term's own count —
-    ``0`` included, which switches history off for the group, as in mjlab."""
+    """Group-level history override. If not None, replaces every term's own count
+    (``0`` included, which switches history off for the group, as in mjlab)."""
 
     flatten_history_dim: bool = True
     """Accepted for mjlab compatibility; mjswan always flattens."""

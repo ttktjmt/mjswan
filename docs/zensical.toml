@@ -36,9 +36,6 @@ nav = [
   { "Resources" = "resources.md" },
 ]
 
-# ----------------------------------------------------------------------------
-# Theme
-# ----------------------------------------------------------------------------
 [project.theme]
 language = "en"
 features = [
@@ -89,9 +86,6 @@ accent = "cyan"
 toggle.icon = "material/lightbulb"
 toggle.name = "Switch to dark mode"
 
-# ----------------------------------------------------------------------------
-# Markdown Extensions
-# ----------------------------------------------------------------------------
 [project.markdown_extensions.admonition]
 [project.markdown_extensions.attr_list]
 [project.markdown_extensions.def_list]
@@ -127,9 +121,6 @@ format = "pymdownx.superfences.fence_code_format"
 [project.markdown_extensions.toc]
 permalink = true
 
-# ----------------------------------------------------------------------------
-# Extra
-# ----------------------------------------------------------------------------
 [[project.extra.social]]
 icon = "simple/github"
 link = "https://github.com/ttktjmt/mjswan"

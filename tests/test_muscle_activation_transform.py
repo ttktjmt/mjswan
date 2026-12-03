@@ -25,18 +25,13 @@ def muscle_activation_reference(
     ``normalize=True``  → MyoSuite canonical sigmoid ``σ(5 * (raw - 0.5))``.
     ``normalize=False`` → clip ``raw`` to ``[0, 1]`` (myosuite4 准拠).
 
-    Keep aligned with ``src/mjswan/template/src/core/engine/runtime.ts`` —
+    Keep aligned with ``src/mjswan/template/src/core/engine/runtime.ts``:
     if the TS branch changes, update this helper too.
     """
     raw = action * scale + offset
     if normalize:
         return 1.0 / (1.0 + math.exp(-5.0 * (raw - 0.5)))
     return max(0.0, min(1.0, raw))
-
-
-# ---------------------------------------------------------------------------
-# normalize=True — canonical sigmoid σ(5(raw - 0.5))
-# ---------------------------------------------------------------------------
 
 
 class TestNormalizeTrueSigmoid:
@@ -68,11 +63,6 @@ class TestNormalizeTrueSigmoid:
             prev = v
 
 
-# ---------------------------------------------------------------------------
-# normalize=False — clip(raw, 0, 1)
-# ---------------------------------------------------------------------------
-
-
 class TestNormalizeFalseClip:
     def test_within_unit_interval_is_identity(self):
         for a in [0.0, 0.25, 0.5, 0.75, 1.0]:
@@ -89,11 +79,6 @@ class TestNormalizeFalseClip:
     def test_zero_action_maps_to_zero(self):
         # In normalize=False, action=0 stays at 0 (not 0.5 like sigmoid mode).
         assert muscle_activation_reference(0.0, normalize=False) == 0.0
-
-
-# ---------------------------------------------------------------------------
-# Shared pre-step: scale/offset applied identically in both modes
-# ---------------------------------------------------------------------------
 
 
 class TestScaleOffsetPreStep:
@@ -126,11 +111,6 @@ class TestScaleOffsetPreStep:
         assert muscle_activation_reference(0.7, scale=2.0, normalize=False) == 1.0
 
 
-# ---------------------------------------------------------------------------
-# Per-actuator scale/offset semantics (mirror runtime.ts loop)
-# ---------------------------------------------------------------------------
-
-
 class TestPerActuatorParameters:
     def test_per_actuator_scale_applied_index_wise_sigmoid(self):
         # Three actuators: scale=[1.0, 2.0, 0.5], action=[0.5, 0.5, 0.5].
@@ -155,10 +135,8 @@ class TestPerActuatorParameters:
             ) == pytest_approx(e, abs=1e-12), f"index {i}"
 
 
-# ---------------------------------------------------------------------------
 # Tiny pytest-approx shim so we do not require ``pytest`` symbol at module
 # top-level (keeps the reference function importable in isolation if needed).
-# ---------------------------------------------------------------------------
 
 
 def pytest_approx(expected, abs=1e-12):
