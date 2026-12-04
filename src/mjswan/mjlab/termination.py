@@ -1,4 +1,4 @@
-"""mjlab termination terms as mjswan's, resolved in :mod:`.observation`'s order."""
+"""mjlab termination terms as mjswan's, resolved in ``observation``'s order."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ def _adapt_term_cfg(
 ) -> MjswanTerminationTermCfg:
     """Convert a single mjlab ``TerminationTermCfg`` to mjswan.
 
-    As in :func:`_adapt_obs_term`, params are sanitized only for the binding path.
+    As in ``_adapt_obs_term``, params are sanitized only for the binding path.
     """
     raw_params = dict(getattr(term, "params", None) or {})
     func = resolve(term.func, term_name, _custom_term_registry, TerminationBinding)

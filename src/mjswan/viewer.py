@@ -36,8 +36,25 @@ _FILAMENT_FIELDS = ("tone_mapping", "exposure", "output_color_space", "base_colo
 class ViewerConfig:
     """Viewer configuration for a scene: the camera, and how the scene is drawn.
 
-    Matches the API of ``mjlab.viewer.ViewerConfig``, plus the graphics settings mjlab's
-    viewer does not have (``color_management`` onwards).
+    Applied to a scene with [SceneHandle.set_viewer][]. Matches the API of
+    ``mjlab.viewer.ViewerConfig``, plus the graphics settings mjlab's viewer does not
+    have (``color_management`` onwards).
+
+    The four Filament settings (``tone_mapping``, ``exposure``, ``output_color_space``
+    and ``base_color_type``) raise ``ValueError`` with ``color_management="classic"``,
+    which would ignore them. Left unset, the build reads each from the model's
+    ``<custom>`` flag under MuJoCo 4.0's name, then takes MuJoCo's default; a flag
+    value MuJoCo does not know warns and takes the default. Every scene gets them, so
+    the viewer can switch a classic one to Filament.
+
+    Camera sensors are drawn as mujoco_warp draws them, whatever the settings: ``rgba``
+    as written, textures as stored, no reflection or haze, shadows by the sensor's
+    ``use_shadows``.
+
+    Raises:
+        ValueError: If a setting is not one of its choices, ``exposure`` is not a
+            finite number, or a Filament setting is set with
+            ``color_management="classic"``.
     """
 
     lookat: tuple[float, float, float] = (0.0, 0.0, 0.0)
@@ -47,7 +64,7 @@ class ViewerConfig:
     """Distance from the look-at point to the viewer."""
 
     fovy: float | None = None
-    """Vertical field of view in degrees. Defaults to 45."""
+    """Vertical field of view in degrees. Unset, 45."""
 
     elevation: float = -30.0
     """Viewer elevation in degrees (negative = viewer above the look-at point)."""
@@ -64,31 +81,33 @@ class ViewerConfig:
         WORLD = enum.auto()
         """Free viewer at the configured lookat point."""
         ASSET_ROOT = enum.auto()
-        """Track the root body of the asset defined by entity_name."""
+        """Track the root body of the asset defined by ``entity_name``."""
         ASSET_BODY = enum.auto()
-        """Track the body defined by body_name in the asset defined by entity_name."""
+        """Track the body defined by ``body_name`` in the asset defined by
+        ``entity_name``."""
 
     origin_type: OriginType = OriginType.AUTO
-    """How the viewer origin is determined."""
+    """How the camera tracks the scene: one of [ViewerConfig.OriginType][]."""
 
     entity_name: str | None = None
     """Name of the asset/entity (unused in single-entity scenes)."""
 
     body_name: str | None = None
-    """Body to track when origin_type is ASSET_BODY."""
+    """Body to track when ``origin_type`` is ``ASSET_BODY``."""
 
     env_idx: int = 0
     """Environment index to follow."""
 
     max_extra_envs: int = 2
-    """Number of neighboring environments to render around env_idx."""
+    """Number of neighboring environments to render around ``env_idx``."""
 
     enable_reflections: bool = True
     """Reflections, as MuJoCo's ``mjRND_REFLECTION``: the first opaque plane or box top
-    with a material ``reflectance`` mirrors the scene."""
+    with a material ``reflectance`` mirrors the model's geoms, scaled by it."""
 
     enable_shadows: bool = True
-    """Shadows, as MuJoCo's ``mjRND_SHADOW``: cast from each light with ``castshadow``."""
+    """Shadows, as MuJoCo's ``mjRND_SHADOW``: cast from each directional or spot light
+    with ``castshadow``."""
 
     height: int = 240
     """Viewer canvas height in pixels."""
@@ -97,26 +116,32 @@ class ViewerConfig:
     """Viewer canvas width in pixels."""
 
     color_management: ColorManagement = "classic"
-    """How colours become pixels. ``"classic"`` as MuJoCo's classic renderer: ``rgba`` as
-    written, an sRGB 2D texture decoded and the output not encoded, so darker than the
-    file, a cube or skybox as stored, and no tone mapping. ``"filament"`` as its Filament
-    renderer: colour managed, tone mapped and exposed. The settings below apply to it
-    alone."""
+    """How colours become pixels; three.js draws both. ``"classic"`` as MuJoCo's classic
+    renderer: ``rgba`` as written, an sRGB 2D texture decoded and the output not
+    encoded, so darker than the file, a cube or skybox as stored, and no tone mapping.
+    ``"filament"`` as its Filament renderer: colour managed, tone mapped and exposed."""
 
     tone_mapping: ToneMapping | None = None
-    """Every operator three.js has, and MuJoCo's names with their meaning. Unset, the
-    model's ``filament.cg.tone_mapping``, else ``"pbr_neutral"``."""
+    """Filament only. Every operator three.js has (``"none"``, ``"linear"``,
+    ``"reinhard"``, ``"cineon"``, ``"aces_filmic"``, ``"agx"``, ``"neutral"``) and
+    MuJoCo's names with their meaning: ``"pbr_neutral"`` is ``"neutral"``,
+    ``"aces_legacy"`` is ``"aces_filmic"``, ``"aces"`` is ``"aces_filmic"`` at 0.6 of
+    the exposure, ``"filmic"`` Narkowicz's curve. Unset, the model's
+    ``filament.cg.tone_mapping``, else ``"pbr_neutral"``."""
 
     exposure: float | None = None
-    """In stops, before tone mapping. Unset, the model's ``filament.cg.exposure``, else 0."""
+    """Filament only, in stops, before tone mapping. Unset, the model's
+    ``filament.cg.exposure``, else 0."""
 
     output_color_space: ColorSpace | None = None
-    """``"srgb"`` encodes the output, ``"linear"`` leaves it. Unset, the model's
-    ``filament.cg.output_color_space``, else ``"srgb"``."""
+    """Filament only: ``"srgb"`` encodes the output, ``"linear"`` leaves it. Unset, the
+    model's ``filament.cg.output_color_space``, else ``"srgb"``."""
 
     base_color_type: ColorSpace | None = None
-    """How an ``rgba`` is read: ``"srgb"`` decodes it, ``"linear"`` takes it as written.
-    Unset, the model's ``filament.material.base_color_type``, else ``"srgb"``."""
+    """Filament only: how an ``rgba`` is read. ``"srgb"`` decodes it (and a
+    [SolidShading][] colour, and the viewer's own: tendons, debug drawings, frustums),
+    ``"linear"`` takes it as written. Unset, the model's
+    ``filament.material.base_color_type``, else ``"srgb"``."""
 
     enable_haze: bool = True
     """Haze where the first infinite plane meets the skybox, as MuJoCo's ``mjRND_HAZE``:
@@ -174,15 +199,19 @@ class ViewerConfig:
     ) -> "ViewerConfig":
         """Create a ViewerConfig from an explicit viewer position and look-at target.
 
-        Computes lookat, distance, elevation, and azimuth from MuJoCo-coordinate
-        position/target vectors.
+        Computes ``lookat``, ``distance``, ``elevation`` and ``azimuth`` from
+        MuJoCo-coordinate position and target vectors.
 
         Args:
             position: Viewer position in MuJoCo coordinates (x forward, y left, z up).
             target: Look-at point in MuJoCo coordinates.
             fovy: Vertical field of view in degrees.
-            origin_type: Tracking mode (defaults to ASSET_BODY if body_name given, else WORLD).
+            origin_type: Tracking mode. Unset, ``ASSET_BODY`` when ``body_name`` is
+                given, else ``WORLD``.
             body_name: Body to track.
+
+        Returns:
+            ViewerConfig looking at ``target`` from ``position``.
         """
         dx = position[0] - target[0]
         dy = position[1] - target[1]

@@ -327,7 +327,7 @@ def refresh_credentials(
 def current_access_token(transport: AuthTransport | None = None) -> str | None:
     """Return a valid stored access token, refreshing if near expiry.
 
-    Returns ``None`` if the user is not logged in. Raises :class:`AuthError`
+    Returns ``None`` if the user is not logged in. Raises ``AuthError``
     only if a refresh attempt fails.
     """
     creds = load_credentials()
@@ -348,7 +348,7 @@ class Identity:
 def fetch_identity(transport: AuthTransport | None = None) -> Identity | None:
     """Fetch the signed-in user from Supabase, refreshing the token if needed.
 
-    Returns ``None`` if not logged in. Raises :class:`AuthError` if the session
+    Returns ``None`` if not logged in. Raises ``AuthError`` if the session
     is no longer valid (so ``whoami`` can report a stale login).
     """
     transport = transport or AuthTransport()
@@ -432,7 +432,7 @@ def login(
         on_progress: Optional callback invoked with human-readable status lines.
 
     Returns:
-        The persisted :class:`Credentials`.
+        The persisted ``Credentials``.
 
     Raises:
         AuthError: if the loopback port is unavailable, the user denies access,

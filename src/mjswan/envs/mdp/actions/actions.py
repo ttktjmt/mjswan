@@ -80,25 +80,57 @@ class BaseActionCfg(ActionTermCfg):
 class JointPositionActionCfg(BaseActionCfg):
     """Configuration for joint position control.
 
-    Mirrors ``mjlab.envs.mdp.actions.actions.JointPositionActionCfg``.
+    Mirrors ``mjlab.envs.mdp.actions.actions.JointPositionActionCfg``; the browser runs
+    it natively. Of its fields, ``use_default_offset``, ``stiffness`` and ``damping``
+    are its own; the rest are common to every action term.
 
-    ``stiffness`` and ``damping`` are mjswan-specific: the browser runs this PD for a
-    motor actuator (``biastype=none``) that no traced mjlab actuator law covers, as on a
-    scene built from a plain MJCF. An mjlab task's actuators bring their own law.
+    Args:
+        entity_name: The entity whose joints the term drives; see [ActionTermCfg][].
+        clip: Per-target ``(min, max)`` bounds on ``raw * scale + offset``, keyed by
+            joint-name pattern; see [ActionTermCfg][].
+        unsupported_reason: If set, the build raises ``NotImplementedError`` with it.
+        actuator_names: Regular expressions, each matched whole (``^(?:...)$``) against
+            ``policy_joint_names``: despite the name they select joints, as in mjlab,
+            and a lone ``".*"`` drives every joint in the list. An mjlab term has each
+            pattern prefixed with its entity; mjswan's own classes use them as written.
+        scale: Multiplies the raw policy output: a scalar, a per-joint list, or a dict
+            keyed by joint-name pattern, as in mjlab.
+        offset: Added after scaling, in the same forms as ``scale``.
+        preserve_order: Accepted for mjlab compatibility and ignored, as mjlab 1.6.0
+            ignores it for joint actions: targets follow the model's joint order.
+        delay: mjswan-specific: mjlab's actuator command delays
+            (``ActuatorCfg.delay_*``) on this term's joints, one entry per mjlab delay
+            buffer: ``{"joints", "min_lag", "max_lag", "hold_prob", "update_period",
+            "per_env_phase"}``. Resolved from the actuator configs when unset.
+
+    Examples:
+        ```python
+        from mjswan.envs.mdp.actions import JointPositionActionCfg
+
+        actions = {
+            "joint_pos": JointPositionActionCfg(
+                actuator_names=(".*",),
+                scale=0.25,
+                stiffness=40.0,  # kp, for a motor actuator
+                damping=1.0,  # kd
+            ),
+        }
+        ```
     """
 
     use_default_offset: bool = True
     """When True, action=0 commands the default joint pose."""
 
     stiffness: float | list[float] | dict[str, float] | None = None
-    """Position gain (kp) for PD control.  Scalar, per-joint list, or dict
-    mapping joint names (must match ``policy_joint_names``) to values.
-    Used by the browser for a motor actuator no traced actuator law covers."""
+    """Position gain (kp) of the PD the browser runs for a motor actuator
+    (``biastype=none``) that no traced mjlab actuator law covers, as on a scene built
+    from a plain MJCF. mjswan-specific: an mjlab task's actuators bring their own law,
+    and the build warns that the gain goes unused on their joints. A scalar, a
+    per-joint list aligned with ``policy_joint_names``, or a dict keyed by joint name.
+    See [Actions](../guides/policy-config.md#actions)."""
 
     damping: float | list[float] | dict[str, float] | None = None
-    """Velocity gain (kd) for PD control.  Scalar, per-joint list, or dict
-    mapping joint names (must match ``policy_joint_names``) to values.
-    Used by the browser for a motor actuator no traced actuator law covers."""
+    """Velocity gain (kd) of the same PD, in the same forms as ``stiffness``."""
 
     def to_dict(self) -> dict[str, Any]:
         if self.unsupported_reason is not None:
@@ -125,7 +157,7 @@ class ReferenceJointPositionActionCfg(BaseActionCfg):
     """Joint position targets as a motion reference plus a scaled residual.
 
     ``q_cmd = q_ref(t) + scale * a - encoder_bias``. Identical to
-    :class:`JointPositionActionCfg` except that the offset is the tracking command's
+    [JointPositionActionCfg][] except that the offset is the tracking command's
     reference pose for the current step, not the constant default pose.
 
     The policy must own a command publishing ``ref_joint_pos`` (``TrackingCommand`` does).
@@ -135,10 +167,10 @@ class ReferenceJointPositionActionCfg(BaseActionCfg):
     """Command term supplying the reference joint positions."""
 
     stiffness: float | list[float] | dict[str, float] | None = None
-    """Position gain (kp). mjswan-specific; see :class:`JointPositionActionCfg`."""
+    """Position gain (kp). mjswan-specific; see [JointPositionActionCfg][]."""
 
     damping: float | list[float] | dict[str, float] | None = None
-    """Velocity gain (kd). mjswan-specific; see :class:`JointPositionActionCfg`."""
+    """Velocity gain (kd). mjswan-specific; see [JointPositionActionCfg][]."""
 
     def to_dict(self) -> dict[str, Any]:
         if self.unsupported_reason is not None:
@@ -208,10 +240,10 @@ class RelativeJointPositionActionCfg(BaseActionCfg):
     """
 
     stiffness: float | list[float] | dict[str, float] | None = None
-    """Position gain (kp). mjswan-specific; see :class:`JointPositionActionCfg`."""
+    """Position gain (kp). mjswan-specific; see [JointPositionActionCfg][]."""
 
     damping: float | list[float] | dict[str, float] | None = None
-    """Velocity gain (kd). mjswan-specific; see :class:`JointPositionActionCfg`."""
+    """Velocity gain (kd). mjswan-specific; see [JointPositionActionCfg][]."""
 
     def to_dict(self) -> dict[str, Any]:
         if self.unsupported_reason is not None:
@@ -271,14 +303,39 @@ class JointVelocityActionCfg(BaseActionCfg):
 class JointEffortActionCfg(BaseActionCfg):
     """Configuration for joint effort (torque) control.
 
-    Mirrors ``mjlab.envs.mdp.actions.actions.JointEffortActionCfg``.
+    Mirrors ``mjlab.envs.mdp.actions.actions.JointEffortActionCfg``; the browser runs
+    it natively. The target, ``scale * a + offset``, is the effort: a motor actuator
+    takes it as its ``ctrl``, and on a joint a traced mjlab actuator law drives it is
+    the law's effort target.
+
+    Args:
+        entity_name: The entity whose joints the term drives; see [ActionTermCfg][].
+        clip: Per-target ``(min, max)`` bounds on ``raw * scale + offset``, keyed by
+            joint-name pattern; see [ActionTermCfg][].
+        unsupported_reason: If set, the build raises ``NotImplementedError`` with it.
+        actuator_names: Joint-name patterns, as on [JointPositionActionCfg][].
+        scale: Multiplies the raw policy output, in the forms
+            [JointPositionActionCfg][] takes.
+        offset: Added after scaling, in the same forms as ``scale``.
+        preserve_order: Accepted for mjlab compatibility and ignored, as on
+            [JointPositionActionCfg][].
+        delay: mjswan-specific: mjlab's actuator command delays on this term's joints,
+            as on [JointPositionActionCfg][].
+
+    Examples:
+        ```python
+        from mjswan.envs.mdp.actions import JointEffortActionCfg
+
+        actions = {"thrust": JointEffortActionCfg(actuator_names=("lift",))}
+        ```
     """
 
     stiffness: float | list[float] | dict[str, float] | None = None
-    """Position gain (kp).  mjswan-specific; see ``JointPositionActionCfg``."""
+    """Accepted, as on [JointPositionActionCfg][], but unused: an effort term runs no
+    PD, so the browser applies no gain."""
 
     damping: float | list[float] | dict[str, float] | None = None
-    """Velocity gain (kd).  mjswan-specific; see ``JointPositionActionCfg``."""
+    """Accepted and unused, like ``stiffness``."""
 
     def to_dict(self) -> dict[str, Any]:
         if self.unsupported_reason is not None:
@@ -305,7 +362,7 @@ class TracedActionCfg(BaseActionCfg):
 
     The adapter makes one for a task's own action class mjswan has no class of its own
     for: its ``process_actions`` and ``reset`` become graphs, and its ``apply_actions`` is
-    the native kind and options its :class:`~mjswan.ActionBinding` names, or its mjlab
+    the native kind and options its [ActionBinding][] names, or its mjlab
     base's. ``actuator_names`` are the mjlab cfg's, entity-prefixed, for resolving the
     gains and delays of its joints; the build writes the exact joints the term drives.
     """
@@ -316,10 +373,10 @@ class TracedActionCfg(BaseActionCfg):
     binding: ActionBinding | None = None
 
     stiffness: float | list[float] | dict[str, float] | None = None
-    """Position gain (kp). mjswan-specific; see :class:`JointPositionActionCfg`."""
+    """Position gain (kp). mjswan-specific; see [JointPositionActionCfg][]."""
 
     damping: float | list[float] | dict[str, float] | None = None
-    """Velocity gain (kd). mjswan-specific; see :class:`JointPositionActionCfg`."""
+    """Velocity gain (kd). mjswan-specific; see [JointPositionActionCfg][]."""
 
     def to_dict(self) -> dict[str, Any]:
         raise TypeError(
@@ -331,7 +388,7 @@ class TracedActionCfg(BaseActionCfg):
 
 MuscleActionMode = Literal["sigmoid", "direct", "excitation"]
 """How a muscle term maps a raw action to a control; see
-:class:`MuscleActivationActionCfg`."""
+``MuscleActivationActionCfg``."""
 
 
 @dataclass(kw_only=True)

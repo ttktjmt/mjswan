@@ -6,7 +6,7 @@ build:
     python: latest
   jobs:
     install:
-      - pip install zensical
+      - pip install -r docs/requirements.txt
     build:
       html:
         - cd docs && zensical build

@@ -76,7 +76,7 @@ class MjlabPolicyMetadata:
     """Every joint of the robot, in the model's own order."""
 
     default_joint_pos: list[float]
-    """The rest pose, aligned with :attr:`joint_names`. Rounded to three decimals."""
+    """The rest pose, aligned with ``joint_names``. Rounded to three decimals."""
 
     joint_stiffness: list[float] = field(default_factory=list)
     """Position gain per actuated joint; informational, gains come from the model."""
@@ -95,7 +95,7 @@ class MjlabPolicyMetadata:
     """The ``actor`` group's term names, in order; the functions are not in the file."""
 
     observation_terms_scale: list[float | list[float]] = field(default_factory=list)
-    """Per term, aligned with :attr:`observation_names`."""
+    """Per term, aligned with ``observation_names``."""
 
     observation_terms_clip: list[tuple[float, float]] = field(default_factory=list)
     """Per term. An unclipped term reads as ``(-inf, inf)``."""

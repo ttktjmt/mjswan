@@ -286,7 +286,7 @@ def policy_entry(
     """One policy's manifest entry: the checkpoint's own metadata plus its MDP ref.
 
     The sidecar's keys pass through except the MDP sections, which
-    :func:`mdp_entry` merges; Python-side fields win over it. ``mdp`` is the MDP's
+    ``mdp_entry`` merges; Python-side fields win over it. ``mdp`` is the MDP's
     entry, which the slot table and the motions are checked against. A table equal to
     the runtime's default is omitted.
     """
@@ -410,8 +410,8 @@ def scene_entry(
     graphics: dict[str, Any],
 ) -> dict[str, Any]:
     """A scene's manifest entry; its paths resolve against the scene directory.
-    ``licenses`` names the project's license files (:func:`.credit.license_names`), and
-    ``graphics`` is :func:`graphics_entry`'s, read while the scene still has its model."""
+    ``licenses`` names the project's license files (``credit.license_names``), and
+    ``graphics`` is ``graphics_entry``'s, read while the scene still has its model."""
     return {
         "id": scene.id,
         "name": scene.name,

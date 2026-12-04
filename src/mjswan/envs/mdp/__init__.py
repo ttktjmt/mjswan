@@ -26,8 +26,10 @@ from .events import EventBinding
 from .observations import ObservationBinding
 from .terminations import TerminationBinding
 
-# Umbrella type for the mjlab-name → hand-written-TS binding layer.
 MdpBinding = ObservationBinding | TerminationBinding | EventBinding
+"""Any of [ObservationBinding][], [TerminationBinding][] and [EventBinding][]: a
+hand-written TS class bound to an mjlab term name, the escape hatch for a term ONNX
+tracing cannot express."""
 
 __all__ = [
     "EventBinding",

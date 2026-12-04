@@ -1,9 +1,9 @@
 """Discovery pass: run a term once against stand-ins that log what it reads.
 
-A value-returning term reads through :class:`_RecordingEnv`, which logs each read
+A value-returning term reads through ``_RecordingEnv``, which logs each read
 under a slot key and, for a raw sim field, the rows the read touches, so the graph
 input can be narrowed to them. An event or command body reads through
-:class:`_EventCaptureEnv`, which logs under tagged keys and captures the
+``_EventCaptureEnv``, which logs under tagged keys and captures the
 ``write_*_to_sim`` calls whose tensors become the graph outputs.
 """
 
@@ -135,7 +135,7 @@ class _RecordingSimData:
 
     One sim object is shared by every entity, hence its own namespace rather than the
     entity's. Fields are warp-backed ``TorchArray`` proxies; the tensor view is what
-    gets logged, and the term gets it as a :class:`_RecordingField`.
+    gets logged, and the term gets it as a ``_RecordingField``.
     """
 
     def __init__(self, env: Any, log: list[tuple[SlotKey, Any]]):
@@ -396,7 +396,7 @@ class _RecordingActionManager:
 class _RecordingEnv:
     """Proxy env recording the reads a term makes (entity data, sim data, sensors,
     commands, the episode counter, the last action). Same contract as
-    :class:`_ReplayEnv`: any other read raises."""
+    ``_ReplayEnv``: any other read raises."""
 
     def __init__(self, real: Any, reader_fields: Collection[str] = READER_FIELDS):
         object.__setattr__(self, "_real", real)
@@ -433,7 +433,7 @@ class _RecordingEnv:
 
 
 # Each write call and the tensors it writes, in argument order. A write through a
-# draw-selected env set (:mod:`.gate`) adds a trailing ``gate`` output.
+# draw-selected env set (``gate``) adds a trailing ``gate`` output.
 _WRITE_FIELDS: dict[str, tuple[str, ...]] = {
     "joint_state": ("position", "velocity"),
     "root_pose": ("pose",),
@@ -603,12 +603,12 @@ class _EvRecScene:
 
 class _EventCaptureEnv:
     """Proxy env for event and command tracing: records reads, captures writes,
-    never mutates the sim. Same contract as :class:`_EventReplayEnv`: any other read
+    never mutates the sim. Same contract as ``_EventReplayEnv``: any other read
     raises.
 
     *commands* serves ``env.command_manager``, which only a command body may read, and
     *model* ``env.sim.model``, which only an event body may: its reads and writes go to
-    :attr:`model`, a :class:`ModelRecorder` made on first use.
+    ``model``, a ``ModelRecorder`` made on first use.
     """
 
     def __init__(

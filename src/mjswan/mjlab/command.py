@@ -1,7 +1,7 @@
 """mjlab command terms as mjswan's.
 
 A command is a class, so ``type(cfg).__name__`` is looked up in the command registry
-(:func:`mjswan.register_command`), which either traces the built term or maps it to a
+([register_command][]), which either traces the built term or maps it to a
 permanently-native TS class.
 """
 

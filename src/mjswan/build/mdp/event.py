@@ -164,7 +164,7 @@ def serialize_events(
     """Serialize an MDP's events dict to the JSON list the manifest carries.
 
     ``on_term`` names each term before it is traced, for the build's progress line.
-    *scope* is the owning MDP's directory; see :func:`.graph.onnx_ref`.
+    *scope* is the owning MDP's directory; see ``graph.onnx_ref``.
     """
     if not events:
         return None

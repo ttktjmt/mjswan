@@ -3,14 +3,14 @@
 Not the real ``mjlab``, which is imported only inside the functions that need it. Nothing
 here is specific to one of mjlab's own tasks. Three kinds of things live here:
 
-- adapters, one per manager kind (:mod:`.observation`, :mod:`.termination`,
-  :mod:`.command`, :mod:`.action`, :mod:`.event`): an env config's term sets become
+- adapters, one per manager kind (``observation``, ``termination``,
+  ``command``, ``action``, ``event``): an env config's term sets become
   mjswan cfgs, mjlab's own term functions kept for tracing;
-- the task and the runner: what a scene takes from ``env_cfg`` (:mod:`.task`), what
-  playback takes from ``rl_cfg`` and how a checkpoint becomes ONNX (:mod:`.runner`);
-- the live-env side: envs to trace against (:mod:`.env`), sim options applied to a spec
-  (:mod:`.sim`), the viser GUI recorded as a control-panel descriptor (:mod:`.gui`), and
-  the metadata mjlab bakes into an exported ``.onnx`` (:mod:`.onnx_meta`).
+- the task and the runner: what a scene takes from ``env_cfg`` (``task``), what
+  playback takes from ``rl_cfg`` and how a checkpoint becomes ONNX (``runner``);
+- the live-env side: envs to trace against (``env``), sim options applied to a spec
+  (``sim``), the viser GUI recorded as a control-panel descriptor (``gui``), and
+  the metadata mjlab bakes into an exported ``.onnx`` (``onnx_meta``).
 
 ``mjswan.managers`` and ``mjswan.envs.mdp`` instead *mirror* mjlab's import paths, so
 they stay where mjlab has them.

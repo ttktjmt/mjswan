@@ -1,6 +1,6 @@
 """Command terms mjswan supplies, and its bindings for mjlab's.
 
-:func:`ui_command` and :func:`velocity_command` are operator-driven presets: nothing
+[ui_command][] and [velocity_command][] are operator-driven presets: nothing
 resamples, the value is what the control panel says. mjlab's command classes are bound
 by cfg-class name: ``UniformVelocityCommandCfg`` is traced as mjlab wrote it, and
 ``MotionCommandCfg`` stays native (``TrackingCommand``) with only its reset jitter
@@ -30,7 +30,31 @@ except ImportError:
 
 
 def ui_command(inputs: list[CommandInput]) -> CommandTermConfig:
-    """Create the built-in manual UI command term."""
+    """Build a command term the operator drives from the control panel.
+
+    The command is the values of the sliders and checkboxes, in input order, a checkbox
+    reading 1 when checked and 0 when not; buttons add none. Nothing resamples: the
+    command is whatever the panel says. Pass the result in the ``commands`` of
+    [SceneHandle.add_policy][].
+
+    Args:
+        inputs: The panel's inputs, in order.
+
+    Returns:
+        The term, which the browser's ``UiCommand`` runs.
+
+    Examples:
+        ```python
+        target_cmd = mjswan.ui_command(
+            [
+                mjswan.Slider(
+                    "target_height", "Target Height (m)", range=(0.3, 1.8), default=1.0
+                ),
+            ]
+        )
+        scene.add_policy(name="PD", policy=model, commands={"target": target_cmd})
+        ```
+    """
 
     return CommandTermConfig(
         term_name="UiCommand",
@@ -47,11 +71,40 @@ def velocity_command(
     default_lin_vel_y: float = 0.0,
     default_ang_vel_z: float = 0.0,
 ) -> CommandTermConfig:
-    """Three sliders the operator drives, as a ``ui_command`` preset.
+    """Build the standard velocity command: three sliders the operator drives.
 
-    Not mjlab's ``UniformVelocityCommand``: nothing resamples, and the value is
-    whatever the slider says. A scene carrying an mjlab task should pass that cfg
-    instead (this module binds it) and get mjlab's own joystick.
+    A [ui_command][] preset whose sliders are ``lin_vel_x`` ("Forward Velocity"),
+    ``lin_vel_y`` ("Lateral Velocity") and ``ang_vel_z`` ("Yaw Rate"), in that order,
+    each moving in steps of 0.05. Pass it in the ``commands`` of
+    [SceneHandle.add_policy][] under the name the observations read, conventionally
+    ``"velocity"``.
+
+    This is a manual control panel, not mjlab's ``UniformVelocityCommand``: nothing
+    resamples, and the command is whatever the sliders say. A scene built on an mjlab
+    task should pass ``UniformVelocityCommandCfg`` itself, which mjswan binds to a
+    traced term and gives mjlab's own joystick (Enable, a Max slider per axis, and
+    Zero).
+
+    Args:
+        lin_vel_x: ``(min, max)`` bounds of the forward velocity.
+        lin_vel_y: ``(min, max)`` bounds of the lateral velocity.
+        ang_vel_z: ``(min, max)`` bounds of the yaw rate.
+        default_lin_vel_x: Initial forward velocity.
+        default_lin_vel_y: Initial lateral velocity.
+        default_ang_vel_z: Initial yaw rate.
+
+    Returns:
+        The term, which the browser's ``UiCommand`` runs; its command is the three
+            values in the order above.
+
+    Examples:
+        ```python
+        scene.add_policy(
+            name="Walk",
+            policy=model,
+            commands={"velocity": mjswan.velocity_command(lin_vel_x=(-0.5, 1.5))},
+        )
+        ```
     """
 
     return ui_command(

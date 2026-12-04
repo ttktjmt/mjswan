@@ -3,7 +3,7 @@
 This module extracts the **data files** from a local build (manifest.json plus
 scene/policy/motion/splat/skin assets, traced MDP graphs and license files; never
 HTML/JS/WASM) and publishes them as mjswan Cloud stores them: each file once, by the
-SHA-256 of its bytes, cut into pieces where :mod:`.blob` says:
+SHA-256 of its bytes, cut into pieces where ``blob`` says:
 
 1. ``POST {base}/api/simulations/upload-session`` with the parsed ``manifest.json`` and
    the file map → a presigned ``PUT`` for each piece or license text the platform does
@@ -101,10 +101,10 @@ _SIM_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 def resolve_api_base(api_base: str | None) -> str:
     """Resolve the Cloud API base URL.
 
-    Order: explicit ``api_base`` → ``$MJSWAN_API_BASE`` → :data:`DEFAULT_API_BASE`
+    Order: explicit ``api_base`` → ``$MJSWAN_API_BASE`` → ``DEFAULT_API_BASE``
     (the mjswan Cloud Production API). The env var lets a publish target a local
     ``wrangler dev`` (``http://localhost:8787``) or the RC API (``api-rc.mjswan.com``).
-    Anything but https, or http on a loopback host, raises :class:`PublishError`.
+    Anything but https, or http on a loopback host, raises ``PublishError``.
     """
     base = (api_base or os.environ.get(API_BASE_ENV_VAR) or DEFAULT_API_BASE).rstrip(
         "/"
@@ -117,7 +117,7 @@ def resolve_api_base(api_base: str | None) -> str:
 def resolve_web_base(web_base: str | None = None) -> str:
     """Resolve the web app base URL (the human-facing site, not the API).
 
-    Order: explicit ``web_base`` → ``$MJSWAN_WEB_BASE`` → :data:`DEFAULT_WEB_BASE`.
+    Order: explicit ``web_base`` → ``$MJSWAN_WEB_BASE`` → ``DEFAULT_WEB_BASE``.
     Used to turn a published sim id into a viewable page URL.
     """
     return (web_base or os.environ.get(WEB_BASE_ENV_VAR) or DEFAULT_WEB_BASE).rstrip(
@@ -157,7 +157,7 @@ class HttpResponse:
 class HttpTransport:
     """Minimal stdlib HTTP transport. Replaceable in tests.
 
-    Returns an :class:`HttpResponse` for any status code (including 4xx/5xx)
+    Returns an ``HttpResponse`` for any status code (including 4xx/5xx)
     rather than raising, so callers can read structured error bodies.
     """
 
@@ -270,7 +270,7 @@ def plan_publish(dist_dir: Path) -> PublishPlan:
     """Validate ``dist_dir`` and build the upload plan, every file read, cut and hashed,
     without any network I/O.
 
-    Raises :class:`PublishError` on any client-side constraint violation:
+    Raises ``PublishError`` on any client-side constraint violation:
     missing/invalid config, a build asking for a plugins module (custom-TS), a project
     id no build writes, a ``.mjb`` scene, a splat or collider fetched by URL, too
     many/too-large files, a path that escapes the upload root, a license file whose
@@ -607,7 +607,7 @@ def publish_dist(
         on_progress: Optional callback invoked with human-readable status lines,
             among them one per license file the build declares.
         on_warning: Optional callback for the warning a restricted license or a
-            non-commercial VRM earns; defaults to :func:`warnings.warn`. The publish
+            non-commercial VRM earns; defaults to ``warnings.warn``. The publish
             proceeds.
         attest: Asked, for each VRM only its author or someone they licensed may use
             as an avatar, whether the publisher is one of them. The VRM is published
@@ -615,7 +615,7 @@ def publish_dist(
             refuses every such VRM.
 
     Returns:
-        :class:`PublishResult` with the published simulation id.
+        ``PublishResult`` with the published simulation id.
 
     Raises:
         PublishError: on any client-side validation failure or server rejection.

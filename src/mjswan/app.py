@@ -117,8 +117,13 @@ def _detect_colab() -> bool:
 class MjswanApp:
     """A built mjswan application ready to be launched.
 
-    This class encapsulates the built application and provides methods
-    for launching it in a web browser.
+    Returned by [Builder.build][] and [MjswanApp.from_document][]. The built directory
+    is the engine plus the expanded simulation document (see
+    [Output structure](../getting-started/core-concepts.md#output-structure));
+    ``app_dir`` is its path.
+
+    Args:
+        app_dir: The built directory.
     """
 
     def __init__(self, app_dir: Path) -> None:
@@ -133,6 +138,19 @@ class MjswanApp:
         temporary directory (removed at exit) with the packaged engine laid over it, built
         first if no matching SPA is cached. One that asks for a plugins module, or holds a
         file no build writes, is refused first.
+
+        Args:
+            source: A directory [Builder.build][] wrote, or a ``.swn`` document.
+
+        Returns:
+            MjswanApp serving ``source``.
+
+        Raises:
+            FileNotFoundError: If ``source`` does not exist.
+            mjswan.document.DocumentError: A ``ValueError``, if ``source`` is a
+                directory without a ``manifest.json``, or a document that asks for a
+                plugins module or holds a file no build writes.
+            RuntimeError: If no built engine is at hand to serve a document with.
         """
         import atexit
         import shutil
@@ -190,8 +208,16 @@ class MjswanApp:
         """Write the simulation as one ``.swn`` file and return its path.
 
         The document is the build's data (``manifest.json`` and every project directory)
-        packaged as a ZIP of the same tree, carrying no engine. ``path`` defaults to the
-        build directory's name with ``.swn``, beside it.
+        packaged as a ZIP of the same tree, carrying no engine. ``mjswan serve``,
+        ``mjswan info`` and ``mjswan publish`` take a ``.swn`` wherever they take a
+        directory, and so does [MjswanApp.from_document][].
+
+        Args:
+            path: Where to write the document, its suffix made ``.swn``. Unset, the
+                build directory's name with ``.swn``, beside it.
+
+        Returns:
+            The path written.
         """
         from .document import write_document
 
@@ -208,24 +234,28 @@ class MjswanApp:
     ) -> "PublishResult":
         """Publish this built app's data files to mjswan Cloud.
 
-        Extracts only data files (manifest.json, scene/policy/motion/splat assets,
-        traced MDP graphs) from the built ``dist/`` and uploads them via the
-        presigned-upload protocol. Refuses builds that use custom-TS MDP terms
-        (``uses_custom_js: true``), which mjswan Cloud cannot render.
+        Only the simulation document travels (``manifest.json``, the
+        scene/policy/motion/splat assets and traced MDP graphs), never the compiled
+        JavaScript; it is uploaded through the presigned-upload protocol. See
+        [Publishing](../guides/publishing.md). For the limits, see "Service limits" in
+        the [mjswan Cloud Terms](https://mjswan.com/terms).
 
         Args:
-            title: Simulation title. Defaults to the first project's name.
+            title: Simulation title. Unset, the first project's name.
             description: Optional description.
             tags: Optional list of tags.
-            token: Supabase access token (GitHub OAuth). Falls back to
-                ``$MJSWAN_TOKEN``.
-            api_base: Cloud API base URL. Defaults to ``https://api.mjswan.com``.
+            token: Supabase access token (GitHub OAuth). Read from ``$MJSWAN_TOKEN``
+                when unset, then from the session ``mjswan login`` stored.
+            api_base: Cloud API base URL. Unset, ``https://api.mjswan.com``: unlike
+                ``mjswan publish``, this does not read ``$MJSWAN_API_BASE``.
 
         Returns:
-            The publish result, including the new simulation id.
+            The publish result, whose ``id`` gives the hosted page's URL.
 
         Raises:
-            mjswan.cloud.publish.PublishError: on validation failure or server rejection.
+            mjswan.cloud.publish.PublishError: On validation failure or server
+                rejection, including a build that uses custom-TS MDP terms
+                (``uses_custom_js: true``), which mjswan Cloud cannot render.
         """
         from .cloud.publish import DEFAULT_API_BASE, publish_dist
 
@@ -249,16 +279,24 @@ class MjswanApp:
     ) -> None:
         """Launch the application in a local web server.
 
-        Automatically detects Google Colab and displays the viewer as an
-        inline iframe. Outside Colab, starts a blocking server and optionally
-        opens a browser tab. Bound to a loopback host, the server answers only
-        requests addressed to ``localhost``, ``127.0.0.1`` or ``[::1]``.
+        Starts an HTTP server and optionally opens a browser tab, then blocks until
+        interrupted with Ctrl-C. In Google Colab it shows the viewer as an inline iframe
+        instead, serving in the background. The server sends
+        ``Cross-Origin-Opener-Policy: same-origin`` and
+        ``Cross-Origin-Embedder-Policy: require-corp``, which ``SharedArrayBuffer``
+        needs, and MuJoCo WASM uses it for threading. Bound to a loopback host, it
+        answers only requests addressed to ``localhost``, ``127.0.0.1`` or ``[::1]``.
 
         Args:
             host: Host to bind the server to (ignored in Colab).
-            port: Port to run the server on.
+            port: Port to run the server on. If it is in use, the next free one is
+                taken.
             open_browser: Whether to automatically open a browser (ignored in Colab).
             height: Height of the Colab iframe in pixels (ignored outside Colab).
+
+        Raises:
+            RuntimeError: If the app's directory no longer exists, or no free port is
+                found from ``port`` up.
         """
         if not self._app_dir.exists():
             raise RuntimeError(f"Application directory {self._app_dir} does not exist.")

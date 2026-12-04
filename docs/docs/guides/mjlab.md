@@ -47,7 +47,7 @@ app.launch()
 
 The W&B form needs `mjswan[wandb,mjlab]` (the `model_*.pt` → ONNX conversion runs locally), and checks for it when called. Or pass `hf_repo_id="<owner>/<name>"` to add a Hugging Face Hub repository's exported ONNX, as `add_policy_hf` does: nothing is converted, so this needs `mjswan[hf,mjlab]` and no W&B account. `examples/demo/simple.py` adds a checkpoint from the public `ttktjmt/mjswan` repository to an mjlab scene the same way.
 
-Each attached policy configures itself from the task: its observations, commands, actions and terminations all come from the task's `env_cfg`, and its raw-action bound from the task's runner config. mjswan binds mjlab's `UniformVelocityCommandCfg` and `MotionCommandCfg` itself; a task with another command class, such as Lift-Cube-Yam's `LiftingCommandCfg`, needs a binding registered with [`mjswan.register_command`](../api/core.md#register_command), as `examples/demo/main.py` does, or the command is skipped with a warning. Under mjlab 1.6, a `trace_override` that replaces `_update_command` takes `env_ids`. For finer control, drop down to the next two patterns.
+Each attached policy configures itself from the task: its observations, commands, actions and terminations all come from the task's `env_cfg`, and its raw-action bound from the task's runner config. mjswan binds mjlab's `UniformVelocityCommandCfg` and `MotionCommandCfg` itself; a task with another command class, such as Lift-Cube-Yam's `LiftingCommandCfg`, needs a binding registered with [`mjswan.register_command`][mjswan.register_command], as `examples/demo/main.py` does, or the command is skipped with a warning. Under mjlab 1.6, a `trace_override` that replaces `_update_command` takes `env_ids`. For finer control, drop down to the next two patterns.
 
 ## 2. Scene helper: `ProjectHandle.add_scene_mjlab`
 
@@ -197,7 +197,7 @@ image is the one the policy read, not a second render.
 The image is three.js drawing the scene, not mujoco_warp's ray tracer: shading, shadows
 and edges differ, so a policy keyed to them may act differently than in mjlab. Colours,
 textures and shadows are read as mujoco_warp reads them, whatever the scene's
-[graphics settings](../api/core.md#viewerconfig). `depth`
+[graphics settings][mjswan.ViewerConfig]. `depth`
 and `segmentation` are not rendered yet, and an orthographic camera is refused.
 
 Rewards, curricula, metrics and recorders are training-only and simply ignored: mjswan is

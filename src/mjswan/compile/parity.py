@@ -204,7 +204,7 @@ def run_parity(
     against mjlab's own, a TS binding goes unchecked, and a task's own action term is
     traced, its state served to the observations that read it.
 
-    ``reader_fields`` is passed to :func:`trace_term`; an empty set traces every
+    ``reader_fields`` is passed to ``trace_term``; an empty set traces every
     ``EntityData`` property through to raw sim slots, putting mjlab's own property math
     under this harness.
     """

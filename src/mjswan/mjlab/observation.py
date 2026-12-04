@@ -280,17 +280,17 @@ def adapt_observations(
     Accepts three shapes, so the caller need not know which slot the runtime feeds:
 
     * a **single** group (mjlab's ``env_cfg.observations["actor"]``), which lands
-      under :data:`DEFAULT_OBS_GROUP_KEY`;
+      under ``DEFAULT_OBS_GROUP_KEY``;
     * mjlab's whole ``env_cfg.observations`` dict, reduced by
-      :func:`_select_policy_group`;
+      ``_select_policy_group``;
     * a dict already keyed by slot name (the policy's ``in_keys``), passed through.
 
-    A group named for a training-only network (:data:`_TRAINING_ONLY_OBS_GROUPS`) is
+    A group named for a training-only network (``_TRAINING_ONLY_OBS_GROUPS``) is
     dropped: silently beside an ``actor`` group, since the pair is mjlab's own dict,
     with a warning otherwise.
 
     *obs_groups* is the runner's ``rl_cfg.obs_groups`` and *image_groups* what
-    :func:`camera_groups` found, both read only for the dict form.
+    ``camera_groups`` found, both read only for the dict form.
     """
     if observations is None:
         return None

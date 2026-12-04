@@ -135,3 +135,27 @@ name = "mjswan on PyPI"
 icon = "simple/npm"
 link = "https://www.npmjs.com/package/mjswan"
 name = "mjswan on npm"
+
+# api/core.md is generated from the docstrings under src/.
+[project.plugins.mkdocstrings.handlers.python]
+paths = ["../src"]
+
+[project.plugins.mkdocstrings.handlers.python.options]
+docstring_style = "google"
+show_source = false
+members_order = "source"
+show_root_heading = true
+show_signature_annotations = true
+separate_signature = true
+scoped_crossrefs = true
+signature_crossrefs = true
+merge_init_into_class = true
+show_root_full_path = false
+# to_dict and to_list serialize a config for the manifest; a user never calls them.
+filters = ["!^_[^_]", "!^to_dict$", "!^to_list$"]
+# Each symbol sits under a group heading (## Scenes) on the page.
+heading_level = 3
+
+# A Returns section is one description, however many lines it wraps to.
+[project.plugins.mkdocstrings.handlers.python.options.docstring_options]
+returns_multiple_items = false

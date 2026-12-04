@@ -8,7 +8,7 @@ A policy attached to a scene needs more than an ONNX file: the browser runtime h
 know which observations to feed in, how to interpret the action, what commands to expose
 in the UI, when to reset the episode, and what to randomize. Those five term sets are the
 policy's **MDP**, and mjswan takes them as Python kwargs on `add_policy()` (or as one
-[`MdpConfig`](../api/core.md#mdpconfig) shared by several policies) using
+[`MdpConfig`][mjswan.MdpConfig] shared by several policies) using
 [mjlab](https://github.com/mujocolab/mjlab){:target="_blank"}'s own config classes.
 
 This page is the practical reference for those kwargs. For *how* they become browser
@@ -40,7 +40,7 @@ scene.add_policy(
 )
 ```
 
-The relevant kwargs (see the [API reference](../api/core.md#scenehandleadd_policy) for the
+The relevant kwargs (see [`add_policy`][mjswan.SceneHandle.add_policy] for the
 full list):
 
 | Kwarg | Purpose |
@@ -52,7 +52,7 @@ full list):
 | `commands` | `dict[str, CommandTermConfig]` keyed by policy-visible command name. |
 | `terminations` | `dict[str, TerminationTermCfg]` keyed by termination name. |
 | `events` | `dict[str, EventTermCfg]` keyed by event name, in any mode. Defaults to the scene's events (see [Events](#events)). |
-| `mdp` | An [`MdpConfig`](../api/core.md#mdpconfig) carrying all five term sets, shared by every policy handed the same object. Exclusive with the five kwargs above (see [Sharing one MDP](#sharing-one-mdp-between-policies)). |
+| `mdp` | An [`MdpConfig`][mjswan.MdpConfig] carrying all five term sets, shared by every policy handed the same object. Exclusive with the five kwargs above (see [Sharing one MDP](#sharing-one-mdp-between-policies)). |
 | `in_keys` / `out_keys` | The network's input and output **slot tables**: `in_keys` for a multi-input network, `out_keys` for a multi-output one whose action is not the first output (see [Multi-input policies](#multi-input-policies)). |
 | `policy_num_actions` | Output width for policies whose action count cannot be inferred from `policy_joint_names`: muscle-driven ones, which drive actuators rather than joints. |
 | `encoder_bias` | Optional per-joint bias; the browser writes `processed_action - encoder_bias` to the actuators (mirrors mjlab). |
@@ -487,7 +487,7 @@ state promoted to explicit graph I/O. mjswan binds the two its task families sha
 Another class, such as `LiftingCommandCfg` (a lifting command sampling a goal pose), is
 skipped with a warning until you register an adapter with
 `mjswan.register_command(mjlab_name, spec)`, as `examples/demo/main.py` does for it; see
-the [API reference](../api/core.md#register_command).
+[`register_command`][mjswan.register_command].
 
 ## Terminations
 

@@ -108,6 +108,8 @@ dev = [
     "pre-commit>=3.3.2",
     # The whitespace hooks run from .venv, so uv.lock pins them.
     "pre-commit-hooks==3.2.0",
+    # tests/test_writing.py reads the public docstrings with it, as mkdocstrings does for the docs.
+    "griffelib>=2.4",
 ]
 
 # What `examples/demo/main.py` imports; the deploy workflow installs this alone.

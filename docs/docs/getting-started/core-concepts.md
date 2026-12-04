@@ -37,7 +37,7 @@ Constructor arguments:
 | `mt` | `False` | Multi-threaded MuJoCo WASM. Requires [Cross-Origin Isolation](../guides/deployment.md#cross-origin-isolation-headers-for-multi-threading) |
 | `debug` | `False` | Keep browser console messages in the built bundle |
 
-`build()` returns an [`MjswanApp`](../api/core.md#mjswanapp): `launch()` serves it locally,
+`build()` returns an [`MjswanApp`][mjswan.MjswanApp]: `launch()` serves it locally,
 `publish()` uploads it to [mjswan Cloud](../guides/publishing.md).
 
 ## Project
@@ -85,7 +85,7 @@ scene = project.add_scene(
     A `.mjb` opens only in the MuJoCo version that saved it (the browser's is pinned to the Python package's), has no MJCF to add the [XR hands](../guides/embedding.md#hand-tracking-in-vr) to, and cannot be [published to mjswan Cloud](../guides/publishing.md).
 
 A scene can also come from an mjlab task ([`add_scene_mjlab`](../guides/mjlab.md)) or from a
-Hugging Face Hub repository ([`add_scene_hf`](../api/core.md#projecthandleadd_scene_hf)),
+Hugging Face Hub repository ([`add_scene_hf`][mjswan.ProjectHandle.add_scene_hf]),
 which downloads the XML's directory and adds it as `spec=`.
 
 ### `control_dt`: required once a scene carries a policy
@@ -107,7 +107,7 @@ task.
 Events are the reset and randomization terms mjlab attaches to a task: pushing the robot,
 perturbing joint positions on reset, randomizing friction at startup. Like observations,
 actions, terminations and commands, they belong to the **MDP a policy runs against**
-([`MdpConfig`](../api/core.md#mdpconfig)): a policy trained with a push gets its push, and
+([`MdpConfig`][mjswan.MdpConfig]): a policy trained with a push gets its push, and
 switching to a policy trained without one switches the push off. A scene's `events` are
 the default for any of its policies that declares none:
 
@@ -155,7 +155,7 @@ When multiple splats are attached to the same scene, the viewer shows a selector
 | `source` | Copies the `.spz` into `dist/` at build time: fully self-contained, works offline |
 | `url` | Browser fetches the file at runtime: smaller build, requires network access |
 
-[`add_splat_hf`](../api/core.md#scenehandleadd_splat_hf) downloads a `.spz` from the Hugging
+[`add_splat_hf`][mjswan.SceneHandle.add_splat_hf] downloads a `.spz` from the Hugging
 Face Hub and bundles it as `source` does.
 
 ### Alignment controls
@@ -198,8 +198,8 @@ Policies are purely client-side: inference runs in the browser via ONNX Runtime 
 server is needed at runtime.
 
 The viewer opens a scene on the policy added with `default=True` (or the first added), and
-`?policy=<id>` selects another. [`add_policy_wandb`](../api/core.md#scenehandleadd_policy_wandb)
-and [`add_policy_hf`](../api/core.md#scenehandleadd_policy_hf), which add a run's or a
+`?policy=<id>` selects another. [`add_policy_wandb`][mjswan.SceneHandle.add_policy_wandb]
+and [`add_policy_hf`][mjswan.SceneHandle.add_policy_hf], which add a run's or a
 repository's checkpoints, open the scene on the highest step unless it already has a
 default, and a later `default=True` takes over from that.
 
@@ -374,8 +374,8 @@ dist/
     │   ├── LICENSE.<component>    ← a third-party component the scenes contain, once a text
     │   └── NOTICE.<component>     ← its notice, if it has one
     └── <scene-id>/          ← name2id(scene name); never `licenses`
-        ├── scene.mjz              ← or scene.mjb
-        ├── mdp/<mdp-id>/          ← one per MdpConfig: mdp_0, mdp_1, … or its name
+        ├── scene.mjz              ← or scene.mjb, for a scene added with model=
+        ├── mdp/<mdp-id>/          ← one per MdpConfig: its name, its policy's id, or mdp_0, mdp_1, …
         │   ├── obs/<group>.onnx       ← traced observation group (usually one fused graph)
         │   ├── term/<name>.onnx       ← traced termination bodies
         │   ├── command/<name>.onnx
@@ -383,10 +383,13 @@ dist/
         ├── policy/<policy-id>.onnx    ← the trained network, one per policy
         └── assets/
             ├── <motion-id>.npz        ← one per distinct clip, shared by the scene's policies
-            └── <splat-id>.spz         ← only when source= is used
+            ├── <splat-id>.spz         ← only when source= is used
+            └── <skin-id>.vrm | .glb   ← only with add_skin, copied unmodified
 ```
 
 The result is a fully static site: copy `dist/` to any static host (GitHub Pages, Netlify, S3, …) and it works without a server.
+License texts stay in their files; `manifest.json` only names them (a project's `work`, a
+scene's `credits`), since a static host lists no directory.
 
 The document is also one file: `app.save_document()` writes `dist.swn`, a ZIP of the
 manifest and the project directories with no engine in it, which `mjswan info` and

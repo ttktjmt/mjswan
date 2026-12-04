@@ -202,7 +202,7 @@ def trace_actuator(
 ) -> ActuatorExport:
     """Trace *actuator*'s torque law over *width* joints, or *compute* in its place.
 
-    Raises :class:`UnsupportedActuator` for an actuator with its own ``update``, a law
+    Raises ``UnsupportedActuator`` for an actuator with its own ``update``, a law
     that does not export, or a graph the browser's evaluator would refuse, and
     ``DivergentGraph`` for one the graph does not reproduce, as a law keeping state
     between calls does not. *num_envs* is the trace env's, which must be one.

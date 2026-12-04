@@ -23,8 +23,34 @@ from .project import ProjectConfig, ProjectHandle
 class Builder:
     """Builder for creating mjswan applications.
 
-    The Builder class provides a fluent API for programmatically constructing
-    interactive MuJoCo simulations with ONNX policies. It handles projects, scenes, and policies hierarchically.
+    The top-level object: it holds the projects with their scenes, policies and splats,
+    and [Builder.build][] turns them into a deployable web application. Its methods
+    return handles, so an app is configured hierarchically.
+
+    Args:
+        base_path: URL prefix for a subdirectory deployment, e.g. ``"/mjswan/"`` when
+            the site lives at ``https://user.github.io/mjswan/``. See
+            [Deployment](../guides/deployment.md#the-base_path-setting).
+        gtm_id: Google Tag Manager container ID (e.g. ``"GTM-XXXXXXX"``). When given,
+            the GTM snippet is injected into the built HTML.
+        mt: Enable multi-threaded MuJoCo WASM. It requires Cross-Origin Isolation, so
+            the build writes a ``_headers`` file (Netlify, Cloudflare Pages, Vercel) and
+            a ``coi-serviceworker.js`` (for GitHub Pages, which cannot set response
+            headers).
+        debug: Keep browser console messages in the built app; otherwise the
+            production bundle strips them.
+        license: The work's license, written as ``<project-id>/LICENSE`` for every
+            project that does not set its own. A generatable SPDX id
+            (``"Apache-2.0"``, ``"MIT"``, ``"BSD-3-Clause"``, ``"BSD-2-Clause"``,
+            ``"CC-BY-4.0"``, ``"CC0-1.0"``) writes the standard text with an
+            ``SPDX-License-Identifier`` tag on its first line; a path copies the file
+            verbatim. A bad id or a missing file fails here, not at build.
+        copyright: The holder line of a generated license text, e.g.
+            ``"2026 Example Lab"``.
+
+    Raises:
+        ValueError: If ``license`` is an id with no bundled text, or neither an id nor
+            a file that exists.
     """
 
     def __init__(
@@ -37,24 +63,6 @@ class Builder:
         license: str | os.PathLike[str] | None = None,
         copyright: str | None = None,
     ) -> None:
-        """Initialize a new Builder instance.
-
-        Args:
-            base_path: Base path for subdirectory deployment (e.g., '/mjswan/').
-            gtm_id: Google Tag Manager ID (e.g., 'GTM-XXXXXXX'). Injects GTM snippet if set.
-            mt: Enable multi-threaded MuJoCo WASM. Requires COOP/COEP headers. These are
-                written as a ``_headers`` file (Netlify/Cloudflare Pages/Vercel) and a
-                service worker (required for GitHub Pages hosting). Defaults to False.
-            debug: Keep browser console messages in the built app. Defaults to False
-                (console messages are stripped from the production bundle).
-            license: The work's license, written as ``<project-id>/LICENSE`` for every
-                project that does not set its own: a generatable SPDX id
-                (``"Apache-2.0"``, ``"MIT"``, ``"BSD-3-Clause"``, ``"BSD-2-Clause"``,
-                ``"CC-BY-4.0"``, ``"CC0-1.0"``) for the standard text, or the path to a
-                license text, copied verbatim.
-            copyright: The holder line of a generated license text, e.g.
-                ``"2026 Example Lab"``.
-        """
         self._projects: list[ProjectConfig] = []
         self._base_path = base_path
         self._gtm_id = gtm_id
@@ -82,43 +90,50 @@ class Builder:
     ) -> Builder:
         """Create a Builder pre-configured with a single mjlab task.
 
-        This is a convenience factory for the common pattern of visualizing one
-        mjlab task. The returned Builder can be further modified before calling
-        :meth:`build`.
+        A convenience factory for the common pattern of visualizing one mjlab task; it
+        delegates to [add_project_mjlab][]. The returned Builder already holds one
+        project and one scene: call [build][] directly, or modify it further before
+        building.
 
         Args:
-            task_id: mjlab task identifier (e.g. ``"go2_flat"``).
-            run_path: Optional W&B run path (``"entity/project/run_id"``) or a
-                list of such paths. When provided, all ``model_*.pt``
-                checkpoints from each run are fetched and converted to ONNX
-                via mjlab and torch (the ``wandb`` and ``mjlab`` extras, checked
-                when this is called). ``task_id`` above is reused
-                for the conversion. Defaults to ``None`` (no policy attached).
-                For finer control (e.g. ``only_latest=True``, custom
-                observations/actions), build manually with
-                :meth:`add_project` → :meth:`~mjswan.project.ProjectHandle.add_scene_mjlab`
-                → :meth:`~mjswan.scene.SceneHandle.add_policy_wandb`.
-            hf_repo_id: Optional Hugging Face Hub repository (``"<owner>/<name>"``)
-                whose exported ONNX is added as a policy, with no torch conversion, as
-                :meth:`~mjswan.scene.SceneHandle.add_policy_hf` adds it. May be combined
-                with ``run_path``. For finer control (a specific file, a pinned
-                revision), call that directly.
-            project_name: Name for the auto-created project. Defaults to ``"mjlab"``.
+            task_id: mjlab task identifier (e.g. ``"Mjlab-Velocity-Flat-Unitree-G1"``).
+            run_path: W&B run path (``"entity/project/run_id"``), or a list of them.
+                Every ``model_*.pt`` checkpoint from each run is fetched and converted
+                to ONNX via mjlab and torch, with ``task_id`` reused for the
+                conversion; that needs the ``wandb`` and ``mjlab`` extras, and a
+                missing one raises when this is called. Each attached policy configures
+                itself from the task: observations, commands, actions and terminations
+                from its ``env_cfg``, ``clip_actions`` from its runner config. For finer
+                control (e.g. ``only_latest=True``, custom observations or actions),
+                build manually with [add_project][] →
+                [ProjectHandle.add_scene_mjlab][] → [SceneHandle.add_policy_wandb][].
+            hf_repo_id: Hugging Face Hub repository (``"<owner>/<name>"``) whose
+                exported ONNX is added as a policy the same way, with no conversion, as
+                [SceneHandle.add_policy_hf][] adds it (the ``hf`` and ``mjlab`` extras).
+                May be combined with ``run_path``. For finer control (a specific file, a
+                pinned revision), call that directly.
+            project_name: Name for the auto-created project.
             play: Which of the task's two registered configs to load; unset means play.
-                Mutually exclusive with ``env_cfg``. See
-                :meth:`~mjswan.project.ProjectHandle.add_scene_mjlab`.
-            env_cfg: Pre-loaded (and possibly edited) env config. See
-                :meth:`~mjswan.project.ProjectHandle.add_scene_mjlab`.
-            base_path: Base path for the application (e.g., ``"/mjswan/"``).
-            gtm_id: Optional Google Tag Manager container ID.
+                It behaves exactly as on [ProjectHandle.add_scene_mjlab][], including
+                being mutually exclusive with ``env_cfg``, and is forwarded unresolved.
+            env_cfg: Pre-loaded (and possibly edited) env config, forwarded as is. See
+                [ProjectHandle.add_scene_mjlab][].
+            base_path: As for [Builder][].
+            gtm_id: As for [Builder][].
+            mt: As for [Builder][].
+            debug: As for [Builder][].
 
         Returns:
             Builder with one project and one scene already configured.
 
-        Example:
+        Raises:
+            ImportError: If an extra the arguments need is not installed.
+            ValueError: If both ``play`` and ``env_cfg`` are given.
+
+        Examples:
             ```python
             # Minimal usage
-            app = mjswan.Builder.from_mjlab("go2_flat").build()
+            app = mjswan.Builder.from_mjlab("Mjlab-Velocity-Flat-Unitree-G1").build()
             app.launch()
 
             # Load mjlab scene and attach all checkpoints from a W&B run
@@ -128,7 +143,7 @@ class Builder:
             ).build()
 
             # Customise before building
-            builder = mjswan.Builder.from_mjlab("go2_flat")
+            builder = mjswan.Builder.from_mjlab("Mjlab-Velocity-Flat-Unitree-G1")
             scene = builder.get_projects()[0].scenes[0]  # access SceneConfig
             app = builder.build()
             ```
@@ -156,28 +171,31 @@ class Builder:
     ) -> ProjectHandle:
         """Add a project pre-configured with a single mjlab task.
 
-        Convenience for the common pattern of visualizing one mjlab task:
-        creates a project, adds the mjlab scene, and (optionally) attaches all
-        ``model_*.pt`` checkpoints from one or more W&B runs as ONNX policies.
+        Creates a project, adds the task's scene, and optionally attaches W&B or Hub
+        policies. The instance-method counterpart to [from_mjlab][]; use it to add an
+        mjlab task to a builder that already has other projects.
 
         Args:
-            task_id: mjlab task identifier (e.g. ``"go2_flat"``).
-            run_path: Optional W&B run path (``"entity/project/run_id"``) or a
-                list of such paths. When provided, all checkpoints are fetched
-                and converted to ONNX via mjlab and torch (the ``wandb`` and
-                ``mjlab`` extras) using ``task_id``. Defaults to ``None`` (no
-                policy attached).
-            hf_repo_id: Optional Hugging Face Hub repository to take the policy's
-                exported ONNX from. See :meth:`from_mjlab`.
-            project_name: Name for the created project. Defaults to ``"mjlab"``.
+            task_id: mjlab task identifier (e.g. ``"Mjlab-Velocity-Flat-Unitree-G1"``).
+            run_path: W&B run path (``"entity/project/run_id"``), or a list of them.
+                Every ``model_*.pt`` checkpoint is fetched and converted to ONNX via
+                mjlab and torch (the ``wandb`` and ``mjlab`` extras) using ``task_id``.
+                See [from_mjlab][].
+            hf_repo_id: Hugging Face Hub repository to take a policy's exported ONNX
+                from. See [from_mjlab][].
+            project_name: Name for the created project.
             play: Which of the task's two registered configs to load; unset means play.
                 Mutually exclusive with ``env_cfg``. See
-                :meth:`~mjswan.project.ProjectHandle.add_scene_mjlab`.
+                [ProjectHandle.add_scene_mjlab][].
             env_cfg: Pre-loaded (and possibly edited) env config. See
-                :meth:`~mjswan.project.ProjectHandle.add_scene_mjlab`.
+                [ProjectHandle.add_scene_mjlab][].
 
         Returns:
             ProjectHandle for the created project.
+
+        Raises:
+            ImportError: If an extra the arguments need is not installed.
+            ValueError: If both ``play`` and ``env_cfg`` are given.
         """
         project = self.add_project(name=project_name)
         # `play` stays unresolved: `add_scene_mjlab` rejects it alongside `env_cfg`, so
@@ -200,21 +218,30 @@ class Builder:
         """Add a new project to the builder.
 
         The project's id (its directory in the build and its ``?project=`` value) is
-        ``name2id(name)``, made unique within the document: a second project that
-        sanitizes to the same id is renamed ``<name>_1``, id ``<id>_1``, with a warning.
-        So is one that sanitizes to ``assets``, the engine's directory.
+        ``name2id(name)``: lowercased, every run of characters other than ``a-z0-9``
+        collapsed to one ``_``, edges trimmed (``"Newton's Cradle"`` becomes
+        ``newton_s_cradle``). Two projects whose names sanitize alike are both kept:
+        the second is renamed ``<name>_1``, with the id ``<id>_1`` (the next ``_2``, and
+        so on), and a warning, so the viewer never lists two alike. So is a project
+        whose name sanitizes to ``assets``, the engine's directory. The same rule holds
+        among a project's scenes, a scene's policies and splats, and a policy's motions.
 
         Args:
-            name: Name for the project (displayed in the UI).
-            default: Open the app on this project. At most one project may set it;
-                when none does, the first added is the default.
-            license: This project's license, overriding the builder's: a generatable
-                SPDX id or the path to a license text. See
-                :meth:`~mjswan.project.ProjectHandle.set_license`.
+            name: Display name shown in the UI; the id derives from it.
+            default: Open on this project when the URL names none. At most one project
+                may set it: a second ``default=True`` raises. When none does, the first
+                added is the default.
+            license: This project's license, overriding the builder's, in the same
+                forms as on [Builder][]. See [ProjectHandle.set_license][].
             copyright: The holder line of a generated license text.
 
         Returns:
             ProjectHandle for adding scenes and further configuration.
+
+        Raises:
+            ValueError: If ``default`` is set while another project already is the
+                default, or ``license`` is an id with no bundled text, or neither an id
+                nor a file that exists.
         """
         if default:
             taken = next((p for p in self._projects if p.default), None)
@@ -246,20 +273,30 @@ class Builder:
     ) -> MjswanApp:
         """Build the application from the configured projects.
 
-        This method finalizes the configuration and creates a MjswanApp
-        instance. If output_dir is provided, it also saves the application
-        to that directory. If output_dir is not provided, it defaults to
-        'dist' in the caller's directory.
+        Compiles every project and writes the app: the engine and the simulation
+        document beside it.
 
         Args:
-            output_dir: Optional directory to save the application files.
-                       If None, defaults to 'dist' in the caller's directory.
-                       It must be missing, empty or a previous build, which is
-                       replaced once the new one is complete; any other
-                       directory raises ``ValueError`` and is left as it is.
+            output_dir: Where to write the app. Unset, ``dist`` beside the calling
+                script (the current directory in a REPL), and a relative path is
+                resolved against that directory too. It must be missing, empty or a
+                previous build (a directory with mjswan's ``manifest.json``), which is
+                replaced once the new build is complete, so a failed build leaves the
+                previous one; any other directory raises ``ValueError`` and is left as
+                it is.
+            build_frontend: Whether to run the engine's Node build. ``True`` always
+                runs it, ``False`` requires a cached build matching this mjswan version
+                and the builder's options, and unset reuses such a cache or builds
+                without one.
 
         Returns:
-            MjswanApp instance ready to be launched.
+            MjswanApp ready to be launched.
+
+        Raises:
+            ValueError: If no project has been added, or ``output_dir`` is a file, a
+                symbolic link, or a directory holding anything but a previous build.
+            RuntimeError: If ``build_frontend`` is ``False`` and no matching cached
+                build exists.
         """
         if not self._projects:
             raise ValueError(
@@ -293,7 +330,7 @@ class Builder:
         return MjswanApp(output_path)
 
     def _save_web(self, output_path: Path, build_frontend: bool | None = None) -> None:
-        """Write the app at exactly ``output_path``; :meth:`build` resolves paths first."""
+        """Write the app at exactly ``output_path``; [build][] resolves paths first."""
         from .build.pipeline import write_app
 
         write_app(
@@ -307,10 +344,12 @@ class Builder:
         )
 
     def get_projects(self) -> list[ProjectConfig]:
-        """Get a copy of all project configurations.
+        """Return a copy of all project configurations.
 
         Returns:
-            List of ProjectConfig objects.
+            Each project's [ProjectConfig][], in the order added. The list is a copy,
+                but the configurations are the builder's own, so editing one changes
+                the build.
         """
         return self._projects.copy()
 

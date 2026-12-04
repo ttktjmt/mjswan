@@ -1,7 +1,7 @@
 """Weights & Biases as a source: a run path or an artifact path in, files out.
 
 Files come back as stored; a ``model_*.pt`` becomes ONNX in
-:func:`mjswan.mjlab.runner.export_checkpoint`. ``wandb`` is optional (the ``wandb``
+``mjswan.mjlab.runner.export_checkpoint``. ``wandb`` is optional (the ``wandb``
 extra) and imported lazily.
 """
 

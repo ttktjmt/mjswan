@@ -636,7 +636,7 @@ import type { PolicyState } from 'mjswan/types';
 
 These export TypeScript sources, so your bundler must handle `.ts` in dependencies (Vite
 does). Point `ts_src` on an
-[`ObservationBinding`](core.md#mdp-extension-registries) at the compiled class and the
+[`ObservationBinding`][mjswan.ObservationBinding] at the compiled class and the
 Python builder injects it into the bundle.
 
 !!! tip "Prefer tracing"

@@ -3,7 +3,7 @@
 An event returns ``None`` and writes via ``entity.write_*_to_sim`` or into
 ``env.sim.model``, so the tensors it would write become the graph outputs, and its
 randomness is threaded in as an explicit ``rand`` input replayed by
-:class:`.rng.ReplayRng`.
+``rng.ReplayRng``.
 """
 
 from __future__ import annotations

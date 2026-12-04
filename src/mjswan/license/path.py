@@ -50,7 +50,7 @@ class LicenseLocation:
 
 def parse_license_path(path: str) -> LicenseLocation | None:
     """The location a build-relative POSIX path names, or ``None`` when it is not a
-    license file where the platform reads one (:func:`license_path_problem` says why)."""
+    license file where the platform reads one (``license_path_problem`` says why)."""
     segments = path.split("/")
     m = _BASENAME.match(segments[-1])
     if m is None:

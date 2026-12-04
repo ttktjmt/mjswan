@@ -21,13 +21,13 @@ class EventTermCfg:
 
     Mirrors ``mjlab.managers.event_manager.EventTermCfg``.
 
-    ``func`` is either an :class:`EventBinding` (resolved to a TS class by name) or a
+    ``func`` is either an [EventBinding][] (resolved to a TS class by name) or a
     plain ``func(env, env_ids, **params)`` writing via ``entity.write_*_to_sim``, which
-    the build traces to ONNX (see :func:`to_dict`).
+    the build traces to ONNX (see ``to_dict``).
     """
 
     func: EventBinding | Callable[..., Any]
-    """An :class:`EventBinding`, or a plain callable traced to ONNX."""
+    """An [EventBinding][], or a plain callable traced to ONNX."""
 
     mode: EventMode = "reset"
     """Event trigger mode: ``reset``, ``interval``, ``startup``, or ``manual`` (no

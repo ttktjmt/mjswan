@@ -31,22 +31,36 @@ from ..envs.mdp.terminations import TerminationBinding
 class TerminationTermCfg:
     """Configuration for a single termination term.
 
-    Mirrors ``mjlab.managers.termination_manager.TerminationTermCfg``.
-
-    ``func`` is either a :class:`TerminationBinding` (resolved to a TS class by name) or
-    a plain ``func(env, **params)`` the build traces to ONNX; a term that reads no state
+    Mirrors ``mjlab.managers.termination_manager.TerminationTermCfg`` and is
+    API-compatible with it, so an mjlab config assigns straight across. The build traces
+    ``func`` to ONNX unless it is a [TerminationBinding][]; a term that reads no state
     at all fails the build.
+
+    Examples:
+        ```python
+        from mjlab.envs.mdp import terminations as term_fns
+        from mjswan.managers.termination_manager import TerminationTermCfg
+
+        terminations = {
+            "time_out": TerminationTermCfg(func=term_fns.time_out, time_out=True),
+            "fallen": TerminationTermCfg(
+                func=term_fns.bad_orientation, params={"limit_angle": 1.0}
+            ),
+        }
+        ```
     """
 
     func: TerminationBinding | Callable[..., Any]
-    """A :class:`TerminationBinding`, or a plain callable traced to ONNX."""
+    """The term body: any traceable ``func(env, **params) -> Tensor``, mjlab's own
+    included, or a [TerminationBinding][] naming a hand-written TS class."""
 
     params: dict[str, Any] = field(default_factory=dict)
-    """Additional keyword arguments forwarded to the function or TS constructor."""
+    """Keyword arguments for ``func``, forwarded at trace time. A binding's TS class
+    gets them instead, merged over its ``defaults``."""
 
     time_out: bool = False
-    """Whether this term is a truncation (time-based) rather than a
-    terminal failure.  Maps to the ``time_out`` flag in the JSON config."""
+    """Whether this term is a truncation (time-based) rather than a terminal failure;
+    written as the ``time_out`` flag of its config entry."""
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize a ``TerminationBinding`` term.

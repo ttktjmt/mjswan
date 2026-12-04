@@ -1,8 +1,8 @@
 """What a term entry says about where it came from.
 
 The manifest says what a term reads and how wide it is; only the build knows which
-function it is. :func:`term_provenance` records that on the entry, :func:`graph_meta`
-stamps it into the graph itself, and :func:`resolved_params` fixes the params both are
+function it is. ``term_provenance`` records that on the entry, ``graph_meta``
+stamps it into the graph itself, and ``resolved_params`` fixes the params both are
 traced and recorded with.
 """
 
@@ -51,7 +51,7 @@ def term_provenance(func: Any, params: dict[str, Any] | None = None) -> dict[str
 
 
 def graph_meta(kind: str, term: str, func: Any = None) -> dict[str, str]:
-    """A written graph's ``metadata_props``; see :func:`.graph.stamp_provenance`."""
+    """A written graph's ``metadata_props``; see ``graph.stamp_provenance``."""
     meta = {"kind": kind, "term": term}
     path = term_provenance(func).get("func") if func is not None else None
     if path:

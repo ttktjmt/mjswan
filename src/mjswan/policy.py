@@ -143,7 +143,7 @@ def actuated_joints_in_joint_order(model: mujoco.MjModel | None) -> list[str] | 
     which narrows ``joint_names`` to the actuated ones and keeps their order, so this is
     the order actions come out in.
 
-    ``None`` on the same terms as :func:`actuated_joint_names`, which decides them.
+    ``None`` on the same terms as ``actuated_joint_names``, which decides them.
     """
     if actuated_joint_names(model) is None or model is None:
         return None
@@ -217,9 +217,10 @@ class PolicyConfig:
     """ONNX model for the policy."""
 
     id: str = ""
-    """Sanitized name, unique within the scene: the ``.onnx`` file's stem and the
-    ``?policy=`` value. Assigned by :meth:`~mjswan.scene.SceneHandle.add_policy`;
-    defaults to ``name2id(name)``."""
+    """Sanitized name, unique within the scene.
+
+    The ``.onnx`` file's stem and the ``?policy=`` value. Assigned by
+    [SceneHandle.add_policy][]; a config built without one takes ``name2id(name)``."""
 
     metadata: dict[str, Any] = field(default_factory=dict)
     """Additional metadata for the policy."""
@@ -231,10 +232,11 @@ class PolicyConfig:
     """Optional source path for the policy config JSON file."""
 
     mdp: MdpConfig = field(default_factory=MdpConfig)
-    """The MDP this policy runs against: its observations, actions, terminations,
-    commands and events as one unit. Two policies given the same object share one MDP:
-    one set of traced graphs, one ``mdp/<id>/`` directory. The five read-only properties
-    below are views onto it."""
+    """The MDP this policy runs against.
+
+    It holds the observations, actions, terminations, commands and events as one unit.
+    Two policies given the same object share one MDP: one set of traced graphs, one
+    ``mdp/<id>/`` directory. The five read-only properties below are views onto it."""
 
     policy_joint_names: list[str] | None = None
     """Ordered list of joint names controlled by the policy.
@@ -268,17 +270,20 @@ class PolicyConfig:
     """
 
     in_keys: list[str] | None = None
-    """The ONNX input slot table: ``in_keys[i]`` names the tensor that fills the
-    network's *i*-th input, an observation group or one the runtime synthesizes
-    (:data:`RUNTIME_INPUT_SLOTS`). The mapping is positional, so the network's own input
-    names never matter. ``None`` for a single-input policy, whose one input takes its one
-    observation group; required beyond one input."""
+    """The ONNX input slot table.
+
+    ``in_keys[i]`` names the tensor that fills the network's *i*-th input, an
+    observation group or one the runtime synthesizes (``RUNTIME_INPUT_SLOTS``). The
+    mapping is positional, so the network's own input names never matter. ``None`` for
+    a single-input policy, whose one input takes its one observation group; required
+    beyond one input."""
 
     out_keys: list[str | list[str]] | None = None
-    """The ONNX output slot table, positional like ``in_keys``: ``out_keys[i]`` names the
-    network's *i*-th output. The runtime reads ``action`` and, for a recurrent policy,
-    the ``["next", "adapt_hx"]`` carry; the rest are labels. ``None`` means
-    ``["action"]``."""
+    """The ONNX output slot table, positional like ``in_keys``.
+
+    ``out_keys[i]`` names the network's *i*-th output. The runtime reads ``action``
+    and, for a recurrent policy, the ``["next", "adapt_hx"]`` carry; the rest are
+    labels. ``None`` means ``["action"]``."""
 
     clip_actions: float | None = None
     """Symmetric bound the raw policy output is clamped to, or ``None`` for unbounded.
@@ -311,8 +316,10 @@ class PolicyConfig:
     """
 
     auto_default: bool = False
-    """``default`` was set by an ``add_policy_*`` call opening the scene on its latest
-    checkpoint, not by the caller, so a ``default=True`` added later takes it over."""
+    """Whether an ``add_policy_*`` call set ``default``, not the caller.
+
+    Such a call opens the scene on its latest checkpoint, so a ``default=True`` added
+    later takes ``default`` over."""
 
     def __post_init__(self) -> None:
         if not self.id:
@@ -320,13 +327,13 @@ class PolicyConfig:
 
             self.id = name2id(self.name)
 
-    # Views onto `mdp`, so a reader that wants one term set need not know where it lives.
+    # Views onto `mdp`, so a reader wanting one term set need not know where it lives.
 
     @property
     def observations(
         self,
     ) -> dict[str, ObservationGroupCfg] | Mapping[str, Any] | Any | None:
-        """The MDP's observation groups, keyed by the name the policy's slot table uses."""
+        """The MDP's observation groups, keyed by the name the slot table uses."""
         return self.mdp.observations
 
     @property
@@ -341,7 +348,9 @@ class PolicyConfig:
 
     @property
     def commands(self) -> dict[str, CommandTermConfig] | Mapping[str, Any]:
-        """The MDP's command terms, keyed by their policy-visible names (``{}`` if none)."""
+        """The MDP's command terms, keyed by their policy-visible names.
+
+        ``{}`` if the MDP has none."""
         return self.mdp.commands or {}
 
     @property
@@ -351,18 +360,27 @@ class PolicyConfig:
 
 
 class PolicyHandle:
-    """Handle for configuring a policy and its commands.
+    """A policy added to a scene, to attach reference motions and metadata to.
 
-    Commands should be passed via the ``commands=`` parameter of
-    :meth:`~mjswan.scene.SceneHandle.add_policy`.
+    Returned by [SceneHandle.add_policy][], and in a list by
+    [SceneHandle.add_policy_wandb][] and [SceneHandle.add_policy_hf][]. Commands are
+    not attached here: pass them to the ``commands=`` parameter of
+    [SceneHandle.add_policy][], as ``{"velocity": mjswan.velocity_command()}`` for the
+    standard locomotion case.
 
-    Example:
+    Args:
+        policy_config: The policy's configuration.
+        scene: The scene the policy was added to.
+
+    Examples:
+        ```python
         policy = scene.add_policy(
             policy=onnx.load("locomotion.onnx"),
             name="Locomotion",
             config_path="locomotion.json",
             commands={"velocity": mjswan.velocity_command()},
         )
+        ```
     """
 
     def __init__(self, policy_config: PolicyConfig, scene: SceneHandle) -> None:
@@ -371,7 +389,7 @@ class PolicyHandle:
 
     @property
     def name(self) -> str:
-        """Name of the policy."""
+        """Display name of the policy."""
         return self._config.name
 
     @property
@@ -380,7 +398,7 @@ class PolicyHandle:
         return self._config.model
 
     def set_metadata(self, key: str, value: Any) -> PolicyHandle:
-        """Set metadata for this policy.
+        """Set a metadata entry for this policy.
 
         Args:
             key: Metadata key.
@@ -424,7 +442,67 @@ class PolicyHandle:
         frame_fields: tuple[str, ...] | list[str] = (),
         group: str | None = None,
     ) -> MotionHandle:
-        """Add a bundled ``.npz`` reference motion to this policy."""
+        """Add a bundled ``.npz`` reference motion to this policy.
+
+        A motion-tracking policy follows the selected motion as its reference. Each
+        distinct clip is written once per scene and shared by every policy that uses
+        it, so the checkpoints of one run do not each get a copy.
+
+        **Per-frame data.** A traced term reads a tracking command's state as
+        ``env.command_manager.get_term("motion").<field>``, and the browser's
+        ``TrackingCommand`` computes a fixed set of fields from the clip
+        (``anchor_pos_w``, ``ref_joint_pos``, ``body_pos_relative_w``, ...). Anything
+        else that depends only on the clip and the frame, such as a motion encoder's
+        latent, can travel with the clip instead: store it in the ``.npz`` as one row
+        per frame and name it in ``frame_fields``. The browser then serves the selected
+        motion's row for the current reference frame, the frame every other field is
+        read at: it advances with the clip, wraps to the first frame with the clip when
+        ``loop`` is on, and holds the last otherwise. A reset writes the initial frame
+        into the simulation and, as mjlab's ``MotionCommand`` does, serves the one
+        after it; a ``MotionCommandCfg`` subclass whose command serves the initial
+        frame itself sets ``hold_reset_frame = True``.
+
+        Args:
+            name: Display name. A name whose id another motion on this policy has is
+                renamed ``<name>_1`` with a warning. The clip is bundled as
+                ``<name2id(name)>.npz``; another clip in the scene with that file name
+                but different content gets a ``_1`` or ``_2`` suffix.
+            source: Path to a local ``.npz``, copied into ``dist/`` (the scene's
+                ``assets/``) at build time.
+            fps: Frame rate of the clip, in Hz.
+            anchor_body_name: Body the reference trajectory is anchored to.
+            body_names: Bodies in the MuJoCo model the dataset's bodies correspond to.
+            dataset_joint_names: Joint order in the dataset. Unset, it is taken to be
+                the policy's ``policy_joint_names``.
+            default: Select this motion when the policy loads, in place of any motion
+                added as the default before.
+            loop: Restart the clip when it ends.
+            frame_fields: Names of extra arrays in the ``.npz``, each shaped
+                ``[frames, ...]``, that the tracking command serves per frame (see
+                above). The build checks that each exists and has as many rows as the
+                clip has frames (``joint_pos``, or ``qpos`` for a ``qpos`` clip), and
+                refuses a policy whose graphs read a field the command neither
+                computes nor finds in the ``frame_fields`` of every one of the
+                policy's motions.
+            group: Heading the viewer's motion selector lists this motion under.
+                Groups appear in the order their first motion was added, after any
+                ungrouped motions.
+
+        Returns:
+            The new motion's handle.
+
+        Examples:
+            ```python
+            policy.add_motion(
+                name="Walk 1",
+                source="clips/walk_1.npz",  # joint_pos, ..., and latent: [frames, 32]
+                anchor_body_name="pelvis",
+                body_names=body_names,
+                frame_fields=["latent"],
+                group="Walk forward",
+            )
+            ```
+        """
         motion = MotionConfig(
             name=name,
             source=source,
@@ -464,7 +542,44 @@ class PolicyHandle:
         frame_fields: tuple[str, ...] | list[str] = (),
         group: str | None = None,
     ) -> MotionHandle:
-        """Download a motion artifact from W&B and attach it to this policy."""
+        """Download a W&B run's reference motion and attach it to this policy.
+
+        The clip is the ``motion.npz`` in the ``motions`` artifact the run used. Give
+        either ``run_path`` or ``run_id`` with ``entity`` and ``project``; every other
+        parameter behaves as on [PolicyHandle.add_motion][]. Needs the ``wandb`` extra.
+
+        An mjlab tracking task seldom needs this: [SceneHandle.add_policy_wandb][]
+        fetches the run's clip, bundles it, and points mjlab's empty
+        ``commands["motion"].motion_file`` at it. See
+        [Tracking tasks](../guides/mjlab.md#tracking-tasks).
+
+        Args:
+            name: Display name, renamed as on [PolicyHandle.add_motion][] if taken. An
+                unset name takes the artifact's, without its version.
+            run_path: W&B run path, ``"entity/project/run_id"``.
+            run_id: Run id, with ``entity`` and ``project``, in place of ``run_path``.
+            entity: W&B entity of ``run_id``.
+            project: W&B project of ``run_id``.
+            fps: Frame rate of the clip, in Hz.
+            anchor_body_name: Body the reference trajectory is anchored to.
+            body_names: Bodies in the MuJoCo model the dataset's bodies correspond to.
+            dataset_joint_names: Joint order in the dataset. Unset, it is taken to be
+                the policy's ``policy_joint_names``.
+            default: Select this motion when the policy loads.
+            loop: Restart the clip when it ends.
+            frame_fields: Extra arrays in the ``.npz`` served per frame, as on
+                [PolicyHandle.add_motion][].
+            group: Heading the viewer's motion selector lists this motion under.
+
+        Returns:
+            The new motion's handle.
+
+        Raises:
+            ImportError: If the ``wandb`` extra is not installed.
+            ValueError: If neither ``run_path`` nor all of ``run_id``, ``entity`` and
+                ``project`` are given, or the run used no ``motions`` artifact holding
+                a ``motion.npz``.
+        """
         from . import source
 
         resolved_run_path = source.wandb.resolve_run_path(
@@ -514,26 +629,38 @@ class PolicyHandle:
         frame_fields: tuple[str, ...] | list[str] = (),
         group: str | None = None,
     ) -> MotionHandle:
-        """Download a ``.npz`` reference motion from the Hugging Face Hub.
+        """Download a reference motion from the Hugging Face Hub and attach it.
 
-        The Hub counterpart of :meth:`add_motion_wandb`, with the clip named by path.
+        The Hub counterpart of [PolicyHandle.add_motion_wandb][], with the ``.npz``
+        clip named by its path in the repository; every other parameter behaves as on
+        [PolicyHandle.add_motion][]. Needs the ``hf`` extra.
 
         Args:
             repo_id: Hub repository, ``"<owner>/<name>"``.
             filename: Path to the ``.npz`` within the repository.
-            name: Display name. Defaults to the file's stem.
+            name: Display name, renamed as on [PolicyHandle.add_motion][] if taken. An
+                unset name takes the file's stem.
             revision: Branch, tag or commit. ``None`` takes the default branch.
-            repo_type: ``"dataset"`` by default, as motion clips are usually published.
+            repo_type: Kind of Hub repository the clip is in; motion clips are usually
+                published as datasets.
             token: Hub token for a gated or private repository (several public motion
                 datasets are gated behind a license agreement).
-            fps: Playback frame rate.
-            anchor_body_name: Reference anchor body for the tracking observations.
-            body_names: Ordered body names the clip covers.
-            dataset_joint_names: Joint ordering in the clip. Defaults to the policy's.
+            fps: Frame rate of the clip, in Hz.
+            anchor_body_name: Body the reference trajectory is anchored to.
+            body_names: Bodies in the MuJoCo model the dataset's bodies correspond to.
+            dataset_joint_names: Joint order in the dataset. Unset, it is taken to be
+                the policy's ``policy_joint_names``.
             default: Select this motion when the policy loads.
-            loop: Restart from the first frame after the last.
-            frame_fields: Extra arrays in the clip served per frame to traced graphs.
-            group: Heading the viewer's motion selector lists it under.
+            loop: Restart the clip when it ends.
+            frame_fields: Extra arrays in the ``.npz`` served per frame, as on
+                [PolicyHandle.add_motion][].
+            group: Heading the viewer's motion selector lists this motion under.
+
+        Returns:
+            The new motion's handle.
+
+        Raises:
+            ImportError: If the ``hf`` extra is not installed.
         """
         from . import source
 

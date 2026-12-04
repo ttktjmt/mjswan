@@ -59,7 +59,7 @@ def assign_id(
     """``name2id(name)``, made unique among ``taken``; warns when it had to be suffixed.
 
     ``kind`` names the level in the warning. For an object the viewer lists, use
-    :func:`assign_name`, which renames the name along with the id.
+    ``assign_name``, which renames the name along with the id.
     """
     base = _base_id(name, kind)
     ident = unique_id(base, taken)

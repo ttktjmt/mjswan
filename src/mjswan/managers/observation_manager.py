@@ -46,31 +46,38 @@ from ..envs.mdp.observations import ObservationBinding
 class ObservationTermCfg:
     """Configuration for a single observation term.
 
-    Mirrors ``mjlab.managers.observation_manager.ObservationTermCfg``.
+    Mirrors ``mjlab.managers.observation_manager.ObservationTermCfg`` and is
+    API-compatible with it, so an mjlab config assigns straight across. mjlab runs a
+    term as compute, noise, clip, scale, delay, history; the browser runs compute
+    (``func``, traced to ONNX unless it is an [ObservationBinding][]), clip, scale and
+    history, and ignores noise and delay.
 
-    Processing pipeline in mjlab: compute -> noise -> clip -> scale -> delay -> history.
-    In mjswan the TS runtime handles scale and history; noise and delay are
-    training-only and therefore accepted but ignored.
-
-    ``func`` is either an :class:`ObservationBinding` (resolved to a TS class by name)
-    or a plain ``func(env, **params)`` the build traces to ONNX.
+    Examples:
+        ```python
+        from mjswan.managers.observation_manager import ObservationTermCfg
+        ```
     """
 
     func: ObservationBinding | Callable[..., Any]
-    """An :class:`ObservationBinding`, or a plain callable traced to ONNX."""
+    """The term body: any traceable ``func(env, **params) -> Tensor``, mjlab's own
+    included, or an [ObservationBinding][] naming a hand-written TS class."""
 
     params: dict[str, Any] = field(default_factory=dict)
-    """Additional keyword arguments forwarded to the TS observation constructor."""
+    """Keyword arguments for ``func``, forwarded at trace time: ``SceneEntityCfg``
+    patterns resolve against the scene to static indices baked into the graph. A
+    binding's TS class gets them instead, merged over its ``defaults``."""
 
     scale: tuple[float, ...] | float | None = None
-    """Scaling factor(s) applied element-wise to the observation output."""
+    """Scaling factor(s) applied element-wise to the observation output, after
+    ``clip``."""
 
     clip: tuple[float, float] | None = None
-    """(min, max) clipping range applied after scaling."""
+    """``(min, max)`` range the output is clipped to before ``scale``, matching mjlab's
+    order."""
 
     history_length: int = 0
     """Past frames to stack, oldest first (``[x_{t-n+1} … x_t]``), as mjlab's history
-    buffer flattens them. 0 = current only."""
+    buffer flattens them. ``0`` means the current frame only."""
 
     history_steps: tuple[int, ...] | None = None
     """Look-back offsets to stack, in the order the policy reads them, instead of a
@@ -84,19 +91,33 @@ class ObservationTermCfg:
     frame-major ``[x_{t-n+1}, …, x_t]``. Only meaningful alongside history."""
 
     flatten_history_dim: bool = True
-    """Whether to flatten history into the feature dimension.
-    Accepted for API compatibility; mjswan always flattens."""
+    """Whether to flatten history into the feature dimension. Accepted for mjlab
+    compatibility and ignored: mjswan always flattens."""
 
-    # mjlab training-only fields (accepted, ignored at build time)
+    # mjlab's noise and observation delay, accepted and ignored at build time.
     noise: Any = None
-    """Noise config. Accepted for mjlab compatibility; ignored in mjswan."""
+    """mjlab's noise config. Accepted for mjlab compatibility and ignored: the browser
+    adds no observation noise."""
 
     delay_min_lag: int = 0
+    """Minimum lag, in steps, of mjlab's observation delay. Accepted for mjlab
+    compatibility and ignored, as is every ``delay_*`` field: the browser delays no
+    observation."""
+
     delay_max_lag: int = 0
+    """Maximum lag, in steps, of mjlab's observation delay. Ignored."""
+
     delay_per_env: bool = True
+    """Whether each env samples its own lag in mjlab. Ignored."""
+
     delay_hold_prob: float = 0.0
+    """Probability that mjlab reuses the previous lag instead of resampling. Ignored."""
+
     delay_update_period: int = 0
+    """Steps between mjlab's lag resamples. Ignored."""
+
     delay_per_env_phase: bool = True
+    """Whether mjlab staggers the resampling across envs. Ignored."""
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize an ``ObservationBinding`` term.
@@ -133,33 +154,65 @@ class ObservationTermCfg:
 class ObservationGroupCfg:
     """Configuration for an observation group.
 
-    Mirrors ``mjlab.managers.observation_manager.ObservationGroupCfg``.
+    Mirrors ``mjlab.managers.observation_manager.ObservationGroupCfg`` and is
+    API-compatible with it, so an mjlab config assigns straight across. A group bundles
+    terms into the one vector the policy reads.
 
-    An observation group bundles multiple terms together.  The TS-side
-    ``PolicyRunner`` concatenates term outputs in registration order.
+    An mjlab config, or a task's subclass of one, is adapted field by field. Fields that
+    only affect training are ignored. Any other field mjswan does not carry is refused
+    with a ``ValueError`` when it holds a non-default value, since dropping it could
+    reorder the observation the policy reads: a subclass's own field (PAC-MAN's
+    ``history_ordering="time"``), ``flatten_history_dim=False`` with history, or a
+    ``concatenate_dim`` other than the feature axis.
+
+    Examples:
+        ```python
+        from mjlab.envs.mdp import observations as obs_fns
+        from mjswan.managers.observation_manager import (
+            ObservationGroupCfg,
+            ObservationTermCfg,
+        )
+
+        actor = ObservationGroupCfg(
+            terms={
+                "base_ang_vel": ObservationTermCfg(func=obs_fns.base_ang_vel),
+                "joint_vel": ObservationTermCfg(func=obs_fns.joint_vel_rel, scale=0.05),
+            },
+        )
+        ```
     """
 
     terms: dict[str, ObservationTermCfg] = field(default_factory=dict)
-    """Named observation terms, concatenated in registration order."""
+    """Named observation terms, whose outputs the browser concatenates in the order the
+    dict holds them."""
 
     concatenate_terms: bool = True
     """Accepted for mjlab compatibility; mjswan always concatenates."""
 
     enable_corruption: bool = False
-    """Accepted for mjlab compatibility; ignored (no training in browser)."""
+    """Accepted for mjlab compatibility and ignored, as there is no training in the
+    browser."""
 
     history_length: int | None = None
-    """Group-level history override. If not None, replaces every term's own count
-    (``0`` included, which switches history off for the group, as in mjlab)."""
+    """Group-level history override. If not None, replaces every term's own
+    ``history_length`` (``0`` included, which switches history off for the group, as in
+    mjlab); a term's ``history_steps`` still wins."""
 
     flatten_history_dim: bool = True
     """Accepted for mjlab compatibility; mjswan always flattens."""
 
     def to_list(self) -> list[dict[str, Any]]:
-        """Serialize the group's terms to a JSON-compatible list.
+        """Serialize a group whose terms are all [ObservationBinding][] ones.
 
-        If ``history_length`` is set at the group level, it overrides
-        per-term settings (matching mjlab behaviour).
+        A positive group-level ``history_length`` overrides each term's own. A group
+        with a traced term is serialized by the build instead.
+
+        Returns:
+            One JSON-compatible entry per term, in ``terms`` order.
+
+        Raises:
+            TypeError: A term's ``func`` is a plain callable, which only the build can
+                trace.
         """
         result = []
         for term_cfg in self.terms.values():

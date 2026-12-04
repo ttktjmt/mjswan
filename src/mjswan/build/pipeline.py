@@ -84,7 +84,7 @@ def write_app(
     other directory is refused before anything is deleted. The app is written to a
     directory beside it and moved into place once complete, so a build that fails
     leaves the previous one. ``base_path``, ``gtm_id``, ``mt`` and ``debug`` are the
-    frontend build's options (see :meth:`.frontend.ClientBuilder.build`);
+    frontend build's options (see ``frontend.ClientBuilder.build``);
     ``build_frontend`` forces or skips the Node build.
     """
     _check_defaults(projects)

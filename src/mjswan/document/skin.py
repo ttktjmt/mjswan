@@ -113,7 +113,7 @@ class SkinFile:
 def read_skin_file(path: Path) -> SkinFile:
     """*path*'s format, nodes and, for a VRM, its humanoid and meta.
 
-    Raises :class:`ValueError` for a file that is not one self-contained binary glTF
+    Raises ``ValueError`` for a file that is not one self-contained binary glTF
     2.0, or that uses compression the engine cannot decode.
     """
     with path.open("rb") as f:

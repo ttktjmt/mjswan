@@ -250,8 +250,9 @@ emptiness guard is always taken. A trace draws at each range's low end, which ev
 
 ## Artifact layout
 
-For an mjlab velocity task with eleven checkpoints of one run, one traced command, two
-reset events and two terminations:
+[Output structure](../getting-started/core-concepts.md#output-structure) lists every file
+a build writes. For an mjlab velocity task with eleven checkpoints of one run, one traced
+command, two reset events and two terminations:
 
 ```
 dist/
@@ -276,7 +277,10 @@ dist/
 The manifest's scene entry lists the MDPs and the policies; each policy entry names its
 network (`"onnx": "policy/model_1000.onnx"`) and its MDP by id, and each MDP entry carries
 the five term sets with their graph references (`"fused": "mdp/mdp_0/obs/actor.onnx"`).
-Every path resolves against the scene directory, and every key is `snake_case`.
+Every path resolves against the scene directory, and every key is `snake_case`. A key
+carrying its default is omitted: `in_keys` when it is `["actor"]`, `out_keys` when it is
+`["action"]`. The manifest also stamps `format`, the layout's version (an engine refuses a
+document newer than it knows), and `version`, the mjswan release that wrote it.
 
 An MDP is written once however many policies share it. Two policies handed *different*
 `MdpConfig`s get `mdp_0` and `mdp_1`, so a group or term name only has to be unique within
@@ -291,8 +295,10 @@ engine) into one `.swn` file, a ZIP of this same tree.
 
 ### A term cannot be traced
 
-The build fails and names the term. Two ways out, both via
-[`register_observation`](../api/core.md#mdp-extension-registries) and its siblings:
+The build fails and names the term. It never drops one: a missing observation shortens the
+vector the policy was trained on, and a missing termination or event leaves the browser
+without a reset condition the task is configured to have. Two ways out, both via
+[`register_observation`][mjswan.register_observation] and its siblings:
 
 1. **A trace-friendly replacement callable**: same signature, rewritten so
    `torch.onnx.export` can follow it. Reach for this when the task's own function is
@@ -303,8 +309,17 @@ The build fails and names the term. Two ways out, both via
    injects it into the browser bundle. A binding *without* `ts_src` also fails the build:
    mjswan ships no built-in TypeScript term classes, so there is nothing to fall back on.
 
+Four event terms are exempt, because there is provably nothing for the browser to write:
+`randomize_terrain` (one baked terrain, one origin), `encoder_bias` (the runtime applies it
+from the policy config), `reset_scene_to_default` (the runtime's own reset already does
+it), and a root-state write onto a **fixed-base** entity (which cannot move in mjlab
+either: mjlab's manipulation tasks configure `reset_base` on their arms regardless).
+Randomization that perturbs `mjModel` rather than `mjData` (geom friction, body COM, geom
+colors) traces like any other event: its `env.sim.model` writes become graph outputs the
+browser writes into its own model.
+
 A command is a class, so its way out is
-[`register_command`](../api/core.md#register_command): a `CommandBinding` whose
+[`register_command`][mjswan.register_command]: a `CommandBinding` whose
 `trace_override` rebinds the built term's methods before it is traced.
 `examples/demo/main.py` does this for mjlab's `LiftingCommandCfg`, whose
 `_update_command` calls `env.sim.forward()`, which the tracer refuses. Before a traced

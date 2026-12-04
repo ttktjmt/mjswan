@@ -110,7 +110,7 @@ def _narrowed_field(tensor: torch.Tensor, rows: list[int], size: int) -> _Narrow
 class _ReplaySimData:
     """Serves recorded raw ``SimData`` fields during the replay pass.
 
-    A narrowed one arrives as a :class:`_NarrowedField`, which remaps the term's
+    A narrowed one arrives as a ``_NarrowedField``, which remaps the term's
     indexing to the rows the input carries.
     """
 

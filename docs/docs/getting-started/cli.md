@@ -172,7 +172,7 @@ use as an avatar is sent only once you answer that you are; see
 mjswan skin map <file.vrm | file.glb> [--robot <model.xml | model.mjb | mjlab task id>] [-o draft.py]
 ```
 
-Draft the maps a [`SkinConfig`](../api/core.md#skinconfig) needs, for you to check line by
+Draft the maps a [`SkinConfig`][mjswan.SkinConfig] needs, for you to check line by
 line. For a `.glb`, `humanoid` is read from the skeleton's shape: the hips are the joint
 two mirrored chains reaching the floor hang from, the spine its chain toward the head,
 and the arms the mirrored pair reaching farthest to the side (a four-legged animal's
@@ -189,7 +189,7 @@ defining `SKIN`.
 
 With `--robot`, a `.glb` modelled on the robot itself, more than half its joints resting
 on the robot's bodies at the zero pose as `MatchByPosition` finds them, is drafted as a
-[`ModelledSkinConfig`](../api/core.md#modelledskinconfig) instead. The command prints how
+[`ModelledSkinConfig`][mjswan.ModelledSkinConfig] instead. The command prints how
 many joints matched, how far the file stands off the robot, the joints on no body, and
 the meshes with no material or normals, for which the draft adds `SolidShading`.
 

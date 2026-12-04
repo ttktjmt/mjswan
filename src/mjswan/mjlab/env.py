@@ -163,7 +163,7 @@ def _action_width(manager: Any) -> int:
 
 @contextlib.contextmanager
 def policy_actions(env: Any, num_actions: int) -> Iterator[None]:
-    """Give *env* a :class:`TraceActionManager` of the policy's width while tracing,
+    """Give *env* a ``TraceActionManager`` of the policy's width while tracing,
     unless it has action terms of its own, as an mjlab task's env does; those must be
     the policy's width."""
     real = getattr(env, "action_manager", None)
@@ -233,24 +233,44 @@ def build_single_entity_trace_env(
 ) -> Any:
     """Build a minimal single-entity ``ManagerBasedRlEnv`` for ONNX tracing.
 
-    The env configures no managers and is never stepped: it is only the tracer's
-    ``env.scene[entity_name]`` read/write target. Returns it already ``reset()``; pass
-    it to :meth:`mjswan.SceneHandle.set_trace_env`.
+    Built out of mjlab's own ``Entity`` and ``Scene`` rather than reimplemented
+    kinematics. The env configures no managers and is never stepped: it is only the
+    tracer's ``env.scene[entity_name]`` read/write target. Pass it to
+    [SceneHandle.set_trace_env][].
+
+    Joint defaults come from the model's first keyframe, matching what the browser
+    resets to, so a ``*_rel`` observation subtracts the same pose on both sides.
+    Needs the ``mjlab`` extra (``mjlab`` and ``torch``); the built app does not.
 
     Args:
-        spec_fn: Zero-arg callable returning a fresh ``mujoco.MjSpec`` (mjlab's
-            ``EntityCfg.spec_fn`` contract, so it must not share mutable state).
-        entity_name: Match whatever the traced functions use as ``asset_cfg.name``.
+        spec_fn: Zero-argument callable returning a **fresh** ``mujoco.MjSpec``
+            (mjlab's ``EntityCfg.spec_fn`` contract, so it must not share mutable
+            state).
+        entity_name: Must match whatever the traced functions use as
+            ``asset_cfg.name``.
         device: Torch device for the entity's tensors.
         zero_geom_margins: Zero every geom's contact margin before compiling, which
             mujoco_warp's collision backend requires of some robot XMLs. Safe here
             since nothing is simulated; set ``False`` to leave the geoms untouched.
-        commands: Trace-time stand-ins for commands the browser owns, keyed by the name
-            traced terms read. See :class:`TraceCommandManager`.
-        control_dt: The scene's ``control_dt``, which the env's ``step_dt`` then equals,
-            so a term counting control steps bakes the browser's count.
-        episode_length_s: When ``time_out`` ends an episode. Unset means no time limit,
-            as in mjlab's play configs; set, it needs ``control_dt``.
+        commands: Trace-time stand-ins for commands the browser owns, keyed by the
+            name traced terms read: each an object whose ``command`` tensor has the
+            command's shape. Only the shape is traced; the values become graph
+            inputs the runtime serves from the live command. The build stands in a
+            command whose width it knows (a UI command's inputs, a traced command's
+            field) by itself, so this is for any other.
+        control_dt: The scene's ``control_dt``. The env's ``step_dt`` then equals
+            it, so a term counting control steps, ``time_out``'s horizon among them,
+            bakes the browser's count.
+        episode_length_s: When ``time_out`` ends an episode. Unset means no time
+            limit, as in mjlab's play configs; set, it needs ``control_dt``.
+
+    Returns:
+        The env, already ``reset()``.
+
+    Raises:
+        ValueError: If ``episode_length_s`` is set without ``control_dt``, or
+            ``control_dt`` is not positive.
+        ImportError: If ``mjlab`` or ``torch`` is not installed.
     """
     from mjlab.entity import EntityCfg
     from mjlab.envs import ManagerBasedRlEnvCfg

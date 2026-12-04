@@ -52,19 +52,19 @@ class ProjectConfig:
     """Configuration for a project containing multiple scenes."""
 
     name: str
-    """Name of the project."""
+    """Display name of the project."""
 
     id: str = ""
     """Sanitized name, unique within the document: the project's directory in the build
-    and its ``?project=`` value. Assigned by :meth:`Builder.add_project`; defaults to
+    and its ``?project=`` value. Assigned by [Builder.add_project][]; unset,
     ``name2id(name)``."""
 
     scenes: list[SceneConfig] = field(default_factory=list)
-    """List of scenes in the project."""
+    """The project's scenes, in the order added."""
 
     default: bool = False
-    """Open the app on this project. At most one project may set it; when none does,
-    the first added is the default."""
+    """Open on this project when the URL names none. At most one project may set it;
+    when none does, the first added is the default."""
 
     license: bytes | None = field(default=None, repr=False)
     """The work's ``LICENSE``, written to the project directory."""
@@ -80,8 +80,12 @@ class ProjectConfig:
 class ProjectHandle:
     """Handle for adding scenes and configuring a project.
 
-    This class provides methods for adding scenes and customizing project properties.
-    Similar to viser's server handle, this allows for hierarchical configuration.
+    Returned by [Builder.add_project][]. Similar to viser's server handle, it allows
+    for hierarchical configuration: its methods return a handle for what they add.
+
+    Args:
+        project_config: The configuration this handle edits.
+        builder: The builder that holds the project.
     """
 
     def __init__(self, project_config: ProjectConfig, builder: Builder) -> None:
@@ -90,12 +94,15 @@ class ProjectHandle:
 
     @property
     def name(self) -> str:
-        """Name of the project."""
+        """Display name of the project."""
         return self._config.name
 
     @property
     def id(self) -> str:
-        """The project's id: its directory in the build and its ``?project=`` value."""
+        """The project's id, ``name2id(name)`` made unique in the document.
+
+        It is the project's directory in the build and its ``?project=`` value.
+        """
         return self._config.id
 
     def set_license(
@@ -105,19 +112,30 @@ class ProjectHandle:
 
         Args:
             license: A generatable SPDX id (one of
-                :data:`mjswan.license.GENERATABLE_LICENSES`) for the standard text, or
-                the path to a license text, copied verbatim.
+                ``mjswan.license.GENERATABLE_LICENSES``) for the standard text, tagged
+                with ``SPDX-License-Identifier`` on its first line, or the path to a
+                license text, copied verbatim.
             copyright: The holder line of a generated text, e.g. ``"2026 Example"``.
 
         Returns:
             Self for method chaining.
+
+        Raises:
+            ValueError: If ``license`` is an id with no bundled text, or neither an id
+                nor a file that exists.
         """
         self._config.license = resolve_license(license, copyright=copyright)
         return self
 
     def set_notice(self, notice: str | os.PathLike[str]) -> ProjectHandle:
-        """Set the work's notice, written as ``<project-id>/NOTICE``: the path to a
-        file, copied verbatim, or the text itself. Returns self for method chaining."""
+        """Set the work's notice, written as ``<project-id>/NOTICE``.
+
+        Args:
+            notice: The path to a file, copied verbatim, or the text itself.
+
+        Returns:
+            Self for method chaining.
+        """
         self._config.notice = resolve_notice(notice)
         return self
 
@@ -134,56 +152,62 @@ class ProjectHandle:
     ) -> SceneHandle:
         """Add a MuJoCo scene to this project.
 
-        Provide either ``model`` or ``spec`` (not both).
+        Provide exactly one of ``model`` or ``spec``.
 
         Using ``model`` saves the scene as a binary ``.mjb`` file, which loads
         faster in the browser but produces larger files. It opens only in the
         MuJoCo version that saved it, goes without the XR hands (they are added
         to the MJCF), and cannot be published to mjswan Cloud.
 
-        Using ``spec`` saves the scene as a compressed ``.mjz`` file, which
-        uses significantly less storage but may take slightly longer to load.
+        Using ``spec`` saves the scene as a ``.mjz`` file (a DEFLATE-compressed ZIP),
+        which uses significantly less storage but may take slightly longer to load.
         This is recommended when the generated web app exceeds 1 GB of storage
         (e.g., the GitHub Pages deployment limit).
 
-        Args:
-            name: Name for the scene (displayed in the UI).
-            model: MuJoCo model for the scene (saved as .mjb).
-            spec: MuJoCo spec for the scene (saved as .mjz).
-            metadata: Optional metadata dictionary for the scene.
-            control_dt: Seconds per control step, the rate the policy acts at (mjlab's
-                ``timestep * decimation``). Required once the scene carries a policy:
-                the model supplies only the physics ``timestep``, and a wrong control
-                rate raises no error at playback, it only runs the policy at a speed it
-                was not trained for. :meth:`add_scene_mjlab` fills it in from the task.
-            events: Optional dict of ``EventTermCfg`` instances (mjswan or mjlab).
-                Equivalent to calling :meth:`~mjswan.scene.SceneHandle.set_events`
-                afterwards: the default every policy's MDP on this scene takes for its
-                events.
-            asset_root: Folders to keep the ``spec``'s files to, for a model you do not
-                trust: the build reads only under them (or from ``spec.assets``) and
-                refuses any other file. Unset, it reads every file the model names, as
-                MuJoCo does, and warns about those from outside the model's folder.
-
-        Returns:
-            SceneHandle for adding policies and further configuration.
-
-        Raises:
-            ValueError: If ``asset_root`` is not a folder, or the ``spec`` names a file
-                outside it.
-
-        A ``spec`` MuJoCo cannot compile, such as one naming a file that is not the mesh
-        or image it claims, stops the build.
+        A ``spec``'s files are read wherever the model names them, as MuJoCo reads them
+        (``meshdir="../meshes"`` builds as it is). A ``spec`` MuJoCo cannot compile,
+        such as one naming a file that is not the mesh or image it claims, stops the
+        build. Special files (FIFOs, devices, ``/proc``) are never read.
 
         For a ``spec`` loaded from disk, ``LICENSE*`` / ``NOTICE*`` files beside the
         model or its meshes and textures are copied verbatim into the project's
         ``licenses/`` as ``LICENSE.<component>``; a model in the known-assets table gets
         a generated file when none is found. Adjust with
-        :meth:`~mjswan.scene.SceneHandle.add_attribution` and
-        :meth:`~mjswan.scene.SceneHandle.clear_attributions`.
+        [SceneHandle.add_attribution][] and
+        [SceneHandle.clear_attributions][].
 
-        Example:
-            ```
+        Args:
+            name: Display name shown in the UI; its id is the ``?scene=`` value. A
+                name whose id another scene of the project has, or whose id is
+                ``licenses``, is renamed ``<name>_1`` with a warning.
+            model: Compiled MuJoCo model, saved as ``.mjb``.
+            spec: MuJoCo spec, saved as ``.mjz``.
+            metadata: Arbitrary key-value metadata kept on the scene.
+            control_dt: Seconds per control step, the rate the policy acts at (mjlab's
+                ``timestep * decimation``). Required once the scene carries a policy:
+                the model supplies only the physics ``timestep``, and a wrong control
+                rate raises no error at playback, it only runs the policy at a speed it
+                was not trained for. [add_scene_mjlab][] fills it in from the task.
+            events: The scene's default events, ``EventTermCfg`` instances (mjswan or
+                mjlab). Same as calling [SceneHandle.set_events][] afterwards. Events
+                belong to a policy's MDP; these are what a policy on this scene gets
+                when it declares none of its own (see [MdpConfig][]).
+            asset_root: Folders to keep the ``spec``'s files to, for a model you do not
+                trust: the build reads only under them (or from ``spec.assets``) and
+                refuses any other file. A Hugging Face snapshot also admits its
+                ``blobs/``. Unset, it reads every file the model names, as MuJoCo does,
+                and warns about those from outside the model's folder.
+
+        Returns:
+            SceneHandle for adding policies and further configuration.
+
+        Raises:
+            ValueError: If both or neither of ``model`` and ``spec`` are given, if
+                ``asset_root`` is given with ``model`` or is not a folder, or if the
+                ``spec`` names a file outside it.
+
+        Examples:
+            ```python
             # Fast loading (larger files):
             project.add_scene(
                 model=mujoco.MjModel.from_xml_path("scene.xml"),
@@ -261,24 +285,27 @@ class ProjectHandle:
 
         The XML's whole directory is downloaded, since MuJoCo resolves meshes and
         textures relative to it (for an XML at the root, the whole repository), and the
-        spec is compiled in place. It is then added as by :meth:`add_scene` with
-        ``spec=``, license detection included: a ``LICENSE`` beside the model is copied
-        into the project's ``licenses/``.
+        spec is compiled in place. It is then added as by [add_scene][] with
+        ``spec=``, license detection included: a ``LICENSE`` beside the model or its
+        meshes is copied into the project's ``licenses/`` as ``LICENSE.<component>``,
+        named after its directory, or after the repository at the root. Needs the
+        ``hf`` extra.
 
         Args:
             repo_id: Hub repository, ``"<owner>/<name>"``.
             path: The MJCF within the repository, e.g. ``"scenes/unitree_g1/scene.xml"``.
-            name: Scene name. Defaults to the XML's directory when its own stem only
-                names a role (``scene.xml``, ``model.xml``), else to the stem.
-            revision: Branch, tag or commit. ``None`` takes the default branch, so the
+            name: Scene name. Unset, the XML's stem, or its directory (the repository at
+                the root) when the stem only names a role (``scene``, ``model``,
+                ``robot``, ``main``).
+            revision: Branch, tag or commit. Unset takes the default branch, so the
                 build follows the repository; pass a commit to pin it.
-            repo_type: ``"model"`` (default), ``"dataset"`` or ``"space"``.
+            repo_type: ``"model"``, ``"dataset"`` or ``"space"``.
             token: Hub token for a gated or private repository.
             allow_patterns: What to download, overriding "everything beside the XML".
                 Needed when the model reaches outside its own directory (a ``meshdir``
                 pointing at a shared folder), since the download does not read the XML.
             metadata: Optional metadata dictionary for the scene.
-            control_dt: Seconds per control step. See :meth:`add_scene`.
+            control_dt: Seconds per control step, as on [add_scene][].
             events: Default events for every policy's MDP on this scene.
 
         Returns:
@@ -289,7 +316,7 @@ class ProjectHandle:
             ValueError: If ``path`` does not name an XML file, or the MJCF or a file it
                 includes names a file outside the repository.
 
-        Example:
+        Examples:
             ```python
             scene = project.add_scene_hf("my-org/assets", "scenes/unitree_g1/scene.xml")
             scene.add_policy_hf("my-org/assets", filename="policies/walk.onnx")
@@ -347,41 +374,59 @@ class ProjectHandle:
     ) -> SceneHandle:
         """Add a MuJoCo scene from an mjlab task.
 
-        Loads the task's MuJoCo spec from the mjlab task registry and adds it
-        as a scene to this project. ``mjlab`` must be installed.
+        Loads the task's MuJoCo spec from the mjlab task registry and adds it as a
+        scene to this project; it needs the ``mjlab`` extra. The task's ``viewer``,
+        ``events``, control rate and any terrain data come with it. On a terrain with
+        flat patches, mjlab's ``reset_root_state_uniform`` is swapped for a spawn on a
+        random patch, since the browser runs a single env where mjlab trains many
+        spread across the terrain.
 
         Args:
-            task_id: mjlab task identifier (e.g. ``"go2_flat"``).
-            name: Display name, whose id is the ``?scene=`` value. Defaults to the task
-                id.
-            play: Which of the task's two registered configs to load, as mjlab's
-                ``load_env_cfg(task_id, play=...)`` does.
+            task_id: mjlab task identifier (e.g. ``"Mjlab-Velocity-Flat-Unitree-G1"``).
+            name: Display name, whose id is the ``?scene=`` value. Unset, the task id.
+            play: Which of the task's two registered configs to load. mjlab keeps them
+                as ``env_cfg`` (training) and ``play_env_cfg``; this selects between
+                them exactly as its ``load_env_cfg(task_id, play=...)`` does.
 
-                Unset means **play**, unlike mjlab's own default: the training config
-                sets ``episode_length_s`` to 10-20 s, so a viewer built from it resets
-                the robot every few seconds while someone is watching. Pass ``False``
-                to reproduce training-time conditions.
+                Unset means **play**, deliberately the opposite of mjlab's own default:
+                that one serves training scripts, and this is a playback tool. mjlab's
+                training config sets ``episode_length_s`` to 10-20 s, which mjswan
+                serializes into the browser's ``time_out`` termination, so a viewer
+                built from it resets the robot every few seconds; it also keeps
+                ``push_robot`` and the terrain-bounds termination, and lacks
+                ``randomize_terrain``. Pass ``False`` to reproduce training-time
+                conditions.
 
-                Mutually exclusive with ``env_cfg``, which is already one of the two.
-            env_cfg: Pre-loaded (and possibly edited) env config, loaded with the
-                ``play`` you want. A tracking task does not need this: the builder aims
-                mjlab's empty ``motion_file`` at the clip it bundles.
+                Mutually exclusive with ``env_cfg``, which is already one of the two:
+                passing both raises.
+            env_cfg: Pre-loaded (and possibly edited) env config to use instead of
+                loading ``task_id`` fresh. Load it with the ``play`` you want
+                (``load_env_cfg(task_id, play=True)``).
 
                 The scene keeps whichever config it used, and its policies default their
                 term sets off it, so this is also how those defaults pick up your edits.
+                A tracking task does not need this: mjlab registers it with
+                ``commands["motion"].motion_file = ""``, and the builder points that at
+                the clip it bundles.
             events: Scene events, overriding the task's own ``env_cfg.events``. Omit to
                 take the task's (the usual case); pass ``{}`` for a scene with none.
-            asset_root: As for :meth:`add_scene`, over every entity's files. Unset,
+            asset_root: As for [add_scene][], over every entity's files. Unset,
                 the build warns about files from outside each entity's folder.
 
         Returns:
-            SceneHandle for further configuration (add_policy, add_splat, etc.)
+            SceneHandle for adding policies and further configuration.
 
-        Example:
+        Raises:
+            ImportError: If mjlab is not installed; the message names
+                ``mjswan[mjlab]``.
+            ValueError: If both ``play`` and ``env_cfg`` are given, an entity names a
+                file outside ``asset_root``, or the task's control rate cannot be read.
+
+        Examples:
             ```python
             builder = mjswan.Builder()
             project = builder.add_project(name="My App")
-            scene = project.add_scene_mjlab("go2_flat")
+            scene = project.add_scene_mjlab("Mjlab-Velocity-Flat-Unitree-G1")
             app = builder.build()
             ```
         """

@@ -356,14 +356,18 @@ class PendingConversion:
 
 @dataclass
 class SceneConfig:
-    """Configuration for a MuJoCo scene."""
+    """Configuration for a MuJoCo scene.
+
+    Built by [ProjectHandle.add_scene][] and its siblings; the [SceneHandle][] they
+    return edits it.
+    """
 
     name: str
     """Name of the scene."""
 
     id: str = ""
     """Sanitized name, unique within the project: the scene's directory in the build and
-    its ``?scene=`` value. Assigned by :meth:`ProjectHandle.add_scene`; defaults to
+    its ``?scene=`` value. Assigned by [ProjectHandle.add_scene][]; left empty, it is
     ``name2id(name)``."""
 
     model: mujoco.MjModel | None = None
@@ -405,7 +409,7 @@ class SceneConfig:
 
     term_defaults: dict[str, dict[str, Any]] = field(default_factory=dict)
     """What terms do when the viewer opens, by name, in the manifest's form
-    (:meth:`SceneHandle.set_term_defaults`): ``terminations`` and ``events``."""
+    ([SceneHandle.set_term_defaults][]): ``terminations`` and ``events``."""
 
     skins: list[ResolvedSkin | ResolvedModelledSkin] = field(default_factory=list)
     """Skins, resolved against their files and the model when added; the viewer shows one
@@ -418,15 +422,15 @@ class SceneConfig:
     build time, when ONNX tracing has the live env and output directory."""
 
     events_explicit: bool = field(default=False, repr=False, compare=False)
-    """Whether :attr:`events` were set by the author rather than inherited from a task's
+    """Whether [events][] were set by the author rather than inherited from a task's
     env config; only an author's are worth warning about when no policy carries them."""
 
     mdps: list[MdpConfig] = field(default_factory=list, repr=False, compare=False)
-    """Every distinct :class:`MdpConfig` a policy on this scene uses, in first-use order.
+    """Every distinct [MdpConfig][] a policy on this scene uses, in first-use order.
     Index *n* here is what makes an unnamed config ``mdp_<n>``."""
 
     mdp_ids: list[str] = field(default_factory=list, repr=False, compare=False)
-    """The id of each entry in :attr:`mdps`, unique within the scene."""
+    """The id of each entry in [mdps][], unique within the scene."""
 
     terrain_data: dict[str, Any] | None = None
     """Optional terrain data (e.g. flat_patches) for browser-side event execution."""
@@ -436,21 +440,21 @@ class SceneConfig:
 
     The rate the policy acts at, and the ``dt`` every runtime timer counts in (physics
     substeps per step, command resampling, interval events). Set by
-    :meth:`ProjectHandle.add_scene_mjlab`. The model carries only ``timestep``, so a
-    plain :meth:`ProjectHandle.add_scene` scene with a policy must set it; the build
+    [ProjectHandle.add_scene_mjlab][]. The model carries only ``timestep``, so a
+    plain [ProjectHandle.add_scene][] scene with a policy must set it; the build
     refuses to guess, as a wrong rate plays without error at the wrong speed. Never
     read from a trace env, whose ``decimation=1`` is a tracing placeholder."""
 
     mjlab_env: Any = field(default=None, repr=False, compare=False)
     """Live env the ONNX tracer runs term bodies against. Build-time only.
 
-    Built lazily from :attr:`mjlab_env_cfg` (see ``mjswan.build.pipeline``), so a
+    Built lazily from [mjlab_env_cfg][] (see ``mjswan.build.pipeline``), so a
     tracking task's env exists only once its clip is bundled, unless
-    :meth:`SceneHandle.add_policy_wandb` hands over the one it built for export. A
-    plain :meth:`ProjectHandle.add_scene` scene has none: set one with
-    :meth:`SceneHandle.set_trace_env` if it uses plain-callable (non-``Binding``)
+    [SceneHandle.add_policy_wandb][] hands over the one it built for export. A
+    plain [ProjectHandle.add_scene][] scene has none: set one with
+    [SceneHandle.set_trace_env][] if its policies carry observation or termination
     terms. It needs only ``env.scene[name].data.<field>`` (and entity write methods
-    for events), see :func:`mjswan.mjlab.env.build_single_entity_trace_env`."""
+    for events), see [build_single_entity_trace_env][]."""
 
     mjlab_env_cfg: Any = field(default=None, repr=False, compare=False)
     """The mjlab env config this scene was built from, when it came from a task.
@@ -458,8 +462,8 @@ class SceneConfig:
     The source every policy on the scene falls back on for its observations, commands,
     actions and terminations. mjlab keeps all four on the env config, while mjswan puts
     them on the policy so that one scene can host several. Set automatically by
-    :meth:`ProjectHandle.add_scene_mjlab`; ``None`` for a plain
-    :meth:`ProjectHandle.add_scene` scene, which then has nothing to derive from and
+    [ProjectHandle.add_scene_mjlab][]; ``None`` for a plain
+    [ProjectHandle.add_scene][] scene, which then has nothing to derive from and
     needs each term set passed explicitly.
 
     Held rather than re-loaded because ``load_env_cfg`` returns a deepcopy: a second call
@@ -471,7 +475,7 @@ class SceneConfig:
     """The mjlab task id behind this scene, when it came from one.
 
     Reaches the task's runner config for the actor's observation group and
-    ``clip_actions``, see :func:`mjswan.mjlab.resolve_runner_defaults`."""
+    ``clip_actions``, see ``mjswan.mjlab.resolve_runner_defaults``."""
 
     def __post_init__(self) -> None:
         if not self.id:
@@ -486,11 +490,19 @@ class SceneConfig:
         By object identity, not equality: the same config on two policies is one MDP,
         two equal configs are two.
 
-        A named config takes ``name2id(name)``. One the term-set sugar built for a single
-        policy takes that policy's id, so ``mdp/locomotion/`` sits beside
+        A named config takes ``name2id(name)``. One the term-set sugar built for a
+        single policy takes that policy's id, so ``mdp/locomotion/`` sits beside
         ``policy/locomotion.onnx``. Only a config shared by hand falls back to
-        ``mdp_<n>``, numbered by first use within this scene, so adding a scene in front
-        of this one moves none of its ids.
+        ``mdp_<n>``, numbered by first use within this scene, so adding a scene in
+        front of this one moves none of its ids.
+
+        Args:
+            mdp: The config to look up, or to register.
+            policy_id: The id of the policy the term-set sugar built ``mdp`` for, which
+                an unnamed ``mdp`` takes. ``None`` for a config passed in as ``mdp=``.
+
+        Returns:
+            The id, unique within the scene: the name of its ``mdp/<id>/`` directory.
         """
         for known, ident in zip(self.mdps, self.mdp_ids):
             if known is mdp:
@@ -512,8 +524,14 @@ _COMPONENT = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 class SceneHandle:
     """Handle for adding policies and configuring a scene.
 
-    This class provides methods for adding policies and customizing scene properties.
-    Similar to viser's client handles, this allows for a fluent API pattern.
+    Returned by [ProjectHandle.add_scene][], [ProjectHandle.add_scene_mjlab][] and
+    [ProjectHandle.add_scene_hf][]. Use it to attach policies, splats, skins and
+    attributions to the scene, and to set its viewer, events and term defaults. Its
+    setters return the handle, so calls chain.
+
+    Args:
+        scene_config: The scene's configuration, which the handle edits in place.
+        project: The [ProjectHandle][] of the project the scene belongs to.
     """
 
     def __init__(self, scene_config: SceneConfig, project: ProjectHandle) -> None:
@@ -522,7 +540,11 @@ class SceneHandle:
 
     @property
     def name(self) -> str:
-        """Name of the scene."""
+        """Display name of the scene.
+
+        Its id, ``name2id(name)``, is the scene's directory in the build and its
+        ``?scene=`` value.
+        """
         return self._config.name
 
     def _resolve_env_cfg(self, env_cfg: Any | None) -> Any | None:
@@ -570,7 +592,7 @@ class SceneHandle:
         its own, but otherwise they come from the scene's, which carry the terrain-spawn
         patch.
 
-        Shared with :meth:`add_policy_wandb`, which needs the resolved ``commands`` to
+        Shared with [add_policy_wandb][], which needs the resolved ``commands`` to
         find the tracking term that names the motion clip to fetch.
         """
         # Returned unadapted, like the other four: `_resolve_mdp` adapts all five.
@@ -710,68 +732,112 @@ class SceneHandle:
 
         The policy runs against an MDP: observations, actions, terminations, commands
         and events. Pass one as ``mdp`` to share it between policies (the checkpoints of
-        one run), or pass the five term sets directly and an anonymous
-        :class:`~mjswan.mdp.MdpConfig` is built from them; not both.
+        one run), or pass the five term sets directly and an anonymous [MdpConfig][] is
+        built from them; not both. The term sets take mjlab's config classes as well as
+        mjswan's: mjswan converts them, so mjlab stays an optional dependency. See
+        [MDP Terms](../guides/policy-config.md).
 
-        Each term set defaults to the matching field of an mjlab env config, when one
-        is available: the ``env_cfg`` passed here, else the one the scene was built
-        from by :meth:`ProjectHandle.add_scene_mjlab`. Events default to the scene's own.
-        Pass a term set to override that field; pass ``{}`` to say the policy genuinely
-        has none. A plain :meth:`ProjectHandle.add_scene` scene has no config to fall
-        back on, so there each field means exactly what it says.
+        A term set left unset is taken from the matching field of an mjlab env config,
+        when one is available: the ``env_cfg`` passed here, else the one the scene was
+        built from by [ProjectHandle.add_scene_mjlab][]. Pass a term set to override
+        that field; pass ``{}`` to say the policy genuinely has none. A plain
+        [ProjectHandle.add_scene][] scene has no config to fall back on, so there each
+        field means exactly what it says.
 
         Args:
-            policy: ONNX model containing the policy.
-            name: Name for the policy (displayed in the UI).
-            metadata: Optional metadata dictionary for the policy.
-            source_path: Optional source path for the policy ONNX file.
-            config_path: Optional source path for the policy config JSON file.
+            name: Display name shown in the UI. Its id, ``name2id(name)``, is the
+                ``policy/<id>.onnx`` stem and the ``?policy=`` value; a name whose id
+                another policy on the scene has is renamed ``<name>_1`` with a warning.
+            policy: The loaded ONNX model, e.g. ``onnx.load("policy.onnx")``.
+            metadata: Arbitrary key-value metadata.
+            source_path: Path to the source ``.onnx`` file, kept for reference.
+            config_path: Path to a JSON sidecar with the checkpoint's own defaults:
+                ``policy_joint_names``, ``default_joint_pos``, an ``actions`` block with
+                PD gains. Merged into the policy's manifest entry at build time, where
+                the Python-side fields win; a missing file warns. Its ``onnx`` block and
+                any ``in_keys``/``out_keys`` are ignored with a warning, since the slot
+                tables are declared here. See [MDP
+                Terms](../guides/policy-config.md#legacy-passing-a-json-file-via-config_path).
             env_cfg: mjlab env config to take this policy's unset term sets from,
-                instead of the scene's (for one scene hosting policies trained against
-                different configs). Its control rate must match the scene's
+                instead of the scene's, for one scene hosting policies trained against
+                different configs. Its control rate must match the scene's
                 ``control_dt``, which the scene owns.
             task_id: mjlab task id whose *runner* config supplies the actor's
-                observation group and ``clip_actions``. Defaults to the scene's task.
-            mdp: The MDP to run against, shared by every policy handed the same object.
-                Its unset fields are filled and its mjlab types adapted, in place, by
-                the first policy to use it.
-            observations: A single observation group, mjlab's whole
+                observation group and ``clip_actions``. Unset, the scene's task is used.
+            mdp: The MDP to run against. Every policy handed the same object shares it:
+                one set of traced graphs, one ``mdp/<id>/`` directory. Its unset fields
+                are filled and its mjlab types adapted, in place, by the first policy to
+                use it. Exclusive with the five term sets.
+            observations: A single observation group (mjlab's
+                ``env_cfg.observations["actor"]``), mjlab's whole
                 ``env_cfg.observations`` dict, or a dict keyed by the slot names
                 ``in_keys`` uses. Prefer the first two: a lone group lands under
-                ``"actor"``, the default slot, and needs no ``in_keys`` at all. A group
-                named for a training-only network (``"critic"``) is dropped.
-            commands: Command term configurations. Custom mjlab terms are converted
-                through the Python command-term registry.
-            actions: Action term configurations.
-            terminations: Termination term configurations.
-            events: Event term configurations, in any of the four modes.
+                ``"actor"``, the default slot, and needs no ``in_keys`` at all. A
+                ``"critic"`` group is dropped, since only the actor is exported to ONNX.
+                mjswan's [ObservationGroupCfg][] and mjlab's are both accepted.
+            commands: Command terms keyed by the name the policy reads them by, e.g.
+                ``"velocity"``, built with [velocity_command][] or [ui_command][]. mjlab
+                ``CommandTermCfg`` instances are accepted too; a custom mjlab term is
+                converted through the command-term registry ([register_command][]).
+            actions: Action terms keyed by name, e.g. ``"joint_pos"``.
+            terminations: Termination terms keyed by name.
+            events: Event terms keyed by name, in any of the four modes. Unset, they are
+                the ``env_cfg``'s when one is passed, else the scene's own; ``{}`` means
+                none.
             in_keys: The network's input slot table: ``in_keys[i]`` names what fills its
                 *i*-th input, an observation group or a tensor the runtime synthesizes
-                (``is_init``, ``adapt_hx``, ``time_step``). The mapping is positional, so
-                the network's own input names never matter. Required when the network has
-                more than one input; a single-input one takes its one observation group.
+                (``is_init``, ``adapt_hx``, ``time_step``). The mapping is positional,
+                so the network's own input names never matter. Required when the
+                network has more than one input, and checked here against its input
+                count; a single-input network takes its one observation group. See
+                [Multi-input policies](../guides/policy-config.md#multi-input-policies).
             out_keys: The output slot table, ``out_keys[i]`` naming the *i*-th output.
                 ``action`` is the one the runtime drives the actuators from; a recurrent
-                policy also carries ``["next", "adapt_hx"]``. Defaults to ``["action"]``.
-            policy_num_actions: Output width for policies whose action count cannot be
-                inferred from ``policy_joint_names`` (e.g. muscle-driven ones).
-            clip_actions: Symmetric bound on the raw policy output, before any action
-                term sees it, mirroring rsl-rl's ``RslRlVecEnvWrapper``. Distinct from
-                ``ActionTermCfg.clip``, which bounds ``raw * scale + offset``. Defaults
-                to the task's runner config; ``0.0`` is a real bound, not "unset".
-            initial_qpos: Initial qpos serialized into the policy config JSON.
-            initial_qvel: Initial qvel serialized into the policy config JSON.
-            extras: Extra JSON payload merged into the policy config.
+                policy also carries ``["next", "adapt_hx"]``. Unset, it is
+                ``["action"]``: the first output drives the actuators, and a network
+                with several outputs warns.
+            policy_joint_names: Joint names in the order the network's actions come
+                out: for an mjlab policy, each action term's joints in the model's joint
+                order, which is not always actuator order
+                ([SceneHandle.actuated_joint_names][]). The browser runtime needs them
+                to map outputs to actuators.
+            policy_num_actions: Output width for a policy whose action count cannot be
+                inferred from ``policy_joint_names``, e.g. a muscle-driven one, which
+                drives actuators rather than joints. Unset with no
+                ``policy_joint_names``, it is read from the network's action output.
+            default_joint_pos: Default (resting) joint positions, in the order of
+                ``policy_joint_names``.
+            encoder_bias: Per-joint encoder bias, in the order of
+                ``policy_joint_names``, mirroring mjlab's joint-position action path.
+            clip_actions: Symmetric bound on the raw policy output, applied before any
+                action term sees it, as rsl-rl's ``RslRlVecEnvWrapper`` does. Distinct
+                from an [ActionTermCfg][]'s ``clip``, which bounds
+                ``raw * scale + offset`` per target. Unset, it is read from the task's
+                runner config; ``0.0`` is a real bound, not "unset".
+            initial_qpos: Initial qpos, written to the policy's manifest entry for its
+                reset logic.
+            initial_qvel: Initial qvel, written to the policy's manifest entry for its
+                reset logic.
+            extras: Extra JSON payload, merged verbatim into the policy's manifest
+                entry.
+            default: Open the scene on this policy when the URL names none. At most one
+                policy per scene may set it: two fail the build. It takes over from the
+                checkpoint an [add_policy_hf][] or [add_policy_wandb][] call opened the
+                scene on. When no policy sets it, the first added is the default.
 
         Returns:
-            PolicyHandle for configuring the policy (adding commands, etc.)
+            The [PolicyHandle][] for configuring the policy further.
 
-        Example:
+        Raises:
+            ValueError: If ``mdp`` is given together with a term set, ``env_cfg``'s
+                control rate is not the scene's, ``in_keys``/``out_keys`` disagree with
+                the network's input/output count, or a multi-input network declares no
+                ``in_keys``.
+
+        Examples:
+            ```python
             from mjlab.envs.mdp import observations as obs_fns
-            from mjswan.managers.observation_manager import (
-                ObservationGroupCfg,
-                ObservationTermCfg,
-            )
+            from mjswan import ObservationGroupCfg, ObservationTermCfg
 
             policy = scene.add_policy(
                 policy=onnx.load("locomotion.onnx"),
@@ -787,6 +853,7 @@ class SceneHandle:
                     },
                 ),
             )
+            ```
         """
         if metadata is None:
             metadata = {}
@@ -888,74 +955,81 @@ class SceneHandle:
     ) -> list[PolicyHandle]:
         """Add ONNX policies fetched from one or more W&B runs to this scene.
 
-        ``config_path``, ``observations``, ``commands``, ``actions``, and
-        ``terminations`` are applied identically to every policy fetched from every run,
-        and each defaults to the scene's mjlab env config exactly as in
-        :meth:`add_policy`, so for a scene from
-        :meth:`ProjectHandle.add_scene_mjlab` the run path alone is enough.
+        ``config_path``, ``observations``, ``commands``, ``actions`` and
+        ``terminations`` are applied identically to every policy fetched from every
+        run, and the policies of one call share one MDP. An unset term set is taken from
+        ``env_cfg``, else from the scene's mjlab env config, exactly as in
+        [add_policy][], and an unset ``task_id`` is the scene's task: for a scene from
+        [ProjectHandle.add_scene_mjlab][] the run path alone is enough.
+
+        With several runs, a checkpoint named like one an earlier run already added is
+        skipped with a warning: a resumed mjlab run first saves the step its predecessor
+        stopped at, so the two are the same policy. Needs the ``wandb`` extra, and with
+        ``only_latest=False`` the ``mjlab`` extra too.
 
         Args:
-            run_path: W&B run path in the format ``"entity/project/run_id"``, or
-                a list of such paths to fetch policies from multiple runs. A checkpoint
-                named like one an earlier run already added is skipped with a warning:
-                a run resumed from another repeats the step it stopped at.
-            only_latest: If ``False`` (default), fetches all ``model_*.pt``
-                checkpoints and converts each to ONNX via mjlab. Requires
-                ``mjlab`` and ``torch`` to be installed and ``task_id`` to be
-                provided.  If ``True``, fetches only the ``.onnx`` file from
-                each run (the latest exported checkpoint).
-            task_id: mjlab task identifier (e.g. ``"go2_flat"``). Defaults to the
-                scene's task when it came from :meth:`ProjectHandle.add_scene_mjlab`,
-                so it only has to be given for a plain scene. Required when
-                ``only_latest=False``; when ``only_latest=True`` it is still used, if
-                known, to read the task's runner config.
-            config_path: Optional path to a policy config JSON file applied to
-                all fetched policies.
-            metadata: Optional metadata dictionary applied to all fetched
-                policies.
-            env_cfg: mjlab env config the unset term sets below are taken from,
-                instead of the scene's. See :meth:`add_policy`.
-            observations: Observation groups applied to all fetched policies, as
-                a single group (``env_cfg.observations["actor"]``) or a dict of
-                them; see :meth:`add_policy`.
-            commands: Command term configurations applied to all fetched policies.
-            actions: Action term configurations applied to all fetched policies.
-            terminations: Termination term configurations applied to all fetched
-                policies.
+            run_path: W&B run path, ``"entity/project/run_id"``, or a list of them to
+                fetch policies from several runs.
+            only_latest: ``False`` takes every ``model_*.pt`` checkpoint of each run
+                and converts it to ONNX with mjlab and torch when [Builder.build][]
+                reaches the scene, which needs a ``task_id``. ``True`` fetches each
+                run's exported ``.onnx``, its latest checkpoint, now.
+            task_id: mjlab task id (e.g. ``"Mjlab-Velocity-Flat-Unitree-Go1"``) that
+                ``only_latest=False`` converts checkpoints with, and whose runner config
+                supplies the actor's observation group and ``clip_actions``. Unset, it
+                is the scene's task when the scene came from
+                [ProjectHandle.add_scene_mjlab][], so only a plain scene with
+                ``only_latest=False`` has to give one.
+            config_path: Path to a policy config JSON applied to every fetched policy;
+                see [add_policy][].
+            metadata: Metadata applied to every fetched policy.
+            env_cfg: mjlab env config the unset term sets are taken from, instead of
+                the scene's. See [add_policy][].
+            observations: Observation groups applied to every fetched policy, as a
+                single group (``env_cfg.observations["actor"]``) or a dict of them; see
+                [add_policy][].
+            commands: Command terms applied to every fetched policy.
+            actions: Action terms applied to every fetched policy.
+            terminations: Termination terms applied to every fetched policy.
             in_keys: ONNX input slot table applied to every fetched policy; see
-                :meth:`add_policy`. Required for a run whose export takes more than
-                one input (an observation group plus a runtime tensor such as
+                [add_policy][]. Required for a run whose export takes more than one
+                input (an observation group plus a runtime tensor such as
                 ``time_step``).
             out_keys: ONNX output slot table applied to every fetched policy; see
-                :meth:`add_policy`.
+                [add_policy][].
             clip_actions: Raw-action bound. Unset, it is read from ``task_id``'s runner
                 config when mjlab and that task are installed.
-            extras: Optional extra JSON payload applied to every fetched policy.
+            extras: Extra JSON payload applied to every fetched policy.
 
         Returns:
-            Flat list of :class:`PolicyHandle` instances across all runs, in the order
-            the runs were provided. **Empty when ``only_latest=False``**, since that
-            path defers its ``.pt`` conversion to ``Builder.build`` and the checkpoint
-            names are not known until then.
+            The [PolicyHandle][] of every policy added, flat across all runs, in the
+                order the runs were given. **Empty with ``only_latest=False``**, whose
+                checkpoints are converted and added when [Builder.build][] reaches
+                the scene, so their names are not known until then. The highest
+                ``_<step>`` opens the scene, unless the scene has a default by then.
 
         Raises:
-            ValueError: If ``only_latest=False`` and ``task_id`` is not provided,
-                or if no matching files are found in a W&B run.
-            ImportError: If ``only_latest=False`` and ``wandb``, ``mjlab`` or
-                ``torch`` is not installed. Raised here, not at build time.
+            ValueError: If ``only_latest=False`` and there is no ``task_id``, if a run
+                has no ``.onnx`` file with ``only_latest=True``, or as on
+                [add_policy][]. A run with no ``model_*.pt`` checkpoint raises it from
+                [Builder.build][] instead.
+            ImportError: If ``wandb`` is not installed, or, with
+                ``only_latest=False``, ``mjlab`` or ``torch``. Raised here rather than
+                at build time, naming the extra to install.
 
-        Example with all logged checkpoints from a single run (default):
+        Examples:
             ```python
+            # Every logged checkpoint of one run, converted when the build reaches it.
             scene.add_policy_wandb(
                 run_path="my-org/my-project/run-id",
-                task_id="go2_flat",
+                task_id="Mjlab-Velocity-Flat-Unitree-Go1",
                 config_path="assets/locomotion.json",
                 actions={"joint_pos": JointPositionActionCfg(scale=1.0)},
             )
             ```
 
-        Example with the latest checkpoint only:
             ```python
+            # The latest exported checkpoint only.
             scene.add_policy_wandb(
                 run_path="my-org/my-project/run-id",
                 only_latest=True,
@@ -964,8 +1038,8 @@ class SceneHandle:
             )
             ```
 
-        Example with multiple runs:
             ```python
+            # The latest exported checkpoint of several runs.
             scene.add_policy_wandb(
                 run_path=[
                     "my-org/my-project/run-id-1",
@@ -983,7 +1057,7 @@ class SceneHandle:
             raise ValueError(
                 "task_id is required when only_latest=False and the scene did not come "
                 "from an mjlab task. Provide the mjlab task identifier, e.g. "
-                "task_id='go2_flat'."
+                "task_id='Mjlab-Velocity-Flat-Unitree-Go1'."
             )
 
         run_paths = [run_path] if isinstance(run_path, str) else run_path
@@ -1199,9 +1273,11 @@ class SceneHandle:
     ) -> list[PolicyHandle]:
         """Add ONNX policies fetched from a Hugging Face Hub repository.
 
-        The light counterpart of :meth:`add_policy_wandb`: it downloads the exported
-        ``.onnx`` and reads the metadata mjlab baked into it, so neither mjlab nor torch
-        is needed and ``task_id`` is optional.
+        The light counterpart of [add_policy_wandb][]: it downloads the exported
+        ``.onnx`` and reads the metadata mjlab baked into it, so nothing is converted,
+        neither mjlab nor torch is needed, and ``task_id`` is optional. Needs the ``hf``
+        extra. The policies of one call share one MDP, and their unset term sets are
+        taken as on [add_policy_wandb][].
 
         What the caller does not pass is filled as mjlab has it. ``policy_joint_names``
         are the joints the action terms name (those passed, else the scene's or
@@ -1213,63 +1289,73 @@ class SceneHandle:
         nothing rather than misdrive every actuator silently. It does not record the
         order of several action terms, so such a task needs its env config.
         ``default_joint_pos`` is looked up by joint name in the metadata, else in the
-        scene model's first keyframe, which is mjlab's ``init_state``.
+        scene model's first keyframe, which is mjlab's ``init_state``. Whatever cannot
+        be filled warns.
 
         Observation terms are *never* reconstructed: the metadata names them but does
         not carry the functions mjswan traces, so ``observations`` stays the caller's
-        (or the scene's) to supply.
+        (or the scene's) to supply. See [What an mjlab export already
+        carries](../guides/policy-config.md#what-an-mjlab-export-already-carries).
 
         Args:
             repo_id: Hub repository, ``"<owner>/<name>"``.
-            filename: Path within the repository, or a list to add several policies from
-                one repository. ``None`` resolves it: ``policy.onnx``, then
-                ``final.onnx``, then the single ``.onnx`` if that is all there is.
+            filename: Path within the repository, or a list of them to add one policy
+                per file. Unset, it is ``policy.onnx``, then ``final.onnx``, then the
+                repository's single ``.onnx``; several left to choose from raise.
             revision: Branch, tag or commit. ``None`` takes the default branch, so the
                 build follows the repository; pass a commit to pin it.
-            repo_type: ``"model"`` (default), ``"dataset"`` or ``"space"``.
+            repo_type: ``"model"``, ``"dataset"`` or ``"space"``.
             token: Hub token for a gated or private repository. ``None`` uses the
                 locally stored login, then anonymous access.
-            name: Display name, for a single file only. Omitted, the name is the file's
-                stem, or for a generic stem such as ``policy`` its directory
-                (``walk/policy.onnx`` is ``walk``), else the repository's own name.
-            use_metadata: Read mjlab's ``metadata_props``, as described above. ``False``
-                ignores them entirely.
+            name: Display name, for a single file only. Unset, each policy is named
+                after its file's stem; for a stem that only names a role (``policy``,
+                ``final``, ``model``, ``actor``), after its directory, passing over
+                ``checkpoints/``, ``exported/``, ``models/``, ``onnx/``, ``policies/``
+                and ``policy/`` (``walk/policy.onnx`` is ``walk``); with none left,
+                after the repository.
+            use_metadata: Read mjlab's ``metadata_props``, as described above.
+                ``False`` ignores them entirely.
             task_id: mjlab task whose runner config supplies defaults such as
-                ``clip_actions``. Optional; defaults to the scene's, when it has one.
-            config_path: Optional policy config JSON applied to every fetched policy.
-            metadata: Optional metadata dictionary applied to every fetched policy.
-            env_cfg: mjlab env config the unset term sets are taken from, instead of the
-                scene's. See :meth:`add_policy`.
+                ``clip_actions``. Unset, it is the scene's task, when it has one.
+            config_path: Path to a policy config JSON applied to every fetched policy;
+                see [add_policy][].
+            metadata: Metadata applied to every fetched policy.
+            env_cfg: mjlab env config the unset term sets are taken from, instead of
+                the scene's. See [add_policy][].
             observations: Observation groups applied to every fetched policy.
-            commands: Command term configurations applied to every fetched policy.
-            actions: Action term configurations applied to every fetched policy. Given
-                here, the metadata's action term is not consulted.
+            commands: Command terms applied to every fetched policy.
+            actions: Action terms applied to every fetched policy. Given here, the
+                metadata's action term is not consulted.
             terminations: Termination terms applied to every fetched policy.
-            in_keys: ONNX input slot table; see :meth:`add_policy`.
-            out_keys: ONNX output slot table; see :meth:`add_policy`.
+            in_keys: ONNX input slot table; see [add_policy][].
+            out_keys: ONNX output slot table; see [add_policy][].
             policy_joint_names: The joints the actions drive, in the order they come
                 out. Overrides what the action terms or the metadata would supply.
-            default_joint_pos: Their rest pose, in the same order. Overrides the lookup.
+            default_joint_pos: Their rest pose, in the same order. Overrides the
+                lookup.
             encoder_bias: Per-joint encoder bias; the metadata carries none.
             clip_actions: Raw-action bound. Unset, it is read from ``task_id``'s runner
                 config when mjlab and that task are installed.
-            extras: Optional extra JSON payload applied to every fetched policy.
+            extras: Extra JSON payload applied to every fetched policy.
 
         Returns:
-            One :class:`PolicyHandle` per fetched file, in the order given.
+            One [PolicyHandle][] per fetched file, in the order given. The highest
+                ``_<step>`` opens the scene, unless the scene already has a default;
+                a later ``add_policy(..., default=True)`` takes over from it.
 
         Raises:
-            ImportError: If ``huggingface_hub`` is not installed.
-            ValueError: If ``name`` is given for more than one file, or the repository
-                has no unambiguous ``.onnx`` and none was named.
+            ImportError: If ``huggingface_hub`` is not installed; the message names
+                ``mjswan[hf]``.
+            ValueError: If ``name`` is given for more than one file, the repository has
+                no unambiguous ``.onnx`` and none was named, or as on [add_policy][].
 
-        Example:
+        Examples:
             ```python
             scene.add_policy_hf("my-org/g1-velocity-flat")
             ```
 
-        Example: several policies from one repository, pinned to a commit:
             ```python
+            # Several policies from one repository, pinned to a commit.
             scene.add_policy_hf(
                 "my-org/microduck",
                 filename=["policies/walk.onnx", "policies/stand.onnx"],
@@ -1479,9 +1565,11 @@ class SceneHandle:
         actions come out in *joint* order (``Entity.find_joints_by_actuator_names``
         keeps ``joint_names`` order), and on some robots (Unitree G1) the two differ.
 
-        ``None`` when the model does not answer unambiguously: no model, no actuators, a
-        transmission that is not a joint (a tendon, a site, a body), an unnamed joint, or
-        two actuators on one joint.
+        Returns:
+            One joint name per actuator, or ``None`` when the model does not answer
+                unambiguously: no model, no actuators, a transmission that is not a
+                joint (a tendon, a site, a body), an unnamed joint, or two actuators on
+                one joint.
         """
         return actuated_joint_names(_get_scene_model(self._config))
 
@@ -1503,43 +1591,45 @@ class SceneHandle:
     ) -> SplatHandle:
         """Add a Gaussian Splat background to this scene.
 
-        Provide either ``source`` (recommended) or ``url``, not both.
-
-        Using ``source`` copies the .spz file into the built application so it
-        is served locally, giving you a fully self-contained deployment with no
-        external dependencies. This is the recommended approach.
-
-        Using ``url`` keeps the .spz file on an external server. The app stays
-        smaller, but requires network access at runtime and will not work
-        offline.
+        Give exactly one of ``source`` or ``url``. ``source`` (recommended) bundles the
+        ``.spz`` into the built app, a self-contained deployment that needs no network.
+        ``url`` keeps the file on an external server: the app stays smaller, but needs
+        network access at runtime, will not work offline, and cannot be published to
+        mjswan Cloud.
 
         Args:
-            name: Display name shown in the viewer control panel.
-            source: Local path to a .spz splat file to bundle into the app.
-                The file is copied during :meth:`Builder.build`.
-            url: URL to an external .spz splat file. The browser fetches it at
-                runtime; the file is not bundled.
-            scale: Metric scale factor. Use ``metric_scale_factor`` from your
+            name: Display name shown in the viewer's splat selector. A name whose id
+                another splat on the scene has is renamed ``<name>_1`` with a warning.
+            source: Local path to a ``.spz`` file, copied into the app as the scene's
+                ``assets/<id>.spz`` during [Builder.build][].
+            url: URL to an external ``.spz`` file, fetched by the browser at runtime
+                rather than bundled.
+            scale: Metric scale factor, converting splat units to meters. Use
+                ``metric_scale_factor`` from your capture metadata if available.
+            x_offset: X-axis position offset, in scaled splat units.
+            y_offset: Y-axis position offset, in scaled splat units.
+            z_offset: Vertical position offset. Use ``ground_plane_offset`` from your
                 capture metadata if available.
-            x_offset: X-axis position offset (in scaled splat units).
-            y_offset: Y-axis position offset (in scaled splat units).
-            z_offset: Vertical position offset. Use ``ground_plane_offset`` from
-                your capture metadata if available.
-            roll: Roll rotation in degrees applied on top of the COLMAP→Three.js
+            roll: Roll rotation in degrees, applied on top of the COLMAP→Three.js base
+                rotation.
+            pitch: Pitch rotation in degrees, applied on top of the COLMAP→Three.js
                 base rotation.
-            pitch: Pitch rotation in degrees applied on top of the COLMAP→Three.js
-                base rotation.
-            yaw: Yaw rotation in degrees applied on top of the COLMAP→Three.js
-                base rotation.
-            collider_url: Optional URL or local path to a .glb collision mesh.
-            control: If True, shows scale and offset controls in the viewer
-                control panel. Defaults to False.
+            yaw: Yaw rotation in degrees, applied on top of the COLMAP→Three.js base
+                rotation.
+            collider_url: URL or local path to a ``.glb`` collision mesh. A URL cannot
+                be published to mjswan Cloud.
+            control: Show live scale, offset and rotation controls in the viewer's
+                control panel, for calibrating a capture.
 
         Returns:
-            SplatHandle for further configuration.
+            The [SplatHandle][] for the added splat.
 
-        Example:
-            # Recommended: bundle the .spz file into the app
+        Raises:
+            ValueError: If both or neither of ``source`` and ``url`` are given.
+
+        Examples:
+            ```python
+            # Bundle the .spz into the app (recommended).
             scene.add_splat(
                 "Outdoor",
                 source="background.spz",
@@ -1547,13 +1637,14 @@ class SceneHandle:
                 z_offset=1.0,
             )
 
-            # Alternative: reference an external URL
+            # Or reference an external URL.
             scene.add_splat(
                 "Outdoor",
                 url="https://cdn.example.com/background.spz",
                 scale=1.35,
                 z_offset=1.0,
             )
+            ```
         """
         if source is None and url is None:
             raise ValueError(
@@ -1605,41 +1696,43 @@ class SceneHandle:
     ) -> SplatHandle:
         """Add a Gaussian Splat background fetched from a Hugging Face Hub repository.
 
-        The Hub counterpart of :meth:`add_splat`: the ``.spz`` is downloaded and bundled
-        like a local ``source=``, so the deployed app needs no network. The placement
-        arguments mean what they do in :meth:`add_splat` and stay the caller's to
-        supply, since no file on the Hub says how a capture lines up with a model.
+        The Hub counterpart of [add_splat][]: the ``.spz`` at ``filename`` is downloaded
+        and bundled like a local ``source=``, so the deployed app needs no network. The
+        placement arguments mean what they do on [add_splat][] and stay the caller's to
+        supply, since no file on the Hub says how a capture lines up with a model. Needs
+        the ``hf`` extra.
 
         Args:
             repo_id: Hub repository, ``"<owner>/<name>"``.
             filename: Path to the ``.spz`` within the repository.
-            name: Display name shown in the viewer control panel. Omitted, the name is
-                the file's stem, or the repository's own name when the stem is a generic
-                one such as ``background``.
+            name: Display name shown in the viewer's splat selector. Unset, it is the
+                file's stem, or the repository's own name when the stem only names a
+                role (``splat``, ``background``, ``scene``).
             revision: Branch, tag or commit. ``None`` takes the default branch, so the
                 build follows the repository; pass a commit to pin it.
-            repo_type: ``"model"`` (default), ``"dataset"`` or ``"space"``.
+            repo_type: ``"model"``, ``"dataset"`` or ``"space"``.
             token: Hub token for a gated or private repository. ``None`` uses the
                 locally stored login, then anonymous access.
-            scale: Metric scale factor. See :meth:`add_splat`.
-            x_offset: X-axis position offset (in scaled splat units).
-            y_offset: Y-axis position offset (in scaled splat units).
+            scale: Metric scale factor. See [add_splat][].
+            x_offset: X-axis position offset, in scaled splat units.
+            y_offset: Y-axis position offset, in scaled splat units.
             z_offset: Vertical position offset.
             roll: Roll rotation in degrees.
             pitch: Pitch rotation in degrees.
             yaw: Yaw rotation in degrees.
-            collider_url: Optional URL to a ``.glb`` collision mesh. A collider is not
-                bundled, so one living on the Hub is named by its ``resolve`` URL
+            collider_url: URL to a ``.glb`` collision mesh. A collider is not bundled,
+                so one living on the Hub is named by its ``resolve`` URL
                 (``https://huggingface.co/<repo>/resolve/<rev>/<path>``).
-            control: If True, shows scale and offset controls in the viewer.
+            control: Show live scale, offset and rotation controls in the viewer.
 
         Returns:
-            SplatHandle for further configuration.
+            The [SplatHandle][] for the added splat.
 
         Raises:
-            ImportError: If ``huggingface_hub`` is not installed.
+            ImportError: If ``huggingface_hub`` is not installed; the message names
+                ``mjswan[hf]``.
 
-        Example:
+        Examples:
             ```python
             scene.add_splat_hf(
                 "my-org/assets", "splats/street.spz", scale=3.275, z_offset=0.708
@@ -1672,50 +1765,66 @@ class SceneHandle:
     def enable_splat_section(self) -> SceneHandle:
         """Show the Splat section in the control panel even when no splats are defined.
 
-        This allows users to load splats by pasting a .spz URL directly in the
-        control panel, without requiring any pre-configured splats.
+        Users can then load a ``.spz`` by pasting its URL at runtime, without any
+        [add_splat][] call. Has no effect once a splat is attached: the selector then
+        shows by itself.
 
         Returns:
             Self for method chaining.
 
-        Example:
+        Examples:
+            ```python
             scene.enable_splat_section()
+            ```
         """
         self._config.splat_section = True
         return self
 
     @property
     def viewer(self) -> ViewerConfig:
-        """This scene's viewer configuration: what :meth:`set_viewer` set, the task's
-        for an mjlab scene, else the defaults. ``dataclasses.replace`` on it changes
-        some settings and keeps the rest, a task's camera included::
+        """This scene's viewer configuration.
 
+        What [set_viewer][] set, which for a scene from
+        [ProjectHandle.add_scene_mjlab][] starts as the task's, else the defaults.
+        ``dataclasses.replace`` on it changes some settings and keeps the rest, a task's
+        camera included. The viewer panel's **Graphics** section copies such a call,
+        with the settings changed there, as **Copy as Python**.
+
+        Examples:
+            ```python
             from dataclasses import replace
-            scene.set_viewer(replace(scene.viewer, color_management="filament", tone_mapping="agx"))
+
+            scene.set_viewer(
+                replace(scene.viewer, color_management="filament", tone_mapping="agx")
+            )
+            ```
         """
         return self._config.viewer or ViewerConfig()
 
     def set_viewer(self, config: ViewerConfig) -> SceneHandle:
-        """Set viewer configuration for this scene.
+        """Set the camera, tracking mode and graphics settings for this scene.
 
         Args:
-            config: A :class:`ViewerConfig` instance describing the camera
-                position, tracking mode, and graphics settings.
+            config: The viewer configuration; see [ViewerConfig][].
 
         Returns:
             Self for method chaining.
 
-        Example::
-
+        Examples:
+            ```python
             from mjswan import ViewerConfig
-            scene.set_viewer(ViewerConfig(
-                lookat=(0.0, 0.0, 0.7),
-                distance=4.3,
-                elevation=-33,
-                azimuth=146,
-                origin_type=ViewerConfig.OriginType.ASSET_BODY,
-                body_name="torso_link",
-            ))
+
+            scene.set_viewer(
+                ViewerConfig(
+                    lookat=(0.0, 0.0, 0.7),
+                    distance=4.3,
+                    elevation=-33,
+                    azimuth=146,
+                    origin_type=ViewerConfig.OriginType.ASSET_BODY,
+                    body_name="torso_link",
+                )
+            )
+            ```
         """
         self._config.viewer = config
         return self
@@ -1726,30 +1835,38 @@ class SceneHandle:
         terminations: Mapping[str, TerminationDefault | bool] | None = None,
         events: Mapping[str, bool] | None = None,
     ) -> SceneHandle:
-        """Set what terms do when the viewer opens this scene, by name, in place of mjlab's.
+        """Set what this scene's terms do when the viewer opens it, in place of mjlab's.
 
-        The viewer's MDP controls start from these and their Reset MDP returns to them.
-        What the build traces is unchanged. A name applies to whichever of the scene's MDPs
-        has that term; one none of them has warns at build time. A second call replaces
-        the first.
+        Terms are named: a name applies to whichever of the scene's MDPs has that term,
+        and the build warns for one none of them has. The viewer panel's **MDP** section
+        starts from these, and its **Reset MDP** returns to them; what the build traces
+        is unchanged. A second call replaces the first. The manifest carries them as the
+        scene's ``term_defaults``.
 
         Args:
-            terminations: Termination names to a :class:`TerminationDefault`, or to
+            terminations: Termination names to a [TerminationDefault][], or to
                 ``False`` for one that starts switched off.
             events: Reset or interval event names to whether they start switched on.
 
         Returns:
             Self for method chaining.
 
-        Example::
+        Raises:
+            ValueError: If a name is not a non-empty string.
+            TypeError: If a termination maps to neither a [TerminationDefault][] nor a
+                bool, or an event to anything but a bool.
 
+        Examples:
+            ```python
             scene.set_term_defaults(
                 terminations={
                     "bad_orientation": mjswan.TerminationDefault("delay", seconds=0.2),
                     "illegal_contact": mjswan.TerminationDefault("freeze", seconds=3.0),
+                    "time_out": False,
                 },
                 events={"push_robot": False},
             )
+            ```
         """
         entries: dict[str, dict[str, Any]] = {}
         for name, value in (terminations or {}).items():
@@ -1772,34 +1889,51 @@ class SceneHandle:
     def add_skin(
         self, name: str, config: SkinConfig | ModelledSkinConfig
     ) -> SkinHandle:
-        """Add a rigged character, posed every frame from the robot's bodies, to the Skin
-        menu.
+        """Add a rigged character, posed from the robot's bodies, to the Skin menu.
 
-        A render layer only: physics, collision and the policy are unchanged. The viewer
-        shows one skin at a time, the first added by default. A URL source is downloaded
-        now, and the build bundles the file unmodified as ``assets/<id>.vrm`` or
-        ``assets/<id>.glb``, so a VRM's embedded license metadata travels with it; a
-        ``.glb``'s ``license`` and ``notice`` are written to the project's ``licenses/``
-        as ``LICENSE.skin-<id>`` and ``NOTICE.skin-<id>``. The file, the bone map and
-        ``rest_pose`` are checked against the scene's model here rather than at
-        playback, and the rest pose and hips are measured from it. A
-        :class:`~mjswan.skin.ModelledSkinConfig` is matched instead: each joint to the
-        body it rests on.
+        The character is a ``.vrm`` or a ``.glb``, posed every frame. It is a render
+        layer only: the scene's physics, collision and policy are unchanged. Its spring
+        bones (hair, a tail) swing by three-vrm, or with ``mujoco_springs`` in a MuJoCo
+        model of their own, and the scene's model sees neither. A scene may carry
+        several skins; the viewer shows one at a time, the first added by default, and
+        the menu can clear it.
+
+        The skin is resolved here, so a mistake surfaces at once: a URL source is
+        downloaded, the file is checked, every bone is found in it and every body in the
+        scene's model, and its rest offsets, root height and hips placement are measured
+        against the robot at ``rest_pose``. The build copies the file unmodified to
+        ``assets/<id>.vrm`` or ``assets/<id>.glb``, so a VRM's embedded license ships as
+        its author wrote it; a ``.glb``'s ``license`` and ``notice`` are written to the
+        project's ``licenses/`` as ``LICENSE.skin-<id>`` and ``NOTICE.skin-<id>``. With
+        ``hide_robot``, Debug Viz lists an **Xray** switch that draws the robot
+        see-through over the skin, and ``?xray=1`` opens with it on; Debug Viz's
+        **Enabled** hides it, never the skin. While a skin with ``hide_tendons`` is on
+        show, the model's tendons are not drawn. See [SkinConfig][].
+
+        A [ModelledSkinConfig][] is a ``.glb`` modelled on the robot itself, as
+        MyoSuite's muscle atlas is: nothing is fitted or measured, each joint is matched
+        to the body it rests on at ``rest_pose``, and this warns for joints on no body
+        (the viewer leaves the meshes they move undrawn), for joints on more than one
+        tree of bodies, and for meshes with no material or normals.
 
         Args:
-            name: Shown in the Skin menu.
-            config: The character's file, bone map, rest pose and placement, or a
-                file modelled on the robot.
+            name: Shown in the Skin menu. Its id, ``name2id(name)``, is unique within
+                the scene (a clash is suffixed, with a warning) and is the ``?skin=``
+                value that opens the scene on it.
+            config: The character's file, bone map, rest pose and placement, or a file
+                modelled on the robot.
 
         Returns:
-            SkinHandle for the added skin.
+            The [SkinHandle][] for the added skin.
 
         Raises:
-            FileNotFoundError: The source file does not exist.
-            urllib.error.URLError: The source URL does not download.
-            ValueError: The file is not a self-contained binary glTF, a bone, node,
-                body, joint or keyframe the config names is not there, or too few of a
-                modelled skin's joints rest on the robot.
+            FileNotFoundError: If the source file does not exist.
+            urllib.error.URLError: If the source URL does not download.
+            ValueError: If the file does not fit: a ``.gltf`` (export it as glTF
+                Binary), a file pointing outside itself, a compressed one (Draco,
+                meshopt, KTX2/Basis: export it again without compression), or a bone,
+                node, body, joint or keyframe the config names that is not there; or if
+                too few of a modelled skin's joints rest on the robot.
         """
         name, skin_id = assign_name(
             name, {s.config.id for s in self._config.skins}, kind="skin", stacklevel=3
@@ -1818,32 +1952,40 @@ class SceneHandle:
     ) -> SceneHandle:
         """Set the scene's events, the default for every policy's MDP on it.
 
-        Accepts mjswan or mjlab ``EventTermCfg`` instances in any of the four modes.
-        ONNX tracing happens at build time, as for observations and terminations. Events
-        belong to an MDP, so a scene with events and no policy has nowhere to put them,
-        and the build says so.
+        A dict of ``EventTermCfg`` instances, mjswan's or mjlab's, in any of the four
+        modes: ``"startup"`` once when the policy is loaded, ``"interval"`` on a
+        countdown timer, ``"reset"`` on episode reset, ``"manual"`` from a button.
+        Events belong to a policy's MDP ([MdpConfig][]): these are what a policy on this
+        scene gets when it declares none of its own. A scene with events and no policy
+        has nowhere to put them, so none are written and the build warns. ONNX tracing
+        happens at build time, as for observations and terminations. Equivalent to
+        passing ``events`` to [ProjectHandle.add_scene][].
 
         Args:
-            events: Dict mapping event names to ``EventTermCfg`` instances.
+            events: Event names to ``EventTermCfg`` instances.
 
         Returns:
             Self for method chaining.
         """
         self._config.events = adapt_events(events)
+        # `add_scene_mjlab` passes False for the task's own events, which the build does
+        # not warn about on a scene without a policy.
         self._config.events_explicit = _explicit
         return self
 
     def set_trace_env(self, env: Any) -> SceneHandle:
-        """Set the live env ONNX tracing runs authored term bodies against.
+        """Set the live env ONNX tracing runs the scene's term bodies against.
 
-        Required for a plain :meth:`ProjectHandle.add_scene` scene with plain-callable
-        term functions, which has no task env of its own. The env only has to satisfy
-        ``env.scene[name].data.<field>`` (plus the entity write methods for write-side
-        terms); :func:`mjswan.mjlab.env.build_single_entity_trace_env` builds a minimal
-        one from a single entity's spec.
+        Required for a plain [ProjectHandle.add_scene][] scene whose policies carry
+        observation or termination terms, or mjlab actuators whose torque law the build
+        traces: without one, the build raises ``ValueError``. A
+        [ProjectHandle.add_scene_mjlab][] scene builds its own at build time; setting
+        one here pre-empts that.
 
-        An :meth:`ProjectHandle.add_scene_mjlab` scene builds its own at build time;
-        setting one here pre-empts that.
+        The env only has to satisfy ``env.scene[name].data.<field>``, plus the entity
+        write methods for write-side terms. [build_single_entity_trace_env][] builds a
+        minimal one from a model spec. See [A scene has no tracing
+        environment](../guides/how-it-works.md#a-scene-has-no-tracing-environment).
 
         Args:
             env: A live env satisfying the tracer's read/write contract.
@@ -1865,22 +2007,33 @@ class SceneHandle:
         """Declare a third-party component this scene contains.
 
         Written to the project's ``licenses/`` as ``LICENSE.<component>`` and
-        ``NOTICE.<component>``, once however many scenes carry the same text, and shown
-        on mjswan Cloud beside the work's own license.
-        Motion clips and policy weights are only ever declared this way: there is no
-        file on disk to detect them from. A component already declared, by detection or
-        an earlier call, is replaced.
+        ``NOTICE.<component>``, once however many scenes carry the same text (another
+        text under the same name becomes ``-2``, ``-3``, …), and shown on mjswan Cloud
+        beside the work's own license. [ProjectHandle.add_scene][] detects these for a
+        spec with a ``LICENSE`` beside it or its meshes on disk, and
+        [ProjectHandle.add_scene_mjlab][] for each entity's; when none is found, both
+        fall back on a table of known assets, by model name or task id. Motion clips
+        and policy weights have no file to detect them from, so they are only ever
+        declared here. A component already declared, by detection or an earlier call,
+        is replaced.
 
         Args:
-            component: Label for the component, e.g. ``"lafan1"``; letters, digits,
-                ``_`` and ``-``.
+            component: Label for the component, e.g. ``"lafan1"``: 1 to 64 letters,
+                digits, ``_`` and ``-``. It names the file.
             license: A path to the license text, copied verbatim, or a generatable SPDX
-                id (``"BSD-3-Clause"``, ``"CC-BY-4.0"``, …) for the standard text.
+                id (``"BSD-3-Clause"``, ``"CC-BY-4.0"``, …) for the standard text,
+                headed by its ``SPDX-License-Identifier`` line.
             notice: A path to the notice, copied verbatim, or the text itself.
-            copyright: The holder line of a generated license text.
+            copyright: The holder line of a generated license text, e.g.
+                ``"2026 Example Lab"``.
 
         Returns:
             Self for method chaining.
+
+        Raises:
+            ValueError: If neither ``license`` nor ``notice`` is given, ``component``
+                breaks the rule above, or ``license`` is neither a file nor an id with
+                bundled text.
         """
         if license is None and notice is None:
             raise ValueError(
@@ -1907,8 +2060,11 @@ class SceneHandle:
         return self
 
     def clear_attributions(self) -> SceneHandle:
-        """Drop every attribution on this scene, detected or declared. Returns self for
-        method chaining."""
+        """Drop every attribution on this scene, detected or declared.
+
+        Returns:
+            Self for method chaining.
+        """
         self._config.attributions.clear()
         return self
 

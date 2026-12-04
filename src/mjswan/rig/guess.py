@@ -563,7 +563,7 @@ def draft_source(
     scale: float | None = None,
     rest_pose: str | Mapping[str, float] | None = None,
 ) -> str:
-    """A script defining ``SKIN``, the drafted :class:`~mjswan.SkinConfig`, for its
+    """A script defining ``SKIN``, the drafted [SkinConfig][], for its
     author to check and paste. *guess* is None for a VRM, which names its own bones."""
 
     def table(entries: Mapping[str, object], indent: str = "        ") -> str:
@@ -632,7 +632,7 @@ def draft_source(
 def draft_modelled_source(
     command: str, *, source: str, file: SkinFile, guess: ModelledGuess
 ) -> str:
-    """A script defining ``SKIN``, the drafted :class:`~mjswan.ModelledSkinConfig`, for its
+    """A script defining ``SKIN``, the drafted [ModelledSkinConfig][], for its
     author to check and paste."""
     doc = (
         f"A skin drafted by `{command}`.\n\nIt is modelled on the robot: "

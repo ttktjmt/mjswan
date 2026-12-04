@@ -25,7 +25,7 @@ The defining architectural fact: mjswan reimplements none of mjlab's MDP term fu
 | [frontend.md](context/frontend.md) | `template/`: the engine API, the step loop, `src/core/`, graphics, interaction with pick and preview, operator overrides (`engine.mdp`), the three builds, plugins and custom TS |
 | [ci.md](context/ci.md) | tests, workflows, release, deployment |
 | [dependencies.md](context/dependencies.md) | pins and why, MuJoCo on both sides, how releases enter the lock |
-| [writing.md](context/writing.md) | prose everywhere: punctuation, comments, and what `tests/test_writing.py` checks |
+| [writing.md](context/writing.md) | prose everywhere: punctuation, comments, the CHANGELOG, the API reference, and what `tests/test_writing.py` checks |
 
 ## Repository layout
 

@@ -3,8 +3,8 @@
 Named after ``mjlab.managers.command_manager``. As in mjlab, each policy owns a
 dictionary of command terms, each producing a vector observations consume. The browser
 UI is metadata on top: manual slider/button/checkbox controls are one built-in
-``UiCommand`` term (:func:`mjswan.envs.mdp.commands.ui_command`), and an mjlab command
-class is bound by cfg-class name through :func:`register_command`.
+``UiCommand`` term ([ui_command][]), and an mjlab command class is bound by cfg-class
+name through [register_command][].
 """
 
 from __future__ import annotations
@@ -18,18 +18,31 @@ CommandType = Literal["slider", "button", "checkbox"]
 
 @dataclass
 class SliderRangeConfig:
-    """A companion slider that rescales another slider's drag range.
+    """A companion ``Max <label>`` slider that rescales another slider's drag range.
 
-    Mirrors the "Max <label>" slider mjlab's play GUI pairs with each velocity axis.
-    Purely presentational: the browser clamps the value slider's displayed range to
-    ``[-value, value]`` locally and sends nothing to the engine.
+    A [SliderConfig][] declares one through ``adjustable_range``. The control panel
+    shows it just before the value slider, whose track then spans ``[-reach, reach]``,
+    ``reach`` being the companion's value, as mjlab's own play GUI does for each
+    velocity axis. It assumes symmetry around zero, which matches the velocity axes it
+    exists for.
+
+    Purely presentational: the companion has no command id, and its own value never
+    reaches the engine or the policy. Narrowing the reach past the value slider's
+    current value pulls that value in, as a drag would.
     """
 
     range: tuple[float, float] = (0.0, 2.0)
+    """``(min, max)`` of the companion: how far the reach can be set."""
+
     default: float = 1.0
+    """The reach the value slider starts with."""
+
     step: float = 0.05
+    """The companion's increment."""
+
     label: str | None = None
-    """Companion slider's label; defaults browser-side to ``Max <label>``."""
+    """The companion's label. Unset, the browser shows ``Max <label>``, ``<label>``
+    being the value slider's."""
 
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {
@@ -45,25 +58,47 @@ class SliderRangeConfig:
 
 @dataclass
 class SliderConfig:
-    """Configuration for a slider input exposed by a command term."""
+    """A continuous slider in a command term's control panel.
+
+    In a [ui_command][] term, its value is one component of the command.
+    """
 
     name: str
+    """Key of the input within its term. Its browser id is ``"<term>:<name>"``, with
+    ``<term>`` the term's key in ``commands``, and the engine's
+    [``commands``](engine.md#mjswanenginestate) controls take that id."""
+
     label: str
+    """Human-readable label the control panel shows."""
+
     range: tuple[float, float] = (-1.0, 1.0)
+    """``(min, max)`` bounds, which the engine clamps the value to. With
+    ``adjustable_range`` set, the track spans the companion's ``[-reach, reach]``
+    instead, and the value is still clamped to these bounds."""
+
     default: float = 0.0
+    """Initial value, which each episode reset restores."""
+
     step: float = 0.01
+    """The slider's increment."""
+
     enabled_when: str | None = None
-    """Optional input name in the same command group that enables this slider."""
+    """``name`` of a checkbox in the same term that enables this slider. While it is
+    unchecked, the slider and its companion are greyed out; greying out changes no
+    value."""
+
     adjustable_range: SliderRangeConfig | None = None
-    """Optional companion slider rescaling this one's reach (see
-    :class:`SliderRangeConfig`). Symmetric around zero."""
+    """A companion slider that rescales this one's drag range; see
+    [SliderRangeConfig][]."""
 
     @property
     def min(self) -> float:
+        """Lower bound of ``range``."""
         return self.range[0]
 
     @property
     def max(self) -> float:
+        """Upper bound of ``range``."""
         return self.range[1]
 
     def to_dict(self) -> dict[str, Any]:
@@ -84,15 +119,26 @@ class SliderConfig:
 
 
 Slider = SliderConfig
+"""The same class as [SliderConfig][]; use whichever name reads better."""
 
 
 @dataclass
 class CheckboxConfig:
-    """Configuration for a checkbox input exposed by a command term."""
+    """A boolean toggle in a command term's control panel.
+
+    In a [ui_command][] term, it is one component of the command: 1 when checked, 0 when
+    not. A slider's ``enabled_when`` can name it, to grey that slider out while it is
+    unchecked.
+    """
 
     name: str
+    """Key of the input within its term; its browser id is ``"<term>:<name>"``."""
+
     label: str
+    """Human-readable label the control panel shows."""
+
     default: bool = False
+    """Whether it starts checked; each episode reset restores it."""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -104,14 +150,24 @@ class CheckboxConfig:
 
 
 Checkbox = CheckboxConfig
+"""The same class as [CheckboxConfig][]; use whichever name reads better."""
 
 
 @dataclass
 class ButtonConfig:
-    """Configuration for a button input exposed by a command term."""
+    """A momentary push button in a command term's control panel.
+
+    A button adds no value to the command. One named ``zero`` sets every slider of its
+    term to 0, as mjlab's Zero button does; the engine has no action for any other name,
+    and logs a warning the first time one is pressed.
+    """
 
     name: str
+    """Key of the input within its term; its browser id is ``"<term>:<name>"``."""
+
     label: str
+    """Human-readable label the button shows."""
+
     icon: str | None = None
     """Tabler icon name, as viser's ``Icon`` spells it (``Icon.SQUARE_X`` is
     ``"square-x"``); the browser draws only the ones it bundles."""
@@ -128,15 +184,23 @@ class ButtonConfig:
 
 
 Button = ButtonConfig
+"""The same class as [ButtonConfig][]; use whichever name reads better."""
 
 CommandInput: TypeAlias = SliderConfig | ButtonConfig | CheckboxConfig
+"""One input of a command term's control panel.
+
+A [SliderConfig][], [ButtonConfig][] or [CheckboxConfig][]; a list of them makes a
+[ui_command][].
+"""
 
 
 @dataclass
 class CommandUiConfig:
-    """Optional UI metadata attached to a command term."""
+    """The control panel of a command term."""
 
     inputs: list[CommandInput] = field(default_factory=list)
+    """The inputs, in the order the panel lists them. In a [ui_command][] term this is
+    also the order of their values in the command."""
 
     def to_dict(self) -> dict[str, Any]:
         return {"inputs": [inp.to_dict() for inp in self.inputs]}
@@ -172,15 +236,35 @@ class PendingCommandTrace:
 
 @dataclass
 class CommandTermConfig:
-    """Serialized browser-side command-term configuration."""
+    """One command term, as the browser runs it.
+
+    [ui_command][] and [velocity_command][] return one. Pass it in the ``commands`` of
+    [SceneHandle.add_policy][], keyed by the name observations read the command by:
+    ``params={"command_name": "velocity"}`` reads ``commands["velocity"]``. An mjlab
+    command cfg passed there is adapted to one through its [CommandBinding][].
+    """
 
     term_name: str
+    """The browser class that runs the term: ``UiCommand`` for [ui_command][],
+    ``OnnxCommand`` for a traced binding, ``TrackingCommand``, or the class a binding's
+    ``ts_src`` exports."""
+
     params: dict[str, Any] = field(default_factory=dict)
+    """Parameters that class reads, written into the term's manifest entry."""
+
     ui: CommandUiConfig | None = None
+    """The term's control panel, as [ui_command][] builds it. A traced term's panel
+    comes from its [CommandBinding][] instead."""
+
     pending_trace: PendingCommandTrace | None = None
-    """When set, this term is not yet resolved (see :class:`PendingCommandTrace`)."""
+    """The trace still owed when the term is a traced mjlab command:
+    [SceneHandle.add_policy][] sets it, and the build traces the term into its graph and
+    entry."""
+
     pending_reset_trace: PendingResetTrace | None = None
-    """A native term's reset-time graph, not yet traced (see :class:`PendingResetTrace`)."""
+    """The trace still owed for a native term's reset-time body (a binding's
+    ``reset_trace``): [SceneHandle.add_policy][] sets it, and the build traces it into
+    the term's entry."""
 
     def to_dict(self) -> dict[str, Any]:
         if self.pending_trace is not None or self.pending_reset_trace is not None:
@@ -213,36 +297,72 @@ class PendingResetTrace:
 
 @dataclass(frozen=True)
 class CommandBinding:
-    """Binding from an mjlab command-cfg class name to its browser command term.
+    """How an mjlab command cfg class becomes a browser command term.
 
-    Three mutually-exclusive shapes:
+    [register_command][] files a binding under the cfg class's name. It takes one of two
+    shapes:
 
-    - **Native**: ``ts_name`` names a permanently-native TS class and ``serializer``
-      builds its params from the mjlab cfg. It may still declare ``reset_trace``, a
-      ``(mjlab_cfg) -> (func, params) | None`` hook naming one reset-time body to trace
-      (see :class:`PendingResetTrace`): the class stays native, its randomization does
-      not.
-    - **ONNX-traced**: ``state_fields``/``command_field`` set, so the term is built and
-      traced at build time and served by the shared ``OnnxCommand`` handler. Set
-      ``trace_override`` when it needs a trace-friendly rewrite first. ``ui`` and ``viz``
-      may each be a value or a ``(mjlab_cfg) -> value`` callable.
-    - **``ts_src`` escape hatch**: a hand-written TS command term.
+    - **Traced**: set ``state_fields`` and ``command_field``. The build constructs the
+      term, traces it to ONNX with its hidden state as explicit graph inputs and
+      outputs, and the browser's shared ``OnnxCommand`` runs the graph.
+      ``trace_override``, ``ui`` and ``viz`` adjust it.
+    - **Native**: set ``ts_name`` and ``serializer``. A TypeScript class runs the term
+      from the params ``serializer`` builds: one the engine ships (``TrackingCommand``),
+      or one of your own in ``ts_src`` for logic ONNX cannot express. ``reset_trace``
+      can still trace its reset-time randomization: the class stays native, its
+      randomization does not.
     """
 
     ts_name: str = ""
+    """Native: the TypeScript class that runs the term, ``TrackingCommand`` or the class
+    ``ts_src`` exports."""
+
     serializer: Callable[[Any], Mapping[str, Any]] | None = None
+    """Native: maps the mjlab cfg to the params the class reads."""
+
     ts_src: str | None = None
+    """Native: absolute path of a ``.ts`` file exporting the class ``ts_name`` names.
+    The build bundles it into the app's plugin module, and ``manifest.json`` then reads
+    ``uses_custom_js: true``."""
+
     state_fields: list[str] | None = None
+    """Traced: attributes of the built term that make up its hidden state, carried from
+    one step to the next as graph inputs and outputs."""
+
     command_field: str | None = None
+    """Traced: the one of ``state_fields`` holding the command, the value observations
+    read."""
+
     trace_override: Callable[[Any], None] | None = None
+    """Traced: called with the built term before it is traced, to rebind a method the
+    tracer cannot follow; see
+    [A term cannot be traced](../guides/how-it-works.md#a-term-cannot-be-traced)."""
+
     ui: dict[str, Any] | Callable[[Any], dict[str, Any]] | None = None
+    """Traced: the control panel as a dict in the shape [CommandUiConfig][] serializes
+    to (``{"inputs": [...]}``), or a function of the mjlab cfg returning one. While a
+    checkbox named ``enabled`` is checked, the sliders replace the command's leading
+    components in order, and a button named ``zero`` zeroes them. Unset, the build
+    records the term's own ``create_gui``, as mjlab's play viewer draws it."""
+
     viz: list[dict[str, Any]] | Callable[[Any], list[dict[str, Any]]] | None = None
+    """Traced: debug drawings, as the primitives ``core/command/debugViz.ts`` reads, or
+    a function of the mjlab cfg returning them. Unset, a cfg with ``debug_vis=True``
+    draws nothing, and the build warns."""
+
     reset_trace: (
         Callable[[Any], tuple[Callable[..., None], dict[str, Any]] | None] | None
     ) = None
+    """Native: a function of the mjlab cfg returning ``(func, params)``, one reset-time
+    body to trace as a reset event is, or ``None`` when that cfg randomizes nothing.
+    ``func`` takes ``(env, env_ids, **params)`` and ends in a ``write_*_to_sim``."""
 
     @property
     def is_onnx_traced(self) -> bool:
+        """Whether the binding is traced.
+
+        True when ``state_fields`` and ``command_field`` are both set.
+        """
         return self.state_fields is not None and self.command_field is not None
 
 
@@ -250,10 +370,27 @@ _custom_registry: dict[str, CommandBinding] = {}
 
 
 def register_command(mjlab_name: str, spec: CommandBinding) -> None:
-    """Register a custom command term adapter.
+    """Register a binding from an mjlab command cfg class to a browser command term.
 
-    ``mjlab_name`` should typically be the mjlab config class name, e.g.
-    ``"LiftingCommandCfg"``.
+    [SceneHandle.add_policy][] looks each mjlab command cfg in a policy's ``commands``
+    up here by its class name, so register before calling it, and adapts the cfg
+    through the binding it finds. An mjlab cfg whose class has none is skipped with a
+    ``RuntimeWarning``. Registering a name again replaces its binding, a built-in one
+    included.
+
+    mjswan binds two of mjlab's command classes itself: ``UniformVelocityCommandCfg``,
+    traced from its own body and drawn with mjlab's arrows, and ``MotionCommandCfg``,
+    native, with its reset jitter traced. The ``MotionCommandCfg`` binding needs mjlab's
+    ``motion_file``, ``anchor_body_name`` and ``body_names``, so another class of that
+    name (MyoSuite's) makes [SceneHandle.add_policy][] raise ``TypeError`` until it is
+    registered with a binding of its own. A class only one task uses is that task's to
+    register: ``examples/demo/main.py`` registers ``LiftingCommandCfg`` with a
+    ``trace_override`` and a ``viz``.
+
+    Args:
+        mjlab_name: The cfg class's name, typically mjlab's (``"LiftingCommandCfg"``). A
+            class of that name binds wherever it is defined, mjlab's or not.
+        spec: How the browser runs the term.
     """
 
     _custom_registry[mjlab_name] = spec

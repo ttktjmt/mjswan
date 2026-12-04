@@ -3,7 +3,7 @@
 One generic ``OnnxCommand`` runtime handler interprets every command from this data,
 so the entry has to declare everything it needs to allocate state, supply ``rand``,
 thread dynamic reads, and apply any ``entity_write``. The shape is defined by
-:func:`command_config` and consumed by ``core/command/OnnxCommand.ts``.
+``command_config`` and consumed by ``core/command/OnnxCommand.ts``.
 """
 
 from __future__ import annotations
@@ -102,8 +102,8 @@ def write_command_artifact(
 ) -> dict[str, Any]:
     """Write ``<out_dir>/[<scope>/]command/<name>.onnx`` and return its config entry.
 
-    *scope* is the owning MDP's directory; see :func:`.graph.onnx_ref`. *meta*
-    is stamped into the graph (:func:`.graph.stamp_provenance`).
+    *scope* is the owning MDP's directory; see ``graph.onnx_ref``. *meta*
+    is stamped into the graph (``graph.stamp_provenance``).
     """
     ref = graph.onnx_ref("command", export.name, scope)
     graph.write_onnx(Path(out_dir), ref, export.onnx_bytes, meta=meta)
