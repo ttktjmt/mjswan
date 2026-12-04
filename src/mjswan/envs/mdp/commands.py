@@ -18,7 +18,7 @@ from ...managers.command_manager import (
     CommandTermConfig,
     CommandUiConfig,
     SliderConfig,
-    register_command,
+    _custom_registry,
 )
 
 try:
@@ -186,7 +186,7 @@ def _velocity_viz(cfg: Any) -> list[dict[str, Any]]:
 
 # No `ui=`: the joystick descriptor is recorded from the term's own `create_gui` at
 # build time (`mjswan.mjlab.gui`).
-register_command(
+_custom_registry.builtin(
     "UniformVelocityCommandCfg",
     CommandBinding(
         state_fields=[
@@ -369,7 +369,7 @@ _MOTION_COMMAND_BINDING = CommandBinding(
     serializer=serialize_motion_command,
     reset_trace=_motion_rsi_trace,
 )
-register_command("MotionCommandCfg", _MOTION_COMMAND_BINDING)
+_custom_registry.builtin("MotionCommandCfg", _MOTION_COMMAND_BINDING)
 
 
 __all__ = [

@@ -14,8 +14,8 @@ from ..envs.mdp.events import (
     reset_root_state_on_flat_patch,
 )
 from ..envs.mdp.events import _custom_registry as _custom_event_registry
-from ..envs.mdp.registry import resolve
 from ..managers.event_manager import EventTermCfg as MjswanEventTermCfg
+from ..managers.registry import resolve
 from .detect import is_from_mjlab
 
 

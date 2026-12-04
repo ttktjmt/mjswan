@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **mjlab's learned actuators run in the browser** (`LearnedMlpActuatorCfg`), their network traced and their joint histories kept.
+  A law may now hold dense layers, reshapes and state (the MDP entry's `state_fields`), which a reset empties. ([#266](https://github.com/ttktjmt/mjswan/pull/266))
+- **A `register_*` name no term looks up warns after the build**, once, naming the closest name the build did look up.
+  The registries are the process's, so a script that builds several apps registers a name for a later build after the earlier one. ([#266](https://github.com/ttktjmt/mjswan/pull/266))
+
 ### Changed
 
 - **`pyproject.toml` no longer pins uv** (`required-version`), so project commands run under whichever uv is installed.
@@ -18,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The `mjlab` extra caps mjviser below 0.0.17, which installs a second `mujoco`. ([#262](https://github.com/ttktjmt/mjswan/pull/262))
 - **A termination default for a term fused with others no longer warns.**
   The default always applied; only the warning was wrong. ([#262](https://github.com/ttktjmt/mjswan/pull/262))
+- **An actuator's joints take the names the scene's model gives them**, not a prefix guessed from the policy's joint names.
+  A term on a second entity beside a `robot/...` policy no longer stops it loading; a joint the model lacks fails the build. ([#266](https://github.com/ttktjmt/mjswan/pull/266))
 
 ## [0.14.0] - 2026-12-02
 

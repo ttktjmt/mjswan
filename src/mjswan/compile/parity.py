@@ -18,9 +18,9 @@ from ..envs.mdp.events import EventBinding
 from ..envs.mdp.events import _custom_registry as _event_registry
 from ..envs.mdp.observations import ObservationBinding
 from ..envs.mdp.observations import _custom_registry as _observation_registry
-from ..envs.mdp.registry import resolve
 from ..envs.mdp.terminations import TerminationBinding
 from ..envs.mdp.terminations import _custom_registry as _termination_registry
+from ..managers.registry import Registry, resolve
 from .action import UntraceableAction, trace_action_term
 from .event import (
     _env_ids,
@@ -34,7 +34,7 @@ from .slot import read_slot, slot_label, traced_action_state
 from .term import ConstantTerm, TermExport, trace_term
 
 #: Where an author's override of each kind of term is registered, and its TS binding.
-_REGISTRIES: dict[str, tuple[dict[str, Any], type]] = {
+_REGISTRIES: dict[str, tuple[Registry[Any], type]] = {
     "observation": (_observation_registry, ObservationBinding),
     "termination": (_termination_registry, TerminationBinding),
 }

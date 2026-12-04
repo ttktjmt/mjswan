@@ -44,6 +44,7 @@ from ..envs.mdp.actions.actions import (
     validate_muscle_actuators,
 )
 from ..license import LICENSES_DIR
+from ..managers.registry import warn_unused
 from ..mjlab.env import mdp_episode_length
 from .asset import (
     point_env_cfg_at_bundled_motion,
@@ -107,6 +108,7 @@ def write_app(
         shutil.rmtree(staging, ignore_errors=True)
         raise
 
+    warn_unused()
     print(f"✓ Saved mjswan application to: {output_path}")
 
 
@@ -261,6 +263,8 @@ def _write_app(
 
                 steps.begin("building scene", total=3)
                 steps.on("packaging scene")
+                # Before the model is freed: an actuator's joints are named as it does.
+                scene_joints = _joint_names(scene)
                 if scene.spec is not None:
                     graphics = graphics_entry(scene.viewer, scene.spec)
                     if scene.asset_roots is not None:
@@ -332,6 +336,7 @@ def _write_app(
                                 sidecars=sidecars,
                                 env=env,
                                 scene_dir=scene_dir,
+                                scene_joints=scene_joints,
                                 on_term=lambda name, mdp_id=mdp_id: steps.on(
                                     f"mdp/{mdp_id}/{name}"
                                 ),
@@ -465,6 +470,19 @@ def _validate_muscle_action_terms(scene: SceneConfig) -> None:
 
     for term_name, cfg in muscle_terms:
         validate_muscle_actuators(model, cfg, term_name=term_name)
+
+
+def _joint_names(scene: SceneConfig) -> frozenset[str]:
+    """The joints of *scene*'s model by name, as the browser looks them up."""
+    if scene.spec is not None:
+        return frozenset(joint.name for joint in scene.spec.joints)
+    model = scene.model
+    if model is None:
+        return frozenset()
+    return frozenset(
+        mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_JOINT, joint)
+        for joint in range(model.njnt)
+    )
 
 
 def _scene_trace_env(scene: SceneConfig) -> Any | None:

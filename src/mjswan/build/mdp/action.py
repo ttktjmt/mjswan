@@ -123,7 +123,7 @@ def traced_action_entry(
     term = cfg.mjlab_cfg.build(env)
     joint_targets(term, name)
     # Looked up here, so a binding registered after `add_policy` still counts.
-    registered = cfg.binding or _action_registry.get(cls_name)
+    registered = cfg.binding or _action_registry.lookup(cls_name)
     binding = registered or ActionBinding()
     if binding.trace_override is not None:
         binding.trace_override(term)

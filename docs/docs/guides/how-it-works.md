@@ -309,6 +309,10 @@ without a reset condition the task is configured to have. Two ways out, both via
    injects it into the browser bundle. A binding *without* `ts_src` also fails the build:
    mjswan ships no built-in TypeScript term classes, so there is nothing to fall back on.
 
+A name no term looks up, from any of the six `register_*` functions, warns once after the
+build, naming the closest name the build did look up: a misspelled registration would
+otherwise leave the task's own term running without a word.
+
 Four event terms are exempt, because there is provably nothing for the browser to write:
 `randomize_terrain` (one baked terrain, one origin), `encoder_bias` (the runtime applies it
 from the policy config), `reset_scene_to_default` (the runtime's own reset already does

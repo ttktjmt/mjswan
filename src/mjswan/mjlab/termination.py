@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..envs.mdp.registry import resolve
 from ..envs.mdp.terminations import TerminationBinding
 from ..envs.mdp.terminations import _custom_registry as _custom_term_registry
+from ..managers.registry import resolve
 from ..managers.termination_manager import (
     TerminationTermCfg as MjswanTerminationTermCfg,
 )

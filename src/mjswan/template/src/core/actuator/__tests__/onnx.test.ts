@@ -35,8 +35,8 @@ describe('readOnnxGraph', () => {
       }),
     );
     expect(graph.opset).toBe(13);
-    expect(graph.inputs).toEqual(['pos', 'vel', 'pos_target', 'vel_target', 'effort_target']);
-    expect(graph.outputs).toEqual(['torque']);
+    expect(graph.inputs.map((i) => i.name)).toEqual(['pos', 'vel', 'pos_target', 'vel_target', 'effort_target']);
+    expect(graph.outputs).toEqual([{ name: 'torque', dataType: 0, dims: null }]);
     expect([...graph.initializers.keys()]).toEqual(['kp', 'lim']);
     expect(graph.initializers.get('kp')).toMatchObject({ dims: [3], dataType: DATA_TYPE.FLOAT });
     expect([...graph.initializers.get('kp')!.values]).toEqual([1, 2, 3]);
@@ -48,7 +48,53 @@ describe('readOnnxGraph', () => {
     expect(clip.attributes.get('axis')).toEqual({ kind: 'int', value: -1 });
     expect(clip.attributes.get('fs')).toEqual({ kind: 'floats', value: [1, 2] });
     expect(clip.attributes.get('is')).toEqual({ kind: 'ints', value: [3, -4] });
-    expect(clip.attributes.get('mode')).toEqual({ kind: 'other' });
+    expect(clip.attributes.get('mode')).toEqual({ kind: 'string', value: 'x' });
+  });
+
+  it('reads the type and shape an input or output declares, a free dimension as none', () => {
+    const graph = readOnnxGraph(
+      onnxModel({
+        inputs: [
+          { name: 'pos', dims: [1, 3] },
+          { name: 'prev_history', dims: [3, 1, 3] },
+          { name: 'vel', dims: ['batch', 3] },
+          { name: 'count', dataType: DATA_TYPE.INT64 },
+          'effort_target',
+        ],
+        outputs: [{ name: 'torque', dims: [] }],
+        nodes: [ADD],
+      }),
+    );
+    expect(graph.inputs).toEqual([
+      { name: 'pos', dataType: DATA_TYPE.FLOAT, dims: [1, 3] },
+      { name: 'prev_history', dataType: DATA_TYPE.FLOAT, dims: [3, 1, 3] },
+      { name: 'vel', dataType: DATA_TYPE.FLOAT, dims: null },
+      { name: 'count', dataType: DATA_TYPE.INT64, dims: null },
+      { name: 'effort_target', dataType: 0, dims: null },
+    ]);
+    expect(graph.outputs).toEqual([{ name: 'torque', dataType: DATA_TYPE.FLOAT, dims: [] }]);
+  });
+
+  it('reads integer tensors, holding one past 2^53 at it, as a slice to the end names 2^63 - 1', () => {
+    const graph = readOnnxGraph(
+      onnxModel({
+        initializers: [
+          { name: 'ends', dims: [3], values: [-1, 2n ** 63n - 1n, -(2n ** 63n)], dataType: DATA_TYPE.INT64, raw: true },
+          { name: 'axes', dims: [2], values: [0, -2], dataType: DATA_TYPE.INT64 },
+          { name: 'far', dims: [1], values: [2n ** 60n], dataType: DATA_TYPE.INT64 },
+          { name: 'small', dims: [2], values: [7, -3], dataType: DATA_TYPE.INT32, raw: true },
+          { name: 'listed', dims: [2], values: [7, -3], dataType: DATA_TYPE.INT32 },
+        ],
+        nodes: [ADD],
+      }),
+    );
+    const values = (name: string) => [...graph.initializers.get(name)!.values];
+    expect(values('ends')).toEqual([-1, Number.MAX_SAFE_INTEGER, -Number.MAX_SAFE_INTEGER]);
+    expect(values('axes')).toEqual([0, -2]);
+    expect(values('far')).toEqual([Number.MAX_SAFE_INTEGER]);
+    expect(values('small')).toEqual([7, -3]);
+    expect(values('listed')).toEqual([7, -3]);
+    expect(graph.initializers.get('ends')!.values).toBeInstanceOf(Float64Array);
   });
 
   it('reads a tensor attribute and a bool tensor as 0 and 1', () => {
@@ -83,7 +129,7 @@ describe('readOnnxGraph', () => {
         nodes: [ADD],
       }),
     );
-    expect(graph.inputs).toEqual(['pos', 'vel']);
+    expect(graph.inputs.map((i) => i.name)).toEqual(['pos', 'vel']);
   });
 
   it('skips fields it does not read', () => {
@@ -105,7 +151,7 @@ describe('readOnnxGraph', () => {
   });
 
   it('refuses a model past the byte limit before reading it', () => {
-    expect(() => readOnnxGraph(new Uint8Array(LIMITS.bytes + 1))).toThrow(/over 1048576/);
+    expect(() => readOnnxGraph(new Uint8Array(LIMITS.bytes + 1))).toThrow(/over 4194304/);
   });
 
   it('refuses a graph past the node limit', () => {
@@ -119,10 +165,11 @@ describe('readOnnxGraph', () => {
 
   it.each([
     ['kept outside the file', { extra: [field.varint(14, 1)] }, /outside the file/],
-    ['of int64', { dataType: DATA_TYPE.INT64, raw: true }, /data type 7/],
+    ['of doubles', { dataType: DATA_TYPE.DOUBLE, raw: true }, /data type 11/],
     ['of a negative dimension', { dims: [-1] }, /shape \[-1\]/],
     ['of too many dimensions', { dims: Array(LIMITS.dims + 1).fill(1), values: [1] }, /shape/],
-    ['of too many values', { dims: [LIMITS.tensorElements + 1], values: [] }, /4097 values/],
+    ['of too many values', { dims: [LIMITS.tensorElements + 1], values: [] }, /262145 values/],
+    ['of int64 raw bytes shorter than its shape', { dims: [3], dataType: DATA_TYPE.INT64, values: [1, 2], raw: true }, /wrong size/],
     ['shorter than its shape', { dims: [4] }, /wrong size/],
     ['of raw bytes shorter than its shape', { dims: [4], raw: true }, /wrong size/],
   ])('refuses a tensor %s', (_, over, message) => {
@@ -133,6 +180,11 @@ describe('readOnnxGraph', () => {
   it('refuses a sparse initializer', () => {
     const model = onnxModel({ nodes: [ADD], graphExtra: [field.bytes(15, new Uint8Array())] });
     expect(() => readOnnxGraph(model)).toThrow(/sparse initializer/);
+  });
+
+  it('refuses an input or output of a shape past the limits', () => {
+    const wide = onnxModel({ inputs: [{ name: 'pos', dims: [LIMITS.tensorElements + 1] }], nodes: [ADD] });
+    expect(() => readOnnxGraph(wide)).toThrow(/an input or output "pos" of 262145 values/);
   });
 
   it('refuses a number past 2^53', () => {

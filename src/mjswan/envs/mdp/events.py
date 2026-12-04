@@ -14,6 +14,8 @@ import math
 from dataclasses import dataclass, field
 from typing import Any
 
+from ...managers.registry import Registry
+
 try:
     # Only an mjlab task reaches the term below, but the tracer's RNG spy patches a
     # term's *module globals*, so `sample_uniform` has to be one.
@@ -49,7 +51,9 @@ class EventBinding:
     fall back on, so a binding without it fails the build."""
 
 
-_custom_registry: dict[str, EventBinding] = {}
+_custom_registry: Registry[EventBinding] = Registry(
+    "register_event", "by an event term's function name, else its own"
+)
 """Maps an mjlab event function name to its override.
 
 Populated via [register_event][]; consulted by the mjlab adapter when the
