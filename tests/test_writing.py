@@ -30,7 +30,7 @@ CODE = {
     ".sh",
     ".cfg",
 }
-EM_DASH = "—"
+EM_DASH = "\u2014"
 # Em dashes the maintainer keeps on purpose: a file, and the text around each one.
 # Only the maintainer adds here.
 KEEP: dict[str, tuple[str, ...]] = {}
