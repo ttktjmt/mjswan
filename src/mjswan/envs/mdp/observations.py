@@ -1,8 +1,9 @@
 """Custom observation registry.
 
 mjswan reimplements none of mjlab's observation functions: a task's real function
-object is traced to ONNX at build time. This module carries only the
-``ObservationBinding`` escape hatch, for a term that cannot be traced at all.
+object is traced to ONNX at build time. This module carries what replaces one that
+will not trace as written: a trace-friendly callable, or the ``ObservationBinding``
+escape hatch for a term that cannot be traced at all.
 """
 
 from __future__ import annotations
@@ -54,11 +55,10 @@ def register_observation(
     nothing needs registering to work. This overrides what one mjlab name resolves to,
     where tracing the term as authored will not do, with one of two things:
 
-    - A trace-friendly replacement callable, observations only: a
-      ``func(env, **params) -> Tensor`` with the original's signature, written so
-      ``torch.onnx.export`` can follow it. Reach for it when the task's own function is
-      correct but not exportable as written (tensor-method RNG, data-dependent control
-      flow).
+    - A trace-friendly replacement callable: a ``func(env, **params) -> Tensor`` with
+      the original's signature, written so ``torch.onnx.export`` can follow it. Reach
+      for it when the task's own function is correct but not exportable as written
+      (tensor-method RNG, data-dependent control flow).
     - An [ObservationBinding][] naming a hand-written TS class, for a term ONNX tracing
       cannot express at all.
 

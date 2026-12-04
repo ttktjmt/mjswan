@@ -636,6 +636,47 @@ class TestAdaptTerminations:
         assert result is not None
         assert result["x"].func is mjlab_func
 
+    def test_a_registered_callable_replaces_the_mjlab_function(self):
+        from mjswan.envs.mdp.terminations import _custom_registry, register_termination
+
+        def upright(env, limit_angle):
+            return None
+
+        mjlab_cfg = FakeMjlabTermTermCfg(
+            func=_make_mjlab_term_func("bad_orientation"), params={"limit_angle": 1.0}
+        )
+        register_termination("bad_orientation", upright)
+        try:
+            result = adapt_terminations({"fallen": mjlab_cfg})
+        finally:
+            del _custom_registry["bad_orientation"]
+        assert result is not None
+        assert result["fallen"].func is upright
+        assert result["fallen"].params == {"limit_angle": 1.0}
+
+
+class TestAdaptEvents:
+    def test_a_registered_callable_replaces_the_mjlab_function(self):
+        from mjswan.envs.mdp.events import _custom_registry, register_event
+
+        def push(env, env_ids, velocity_range):
+            return None
+
+        mjlab_cfg = _make_mjlab_class("EventTermCfg")(
+            func=_make_mjlab_term_func("push_robot"),
+            mode="interval",
+            params={"velocity_range": {"x": (-0.5, 0.5)}},
+            interval_range_s=(1.0, 3.0),
+        )
+        register_event("push_robot", push)
+        try:
+            result = adapt_events({"push": mjlab_cfg})
+        finally:
+            del _custom_registry["push_robot"]
+        assert result is not None
+        assert result["push"].func is push
+        assert result["push"].params == {"velocity_range": {"x": (-0.5, 0.5)}}
+
 
 def _forked_joint_position_cfg() -> type:
     """mjlab's `JointPositionActionCfg` as a fork that low-pass filters the target has it."""

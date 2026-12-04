@@ -4,13 +4,15 @@ mjswan reimplements none of mjlab's event functions: a task's real function obje
 (``func(env, env_ids, **params)``, writing via ``entity.write_*_to_sim``) is traced to
 ONNX at build time.
 
-It carries the ``EventBinding`` escape hatch, for a term that cannot be traced at all,
-plus ``reset_root_state_on_flat_patch``, the one event mjswan owns.
+It carries what replaces one that will not trace as written (a trace-friendly
+callable, or the ``EventBinding`` escape hatch for a term that cannot be traced at
+all), plus ``reset_root_state_on_flat_patch``, the one event mjswan owns.
 """
 
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -51,7 +53,7 @@ class EventBinding:
     fall back on, so a binding without it fails the build."""
 
 
-_custom_registry: Registry[EventBinding] = Registry(
+_custom_registry: Registry[EventBinding | Callable[..., Any]] = Registry(
     "register_event", "by an event term's function name, else its own"
 )
 """Maps an mjlab event function name to its override.
@@ -60,16 +62,22 @@ Populated via [register_event][]; consulted by the mjlab adapter when the
 config's own ``func`` needs replacing."""
 
 
-def register_event(mjlab_name: str, sentinel: EventBinding) -> None:
-    """Bind one mjlab event to a hand-written TS class.
+def register_event(
+    mjlab_name: str, sentinel: EventBinding | Callable[..., Any]
+) -> None:
+    """Override how one mjlab event function is exported.
 
     Every event term is normally traced to ONNX from its own Python function, so nothing
-    needs registering to work. This overrides what one mjlab name resolves to with an
-    [EventBinding][], the escape hatch for a term ONNX tracing cannot express at all;
-    the builder injects its ``ts_src`` into the browser bundle.
+    needs registering to work. This overrides what one mjlab name resolves to, where
+    tracing the term as authored will not do, with one of two things:
 
-    An event that fails to trace, writes something and has no binding fails the build,
-    with a message naming the options. It is never dropped silently: a missing event
+    - A trace-friendly replacement callable: a ``func(env, env_ids, **params)`` with the
+      original's signature, written so ``torch.onnx.export`` can follow it.
+    - An [EventBinding][] naming a hand-written TS class, for a term ONNX tracing cannot
+      express at all; the builder injects its ``ts_src`` into the browser bundle.
+
+    An event that fails to trace, writes something and has neither fails the build,
+    with a message naming both. It is never dropped silently: a missing event
     drops a randomization the task is configured to apply. See
     [How the Build Works](../guides/how-it-works.md#a-term-cannot-be-traced).
 
@@ -81,7 +89,8 @@ def register_event(mjlab_name: str, sentinel: EventBinding) -> None:
     Args:
         mjlab_name: The mjlab event function's name (e.g. ``"push_robot"``), or the
             term's key in the events dict, which also names a closure.
-        sentinel: An [EventBinding][] whose ``ts_src`` implements it.
+        sentinel: The replacement callable, or an [EventBinding][] with ``ts_src``
+            set.
     """
     _custom_registry[mjlab_name] = sentinel
 

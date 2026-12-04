@@ -521,8 +521,9 @@ emitting a bool *lane* per term, so the manager keeps per-term reset reasons and
 terminated-vs-truncated split. A group with a single traced term is deliberately left
 unfused: one graph out of one buys no call and costs a wire shape.
 
-A termination the tracer cannot express fails the build. Registering a hand-written
-TypeScript class with `register_termination` is the escape hatch.
+A termination the tracer cannot follow fails the build. `register_termination` takes a
+trace-friendly replacement, or a hand-written TypeScript class for logic ONNX cannot
+express: see [A term cannot be traced](how-it-works.md#a-term-cannot-be-traced).
 
 ## Events
 
