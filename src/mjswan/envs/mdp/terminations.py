@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from ...managers.registry import Registry
+
 
 @dataclass(frozen=True)
 class TerminationBinding:
@@ -28,7 +30,9 @@ class TerminationBinding:
     ts_src: str | None = None
 
 
-_custom_registry: dict[str, TerminationBinding] = {}
+_custom_registry: Registry[TerminationBinding] = Registry(
+    "register_termination", "by a termination term's function name, else its own"
+)
 """Maps an mjlab termination function name to its override.
 
 Populated via :func:`register_termination`; consulted by the mjlab adapter when

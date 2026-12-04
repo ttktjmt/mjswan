@@ -15,6 +15,7 @@ import json
 import math
 import warnings
 from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Set as AbstractSet
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, get_args
 
@@ -117,6 +118,7 @@ def mdp_entry(
     sidecars: dict[str, dict[str, Any]],
     env: Any,
     scene_dir: Path,
+    scene_joints: AbstractSet[str],
     on_term: Callable[[str], None],
 ) -> dict[str, Any]:
     """Trace one MDP's terms into ``<scene>/mdp/<mdp_id>/`` and return its entry.
@@ -125,6 +127,7 @@ def mdp_entry(
     per-policy context a trace needs: its action count fixes the width of a last-action
     read, its sidecar's ``actions`` block carries the authored PD gains. The rest must
     agree with it, a disagreement being a config mistake rather than a second MDP.
+    ``scene_joints`` are the joint names of the scene's model, which the browser loads.
     """
     first = owners[0]
     first_sidecar = sidecars[first.id]
@@ -220,7 +223,7 @@ def mdp_entry(
         on_term("actuators")
         entry["actuators"] = serialize_actuators(
             mdp._actuators,
-            policy["policy_joint_names"] or (),
+            scene_joints,
             env=env,
             out_dir=scene_dir,
             scope=scope,

@@ -43,30 +43,48 @@ export const field = {
   varints: (n: number, values: number[]) => field.bytes(n, concat(values.map((v) => varint(v)))),
 };
 
-export const DATA_TYPE = { FLOAT: 1, INT64: 7, BOOL: 9 } as const;
+export const DATA_TYPE = { FLOAT: 1, INT32: 6, INT64: 7, BOOL: 9, DOUBLE: 11 } as const;
 
 export interface TensorSpec {
   name?: string;
   dims: number[];
-  values: number[];
+  /** An int64 past 2^53 as a bigint. */
+  values: Array<number | bigint>;
   dataType?: number;
-  /** Write the values as `raw_data` rather than `float_data` or `int32_data`. */
+  /** Write the values as `raw_data` rather than `float_data`, `int32_data` or `int64_data`. */
   raw?: boolean;
   /** Extra fields, written after the rest. */
   extra?: Uint8Array[];
 }
 
+function int(value: number | bigint, bytes: 4 | 8): Uint8Array {
+  const out = new Uint8Array(bytes);
+  const view = new DataView(out.buffer);
+  if (bytes === 8) view.setBigInt64(0, BigInt(value), true);
+  else view.setInt32(0, Number(value), true);
+  return out;
+}
+
 export function tensor(spec: TensorSpec): Uint8Array {
   const dataType = spec.dataType ?? DATA_TYPE.FLOAT;
   const parts = [field.varints(1, spec.dims), field.varint(2, dataType)];
+  const numbers = spec.values.map(Number);
   if (spec.raw) {
     const raw =
-      dataType === DATA_TYPE.BOOL ? Uint8Array.from(spec.values) : concat(spec.values.map(float32));
+      dataType === DATA_TYPE.BOOL
+        ? Uint8Array.from(numbers)
+        : dataType === DATA_TYPE.INT64
+          ? concat(spec.values.map((v) => int(v, 8)))
+          : dataType === DATA_TYPE.INT32
+            ? concat(spec.values.map((v) => int(v, 4)))
+            : concat(numbers.map(float32));
     parts.push(field.bytes(9, raw));
-  } else if (dataType === DATA_TYPE.BOOL) {
-    parts.push(field.varints(5, spec.values));
+  } else if (dataType === DATA_TYPE.BOOL || dataType === DATA_TYPE.INT32) {
+    parts.push(field.bytes(5, concat(spec.values.map((v) => varint(v)))));
+  } else if (dataType === DATA_TYPE.INT64) {
+    parts.push(field.bytes(7, concat(spec.values.map((v) => varint(v)))));
   } else {
-    parts.push(field.floats(4, spec.values));
+    parts.push(field.floats(4, numbers));
   }
   if (spec.name !== undefined) parts.push(field.string(8, spec.name));
   parts.push(...(spec.extra ?? []));
@@ -113,10 +131,26 @@ function node(spec: NodeSpec): Uint8Array {
   ]);
 }
 
+/** A graph input or output: its name, or its name and the type and shape it declares. */
+export type ValueSpec = string | { name: string; dataType?: number; dims?: Array<number | string> };
+
+function valueInfo(spec: ValueSpec): Uint8Array {
+  if (typeof spec === 'string') return field.string(1, spec);
+  // TypeProto.tensor_type: elem_type 1, shape 2, each Dimension a dim_value 1 or dim_param 2.
+  const dims = (spec.dims ?? []).map((d) =>
+    field.bytes(1, typeof d === 'string' ? field.string(2, d) : field.varint(1, d)),
+  );
+  const tensorType = concat([
+    field.varint(1, spec.dataType ?? DATA_TYPE.FLOAT),
+    ...(spec.dims ? [field.bytes(2, concat(dims))] : []),
+  ]);
+  return concat([field.string(1, spec.name), field.bytes(2, field.bytes(1, tensorType))]);
+}
+
 export interface ModelSpec {
   nodes: NodeSpec[];
-  inputs?: string[];
-  outputs?: string[];
+  inputs?: ValueSpec[];
+  outputs?: ValueSpec[];
   initializers?: TensorSpec[];
   opset?: number;
   /** Extra fields for the graph, written after the rest. */
@@ -125,7 +159,6 @@ export interface ModelSpec {
 
 /** A model over the five actuator inputs and one `torque`, unless told otherwise. */
 export function onnxModel(spec: ModelSpec): Uint8Array {
-  const valueInfo = (name: string) => field.string(1, name);
   const graph = concat([
     ...spec.nodes.map((n) => field.bytes(1, node(n))),
     field.string(2, 'law'),

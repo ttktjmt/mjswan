@@ -17,14 +17,24 @@ shortcuts.
 - **mjlab actuators run their own torque law in the browser** (**document format 11**,
   [#250](https://github.com/ttktjmt/mjswan/issues/250)). The build traces the `compute` of
   each actuator whose control mjlab computes in Python (`IdealPdActuatorCfg`,
-  `DcMotorActuatorCfg`, and a subclass with its own, such as WBC-Mjlab's `UnitreeActuator`
-  and its friction) to a graph per MDP, and the browser evaluates it every physics
-  substep, synchronously, on the joints' state and the targets the action terms set, as
-  mjlab's entity does. The MDP entry's `actuators` names each graph and the joints its
-  columns follow. A law has to be elementwise, float32 and stateless: the build refuses
-  one that traces to another operator or to integer or double values, or keeps state
-  between calls (`LearnedMlpActuatorCfg`'s network and history, or an actuator's own
-  `update`), naming `mjswan.register_actuator`, which traces a law you write in its place.
+  `DcMotorActuatorCfg`, `LearnedMlpActuatorCfg`, and a subclass with its own, such as
+  WBC-Mjlab's `UnitreeActuator` and its friction) to a graph per MDP, and the browser
+  evaluates it every physics substep, synchronously, on the joints' state and the targets
+  the action terms set, as mjlab's entity does. The MDP entry's `actuators` names each
+  graph, the joints its columns follow and the state it carries between substeps
+  (`state_fields`). A learned actuator's TorchScript network is traced through, and the
+  position and velocity histories it keeps in mjlab's `CircularBuffer`s become that
+  state, emptied at an episode's reset and given its first frame as mjlab's reset gives
+  it. A law has to be float32 and run elementwise operators, dense layers and the
+  reshapes between them: the build refuses one that traces to another operator or to
+  integer or double values, keeps other state between calls, or has its own `update`,
+  naming `mjswan.register_actuator`, which traces a law you write in its place.
+
+- **A `register_*` name no term looks up warns after the build**
+  ([#259](https://github.com/ttktjmt/mjswan/issues/259)), once, with the closest name the
+  build did look up: `register_actuator("UnitreeActuator", ...)` names
+  `UnitreeActuatorCfg`. The six registries are the process's, so a script that builds
+  several apps registers a name meant for a later build after the earlier one.
 
 - **`asset_root=` on `add_scene` and `add_scene_mjlab` keeps a scene's files to the
   folders you choose**, for a model you do not trust: any other file must be in
@@ -1138,6 +1148,13 @@ shortcuts.
   3.11, so a 3.10 install could only resolve the vulnerable releases.
 
 ### Fixed
+
+- **An actuator's joints are named as the scene's model names them**
+  ([#259](https://github.com/ttktjmt/mjswan/issues/259)), not with a prefix guessed from
+  the policy's joint names. A term driving a second entity beside a `robot/...` policy (a
+  `CommandJointPositionActionCfg` on an `arm`) no longer has its actuator's joints written
+  bare, which stopped the viewer loading the policy with `Joint "shoulder" not found in
+  MuJoCo model`. A joint the scene's model lacks fails the build.
 
 - **`mjswan[mjlab]` installs and builds with the mjviser it resolves.** mjlab requires its
   viewer, mjviser, with no upper bound, so a fresh install took 0.0.16, whose Scene

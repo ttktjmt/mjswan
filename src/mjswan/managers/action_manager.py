@@ -23,6 +23,8 @@ import abc
 from dataclasses import dataclass
 from typing import Any, Callable, Literal
 
+from .registry import Registry
+
 
 @dataclass(kw_only=True)
 class ActionTermCfg(abc.ABC):
@@ -97,7 +99,9 @@ class ActionBinding:
     tracer cannot follow."""
 
 
-_action_registry: dict[str, ActionBinding] = {}
+_action_registry: Registry[ActionBinding] = Registry(
+    "register_action", "by an action config's class name"
+)
 
 
 def register_action(mjlab_name: str, binding: ActionBinding) -> None:
@@ -118,7 +122,9 @@ def register_action(mjlab_name: str, binding: ActionBinding) -> None:
 #: ``(actuator, cmd) -> torque``, over mjlab's built actuator and its ``ActuatorCmd``.
 ActuatorLaw = Callable[[Any, Any], Any]
 
-_actuator_registry: dict[str, ActuatorLaw] = {}
+_actuator_registry: Registry[ActuatorLaw] = Registry(
+    "register_actuator", "by an actuator config's class name"
+)
 
 
 def register_actuator(mjlab_name: str, compute: ActuatorLaw) -> None:

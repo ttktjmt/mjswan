@@ -13,6 +13,8 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal, TypeAlias
 
+from .registry import Registry
+
 CommandType = Literal["slider", "button", "checkbox"]
 
 
@@ -246,7 +248,9 @@ class CommandBinding:
         return self.state_fields is not None and self.command_field is not None
 
 
-_custom_registry: dict[str, CommandBinding] = {}
+_custom_registry: Registry[CommandBinding] = Registry(
+    "register_command", "by a command config's class name"
+)
 
 
 def register_command(mjlab_name: str, spec: CommandBinding) -> None:

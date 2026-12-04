@@ -71,13 +71,21 @@ def traced_actuator_cfgs(
 
 def build_actuator(env: Any, entity_name: str, cfg: Any) -> tuple[Any, list[str]]:
     """*cfg* built and initialized on *env*'s entity, as mjlab builds it for a scene,
-    with the names of the joints it drives in its target order."""
+    with the joints it drives in its target order, named as *env*'s model names them."""
+    import mujoco
+
     entity = env.scene[entity_name]
     target_ids, target_names = entity.find_joints(cfg.target_names_expr)
     actuator = cfg.build(entity, target_ids, target_names)
     sim = env.sim
     actuator.initialize(sim.mj_model, sim.model, sim.data, str(sim.device))
-    return actuator, list(target_names)
+    joints = [
+        mujoco.mj_id2name(
+            sim.mj_model, mujoco.mjtObj.mjOBJ_JOINT, int(entity.indexing.joint_ids[i])
+        )
+        for i in target_ids
+    ]
+    return actuator, joints
 
 
 __all__ = ["build_actuator", "traced_actuator_cfgs"]
