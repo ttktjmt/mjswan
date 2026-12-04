@@ -2019,7 +2019,8 @@ export class mjswanRuntime {
       if (!data) throw new Error(`Actuator "${name}": its graph ${entry.onnx} did not load.`);
       const mapping = new PolicyStateBuilder(this.mujoco, this.mjModel!, this.mjData!, entry.joints).getControlMapping();
       if (!mapping) throw new Error(`Actuator "${name}": a joint of ${entry.joints.join(', ')} has no actuator to drive.`);
-      return { name, graph: ActuatorGraph.fromOnnx(data, entry.joints.length, name), ...mapping };
+      const graph = ActuatorGraph.fromOnnx(data, entry.joints.length, name, entry.state_fields);
+      return { name, graph, ...mapping };
     });
     console.log(`[ActuatorSet] ${actuators.length} actuator law(s) loaded`);
     return new ActuatorSet(actuators);

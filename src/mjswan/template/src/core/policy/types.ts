@@ -3,6 +3,7 @@ import type { Scene } from 'three';
 
 import type { DelayConfigEntry } from '../action/commandDelay';
 import type { OnnxActionGraphConfig, OnnxActionProcessConfig } from '../action/OnnxActionProcess';
+import type { ActuatorStateField } from '../actuator/evaluator';
 import type { CommandsConfig } from '../command';
 import type { CommandManager } from '../command/CommandManager';
 import type { DebugVisConfig } from '../debugViz/drawings';
@@ -72,6 +73,8 @@ export type ActuatorConfigEntry = {
   joints: string[];
   /** The law's graph, scene-relative, run by `core/actuator/` rather than ONNX Runtime. */
   onnx: string;
+  /** What the law carries from substep to substep (a learned actuator's history). */
+  state_fields?: ActuatorStateField[];
   func?: string;
   doc?: string;
 };

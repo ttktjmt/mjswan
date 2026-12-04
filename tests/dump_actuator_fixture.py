@@ -2,11 +2,12 @@
 torque law mjlab computes in Python, stepped in mjlab, with what each physics substep
 measured and actuated.
 
-The cases: an ideal PD with an effort limit, a DC motor behind a command delay, and a
+The cases: an ideal PD with an effort limit, a DC motor behind a command delay, a
 velocity term over two laws on one arm, one of them a custom ``compute`` with
-Unitree-style friction (WBC-Mjlab's ``UnitreeActuator``, trimmed). Each goes through the
-adapter and the Builder's own ``serialize_actuators``, so the test loads the entries and
-the graphs that really ship.
+Unitree-style friction (WBC-Mjlab's ``UnitreeActuator``, trimmed), and a learned actuator
+whose network reads its joints' recent history. Each goes through the adapter and the
+Builder's own ``serialize_actuators``, so the test loads the entries and the graphs that
+really ship.
 
 **States are replayed, not co-simulated**, as in ``dump_action_fixture.py``: the test
 feeds each substep's joint positions and velocities from here and compares the ``ctrl``
@@ -24,6 +25,7 @@ import io
 import json
 import os
 import shutil
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -33,6 +35,7 @@ os.environ.setdefault("MUJOCO_GL", "disable")
 import torch
 from mjlab.actuator import DcMotorActuatorCfg, IdealPdActuatorCfg
 from mjlab.actuator.actuator import ActuatorCmd
+from mjlab.actuator.learned_actuator import LearnedMlpActuatorCfg
 from mjlab.actuator.pd_actuator import IdealPdActuator
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -71,11 +74,31 @@ class FrictionPdActuator(IdealPdActuator):
         return effort - (self._fs * torch.tanh(cmd.vel / self._va) + self._fd * cmd.vel)
 
 
+def _actuator_network(path: Path, history_length: int) -> str:
+    """A small network over a joint's position errors and velocities, scripted as one
+    trained offline is, that pulls toward its target as a PD would and bends it."""
+    torch.manual_seed(SEED)
+    network = torch.nn.Sequential(
+        torch.nn.Linear(2 * history_length, 16),
+        torch.nn.ELU(),
+        torch.nn.Linear(16, 16),
+        torch.nn.Softsign(),
+        torch.nn.Linear(16, 1),
+    )
+    with torch.no_grad():
+        pd = torch.zeros(1, 2 * history_length)
+        pd[0, 0], pd[0, history_length] = 4.0, -1.0
+        network[0].weight[:2] = torch.cat([pd, -pd])
+        network[0].bias[:2] = 0.0
+    torch.jit.script(network).save(str(path))
+    return str(path)
+
+
 def _flat(value: Any) -> list[float]:
     return [float(v) for v in value.detach().cpu().reshape(-1).tolist()]
 
 
-def _cases() -> dict[str, tuple[tuple[Any, ...], Any]]:
+def _cases(scratch: Path) -> dict[str, tuple[tuple[Any, ...], Any]]:
     """Per case: the arm's actuators and its one action term."""
     import action_term_fixture as fx
     from mjlab.envs.mdp.actions import JointPositionActionCfg, JointVelocityActionCfg
@@ -127,6 +150,23 @@ def _cases() -> dict[str, tuple[tuple[Any, ...], Any]]:
                 ),
             ),
             fx.on_arm(JointVelocityActionCfg, scale=2.0),
+        ),
+        "learned": (
+            (
+                LearnedMlpActuatorCfg(
+                    target_names_expr=(".*",),
+                    network_file=_actuator_network(scratch / "net.pt", 3),
+                    pos_scale=1.0,
+                    vel_scale=0.2,
+                    torque_scale=12.0,
+                    effort_limit=6.0,
+                    saturation_effort=8.0,
+                    velocity_limit=4.0,
+                    history_length=3,
+                    armature=ARMATURE,
+                ),
+            ),
+            fx.on_arm(JointPositionActionCfg, scale=1.0),
         ),
     }
 
@@ -207,7 +247,9 @@ def _dump_case(
         "entry": entry,
         "joints": joints,
         "addresses": _addresses(env, joints),
-        "actuators": serialize_actuators(traced, joints, env=env, out_dir=out_dir),
+        "actuators": serialize_actuators(
+            traced, frozenset(joints), env=env, out_dir=out_dir
+        ),
         "decimation": env.cfg.decimation,
         "steps": steps,
     }
@@ -216,20 +258,32 @@ def _dump_case(
 
 
 def main() -> None:
-    from mjswan.compile.actuator import INPUTS, OUTPUT, SUPPORTED_OPS
+    from mjswan.compile.actuator import (
+        INPUTS,
+        LIMITS,
+        OUTPUT,
+        PARAMETER_INPUTS,
+        SUPPORTED_OPS,
+    )
 
     if OUT_DIR.exists():
         shutil.rmtree(OUT_DIR)
     OUT_DIR.mkdir(parents=True)
 
+    with tempfile.TemporaryDirectory() as scratch:
+        cases = {
+            name: _dump_case(actuators, action, OUT_DIR / name)
+            for name, (actuators, action) in _cases(Path(scratch)).items()
+        }
     fixture = {
         "supported_ops": sorted(SUPPORTED_OPS),
+        "parameter_inputs": {
+            op: sorted(inputs) for op, inputs in sorted(PARAMETER_INPUTS.items())
+        },
+        "limits": dict(LIMITS),
         "inputs": list(INPUTS),
         "output": OUTPUT,
-        "cases": {
-            name: _dump_case(actuators, action, OUT_DIR / name)
-            for name, (actuators, action) in _cases().items()
-        },
+        "cases": cases,
     }
     index = OUT_DIR / "actuator.json"
     index.write_text(json.dumps(fixture, separators=(",", ":")) + "\n")

@@ -13,13 +13,13 @@ from typing import Any
 
 from ..document.manifest import DEFAULT_IN_KEYS
 from ..envs.mdp.observations import ObservationBinding, _custom_registry
-from ..envs.mdp.registry import resolve
 from ..managers.observation_manager import (
     ObservationGroupCfg as MjswanObservationGroupCfg,
 )
 from ..managers.observation_manager import (
     ObservationTermCfg as MjswanObservationTermCfg,
 )
+from ..managers.registry import resolve
 from .detect import differs, field_default, is_from_mjlab
 
 

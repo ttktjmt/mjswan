@@ -1303,6 +1303,8 @@ Two things to register:
 - **A trace-friendly replacement callable** (observations only) — same signature as the original, written so `torch.onnx.export` can follow it. What to reach for when the task's own function is correct but not exportable as written (tensor-method RNG, data-dependent control flow).
 - **A `*Binding`** — the escape hatch for a term ONNX tracing cannot express at all. `ts_src` is the absolute path of a `.ts` file exporting the class named by `ts_name`; the builder injects it into the browser bundle. A binding without `ts_src` fails the build: mjswan has no built-in class to fall back on.
 
+A name no term looks up, from any of the six `register_*` functions, warns once after the build, naming the closest name the build did look up: a misspelled registration would otherwise leave the task's own term running without a word.
+
 A term that fails to trace and has neither of these fails the build, with a message naming both options. It is never silently dropped — a missing observation shortens the vector the policy was trained on, and a missing termination or event leaves the browser without a reset condition the task is configured to have.
 
 Four event terms are exempt, because there is provably nothing for the browser to write:

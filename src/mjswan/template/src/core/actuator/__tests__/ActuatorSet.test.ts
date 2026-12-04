@@ -2,7 +2,7 @@
  * Where a term's targets go and where a law reads and writes: a wrong address here
  * drives one joint with another's torque, with nothing to show for it but the motion.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { ActionManager } from '../../action/ActionManager';
 import { applyAction, type ResolvedActionTerm } from '../../action/applyAction';
@@ -102,6 +102,66 @@ describe('ActuatorSet', () => {
     const ctrl = [0];
     set.apply([0.5], [0.25], ctrl);
     expect(ctrl).toEqual([-10 * 0.5 - 0.25]);
+  });
+});
+
+/**
+ * A law keeping a one-frame history of `pos_target - pos`, its torque the frame before:
+ * what it returns shows what its history held when it ran.
+ */
+function remembering(width: number): ActuatorGraph {
+  const bytes = onnxModel({
+    inputs: ['pos', 'pos_target', 'prev_seen'],
+    outputs: ['torque', 'next_seen'],
+    nodes: [
+      { op: 'Identity', inputs: ['prev_seen'], outputs: ['torque'] },
+      { op: 'Sub', inputs: ['pos_target', 'pos'], outputs: ['next_seen'] },
+    ],
+  });
+  return ActuatorGraph.fromOnnx(bytes, width, 'remembering', [{ name: 'seen', shape: [1, width] }]);
+}
+
+describe('ActuatorSet with a law keeping a history', () => {
+  // mjlab's reset writes the controls once, the targets zero, before the first step: the
+  // history starts from the episode's first state, and the first step reads that frame.
+  it("starts the history from the episode's first state and zero targets", () => {
+    const actuator = law({ qposAdr: [0, 1], graph: remembering(2) });
+    const set = new ActuatorSet([actuator]);
+    const ctrl = [0, 0];
+    actuator.graph.inputs.pos_target.set([1, 2]);
+    set.apply([0.5, 1.5], [0, 0], ctrl);
+    expect(ctrl).toEqual([-0.5, -1.5]);
+    expect(Array.from(actuator.graph.inputs.pos_target)).toEqual([1, 2]);
+    // The first step's own frame, its targets put back: 1 - 0.5 and 2 - 1.5.
+    set.apply([0.5, 1.5], [0, 0], ctrl);
+    expect(ctrl).toEqual([0.5, 0.5]);
+  });
+
+  it('starts it again after each reset, on the new state', () => {
+    const actuator = law({ qposAdr: [0], graph: remembering(1) });
+    const set = new ActuatorSet([actuator]);
+    const ctrl = [0];
+    actuator.graph.inputs.pos_target[0] = 3;
+    set.apply([1], [0], ctrl);
+    set.apply([1], [0], ctrl);
+    expect(ctrl).toEqual([2]);
+
+    set.reset();
+    actuator.graph.inputs.pos_target[0] = 3;
+    set.apply([0.25], [0], ctrl);
+    expect(ctrl).toEqual([-0.25]);
+  });
+
+  it('runs a law that keeps no history once a substep, even as an episode starts', () => {
+    const stateless = law({ qposAdr: [0] });
+    const keeping = law({ qposAdr: [1], graph: remembering(1) });
+    const set = new ActuatorSet([stateless, keeping]);
+    const once = vi.spyOn(stateless.graph, 'run');
+    const twice = vi.spyOn(keeping.graph, 'run');
+    set.apply([0, 0], [0, 0], [0, 0]);
+    expect([once.mock.calls.length, twice.mock.calls.length]).toEqual([1, 2]);
+    set.apply([0, 0], [0, 0], [0, 0]);
+    expect([once.mock.calls.length, twice.mock.calls.length]).toEqual([2, 3]);
   });
 });
 

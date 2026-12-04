@@ -287,9 +287,9 @@ drives (see below) they are not run, and the build warns.
 ### Actuators
 
 An mjlab actuator whose control mjlab computes in Python runs in the browser as mjlab runs
-it: `IdealPdActuatorCfg`, `DcMotorActuatorCfg` with its torque-speed curve, and a
-subclass with a `compute` of its own, such as WBC-Mjlab's `UnitreeActuator` and its
-friction. The build traces each actuator's `compute` to a graph, and the browser evaluates
+it: `IdealPdActuatorCfg`, `DcMotorActuatorCfg` with its torque-speed curve,
+`LearnedMlpActuatorCfg` with its network over the joints' recent history, and a subclass
+with a `compute` of its own, such as WBC-Mjlab's `UnitreeActuator` and its friction. The build traces each actuator's `compute` to a graph, and the browser evaluates
 it every physics substep on the joints' positions and velocities and the targets the
 action terms set. Each term sets the target mjlab's term of its kind sets: a position
 term the position target, a velocity term the velocity target, an effort term the effort.
@@ -298,11 +298,13 @@ A target no term sets stays zero, as in mjlab, so a velocity term on an actuator
 (`BuiltinPositionActuatorCfg` and the rest) and `XmlActuatorCfg` need nothing: MuJoCo
 computes their control from the target.
 
-A law has to be elementwise and stateless, so the browser can run it synchronously in the
-physics loop. The build refuses one it cannot trace or that traces to other operators,
-such as `LearnedMlpActuatorCfg`'s network, and one that keeps state between calls, such as
-that network's history or state its own `update()` advances every physics step. Its
-values have to be float32: write `1.0`, not `1`, in a law. `mjswan.register_actuator`
+A law has to be one the browser can run synchronously in the physics loop: elementwise
+operations, a network's dense layers and activations, and the reshaping between them. The
+history a law keeps in mjlab's `CircularBuffer`s, as `LearnedMlpActuatorCfg` does, is
+carried from substep to substep and emptied at each reset, as in mjlab. The build refuses
+a law it cannot trace or that traces to other operators, one that keeps any other state
+between calls, and one with an `update()` of its own, which mjlab calls every physics
+step. Its values have to be float32: write `1.0`, not `1`, in a law. `mjswan.register_actuator`
 names a law to trace in place of an actuator's own `compute`, for one the build refuses,
 or for the law a policy was trained with where your mjlab runs another:
 
@@ -320,8 +322,10 @@ mjswan.register_actuator("UnitreeActuatorCfg", pd_without_friction)
 ```
 
 `compute(actuator, cmd)` gets the built actuator and mjlab's `ActuatorCmd`. The build
-looks the law up itself, so `register_actuator` may come before or after `add_policy`. An
-actuator that drives tendons or sites warns and is not run.
+looks the law up itself, so `register_actuator` may come before or after `add_policy`. It
+looks it up by the config's class name: a law registered under a name no actuator has
+(`"UnitreeActuator"` for `UnitreeActuatorCfg`) warns after the build, naming the closest
+one. An actuator that drives tendons or sites warns and is not run.
 
 An actuator's command delay (mjlab's `delay_min_lag`, `delay_max_lag`, `delay_hold_prob`,
 `delay_update_period`, `delay_per_env_phase`) runs in the browser for every kind of term:

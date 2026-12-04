@@ -11,6 +11,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from ...managers.registry import Registry
+
 
 @dataclass(frozen=True)
 class ObservationBinding:
@@ -30,7 +32,9 @@ class ObservationBinding:
     ts_src: str | None = None
 
 
-_custom_registry: dict[str, ObservationBinding | Callable[..., Any]] = {}
+_custom_registry: Registry[ObservationBinding | Callable[..., Any]] = Registry(
+    "register_observation", "by an observation term's function name, else its own"
+)
 """Maps an mjlab observation function name to its override.
 
 Populated via :func:`register_observation`; consulted by the mjlab adapter when

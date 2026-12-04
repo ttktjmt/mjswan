@@ -9,6 +9,7 @@ import re
 import reprlib
 import warnings
 from collections.abc import Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from pathlib import Path
 from typing import Any
 
@@ -20,21 +21,27 @@ from .provenance import graph_meta, term_provenance
 _NO_PD_KINDS = frozenset({"torque", "muscle_activation"})
 
 
-def _model_joint_names(
-    entity_name: str, targets: Sequence[str], policy_joint_names: Sequence[str]
-) -> list[str]:
-    """*targets* named as the policy names its joints: with the entity's prefix where
-    the scene's model carries one, as an mjlab scene's does, or names none."""
+def _scene_joint(
+    joint: str, entity_name: str, scene_joints: AbstractSet[str], what: str
+) -> str:
+    """*joint*, as the trace env's model names it, as the scene's model names it: the
+    same, or without the entity's prefix where the trace env attached the scene's model
+    under the entity's name, as ``build_single_entity_trace_env`` does."""
+    if joint in scene_joints:
+        return joint
     prefix = f"{entity_name}/"
-    prefixed = not policy_joint_names or any(
-        name.startswith(prefix) for name in policy_joint_names
+    if joint.startswith(prefix) and joint[len(prefix) :] in scene_joints:
+        return joint[len(prefix) :]
+    raise ValueError(
+        f"{what} drives the trace env's joint {joint!r}, which the scene's model, where "
+        "the browser looks it up, does not have. Build the trace env from the scene's "
+        "own model."
     )
-    return [f"{prefix}{t}" if prefixed else t for t in targets]
 
 
 def serialize_actuators(
     actuators: Sequence[tuple[str, Any]],
-    policy_joint_names: Sequence[str],
+    scene_joints: AbstractSet[str],
     *,
     env: Any,
     out_dir: Path,
@@ -44,25 +51,29 @@ def serialize_actuators(
 
     Each ``(entity name, cfg)`` is built on *env*, its law (a registered one before its
     own ``compute``) traced and written under *scope*, and keyed by its class name and
-    place in *actuators*. The entry lists the joints the graph's columns follow.
+    place in *actuators*. The entry lists the joints the graph's columns follow, named
+    as the scene's model, whose joint names are *scene_joints*, names them, and the
+    state the graph carries between calls, if any.
     """
     from ...compile.actuator import trace_actuator
     from ...mjlab.actuator import build_actuator
 
     entries: dict[str, Any] = {}
     for index, (entity_name, cfg) in enumerate(actuators):
-        actuator, targets = build_actuator(env, entity_name, cfg)
+        actuator, joints = build_actuator(env, entity_name, cfg)
         cls_name = type(actuator).__name__
-        law = _actuator_registry.get(type(cfg).__name__)
+        law = _actuator_registry.lookup(type(cfg).__name__)
         func = law or type(actuator)
         name = f"{cls_name}_{index}"
+        what = (
+            f"Actuator {cls_name} on {entity_name!r} "
+            f"{reprlib.repr(tuple(cfg.target_names_expr))}"
+        )
+        joints = [_scene_joint(j, entity_name, scene_joints, what) for j in joints]
         export = trace_actuator(
             actuator,
-            len(targets),
-            what=(
-                f"Actuator {cls_name} on {entity_name!r} "
-                f"{reprlib.repr(tuple(cfg.target_names_expr))}"
-            ),
+            len(joints),
+            what=what,
             compute=law,
             num_envs=getattr(env, "num_envs", 1),
         )
@@ -71,8 +82,13 @@ def serialize_actuators(
             out_dir, ref, export.onnx_bytes, meta=graph_meta("actuator", name, func)
         )
         entries[name] = {
-            "joints": _model_joint_names(entity_name, targets, policy_joint_names),
+            "joints": joints,
             "onnx": ref,
+            **(
+                {"state_fields": list(export.state_fields)}
+                if export.state_fields
+                else {}
+            ),
             **term_provenance(func),
         }
     return entries
