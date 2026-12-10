@@ -16,21 +16,11 @@ Development context is kept in two levels: [CONTEXT.md](CONTEXT.md), the codebas
 
 ## Philosophy
 
-- Write clean, readable, maintainable code.
 - Don't reinvent what already exists upstream. Prefer mjlab ([GitHub](https://github.com/mujocolab/mjlab), [local](.venv/lib/python3.12/site-packages/mjlab)) or other dependencies over new boilerplate in mjswan.
 - Keep comments minimal and concise. Only comment the non-obvious *why*, not the *what*. When touching existing comments, strip anything redundant or self-evident.
 - Write in English everywhere: code, comments, docs, commit messages, PRs.
 - Prose (comments, docstrings, Markdown, the CHANGELOG) follows [context/writing.md](context/writing.md).
   [tests/test_writing.py](tests/test_writing.py) checks what a script can see.
-
-## Layout
-
-- [src/mjswan/](src/mjswan/): package source, with the object model at the root (`Builder`, the `*Handle` / `*Config` pairs, `cli.py`) over one package per layer (`build/`, `compile/`, `mjlab/`, `source/`, `document/`, `cloud/`, `license/`, `rig/`, and the mjlab-mirror `managers/` / `envs/mdp/`). [context/package-layout.md](context/package-layout.md) gives the rules: imports point downward, mjswan's own names are singular, a file never repeats its package's name.
-- [src/mjswan/template/](src/mjswan/template/): frontend source (Vite + React + three.js + mujoco-wasm).
-- [examples/](examples/): runnable examples, `demo` and `colab`.
-  Python only: assets are fetched at run time rather than committed.
-- [tests/](tests/): pytest suite. `slow`-marked tests are opt-out (see below).
-- [docs/](docs/): zensical (MkDocs-based) site published to Read the Docs. Build with `make docs-build`; serve locally with `make docs-serve`.
 
 ## Python workflow
 

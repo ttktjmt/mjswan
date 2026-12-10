@@ -4,10 +4,10 @@ What mjswan depends on, why each pin is what it is, and how new releases enter t
 
 ## Python
 
-Core: `mujoco==3.11.0`, `onnx>=1.20.0`, `nodeenv>=1.9.1`, `rich>=13.0.0`, `typer>=0.12.0`.
-Tooling pins (the `check` extra): `ruff==0.16.0` and `ty==0.0.77` exactly, `pyright` floored.
+Core: `mujoco`, pinned exactly (below), and `onnx`, `nodeenv`, `rich` and `typer`, floored.
+The `check` extra pins `ruff` and `ty` exactly and floors `pyright`. `pyproject.toml` has the numbers.
 
-Extras, one per asset source plus tooling: `wandb`, `hf` (`huggingface-hub`), `mjlab` (`mjlab==1.6.0` + `mjviser<0.0.17` + `torch>=2.9.1`), `check` (ruff / ty / pyright), `dev` (`check` + every source + pytest / pre-commit), `demo` (`hf` + `mjlab` + `wbc-mjlab`: what `examples/demo/main.py` imports), `examples` (`wandb` + `demo` + `onnxruntime`). Each source extra is imported inside a function, so `import mjswan` touches none of them ([package-layout.md](package-layout.md)).
+Extras, one per asset source plus tooling: `wandb`, `hf` (`huggingface-hub`), `mjlab` (`mjlab` pinned exactly, `mjviser` capped for the reason below, `torch` floored), `check` (ruff / ty / pyright), `dev` (`check` + every source + pytest / pre-commit), `demo` (`hf` + `mjlab` + `wbc-mjlab`: what `examples/demo/main.py` imports), `examples` (`wandb` + `demo` + `onnxruntime`). Each source extra is imported inside a function, so `import mjswan` touches none of them ([package-layout.md](package-layout.md)).
 
 **`mjlab` + `torch` are build-time requirements for any policy carrying traced MDP terms**: tracing runs `torch.onnx.export` against a live mjlab env. Neither ships to the browser, and a model-only scene needs neither. `onnxruntime` (not `onnxruntime-web`) is the parity harness's runtime.
 

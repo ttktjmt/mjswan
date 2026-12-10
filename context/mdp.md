@@ -39,4 +39,4 @@ A command is a class in mjlab, as an action is, and stays one here: only its val
 
 `normalize` is the legacy spelling of the first two (`True` is `sigmoid`, `False` is `excitation`), adopted from myosuite4's `MuscleActionTermCfg`; `action_mode` wins when set. `normalize=False` follows myosuite4 (`clip(scale * a + offset, 0, 1)`), not legacy myosuite's raw pass-through: mjswan has no downstream renormalising stage, and the clipped form is the safer default for an arbitrary `ctrlrange`.
 
-myosuite4's `MuscleActionTermCfg` itself is not aliased: it exposes `entity_name` and `normalize` but no `actuator_names`, so translating it needs a path that enumerates the entity's muscles, and no registered task uses it to test against. A second alias is a small addition once one does.
+myosuite4's `MuscleActionTermCfg` itself is not aliased: it exposes `entity_name` and `normalize` but no `actuator_names`, so translating it needs a path that enumerates the entity's muscles, and no registered task uses it to test against.

@@ -47,27 +47,8 @@ src/mjswan/          Python package: the object model at the root, one package p
   cli.py               Typer-based `mjswan` CLI
   _version.py          __version__ (read by hatch; the only underscore module at the root)
   build/               What Builder.build() does; the one place that knows the manifest's shape
-    pipeline.py          write_app: frontend build, then per scene pack → assets → trace → entries
-    manifest.py          project / scene / MDP / policy entries, and the manifest.json write
-    asset.py             a scene's assets/: motion clips (deduplicated by content), splats, skins
-    skin.py              a skin's manifest entry: node indices and measured turns, or a
-                         modelled skin's joints and bodies; no glTF names
-    credit.py            a scene's `credits` and a project's `work`, and the names in `licenses/`
-    mjz.py               scene.mjz: MjSpec plus every asset, DEFLATE-compressed, paths rewritten
-    frontend.py          the Python side of template/: nodeenv + Vite build, install_spa
-    mdp/                 one .onnx per traced term and the JSON entry that names it,
-                         observation · termination · event · command · action, with graph.py
-                         (where a graph lands, the guarded write), provenance, sensor, binding, debug_vis
   compile/             ONNX tracing + numeric parity; returns bytes, writes no file
-    slot · proxy · record · replay · export      the two passes and what they share
-    term · event · command · action · group      one trace per term kind
-    model.py             an event's env.sim.model: reads become slots, writes outputs
-    gate.py              env sets a draw selects, kept whole and gated
-    parity.py            live mjlab env vs exported graphs, term by term, step by step
-    rng.py               build-time RNG spy/replay (DrawRecorder / ReplayRng)
   mjlab/               Everything that reads mjlab's own objects (mjlab imported lazily)
-    observation · termination · command · action · event   per-manager adapters
-    task.py · runner.py · env.py · sim.py · gui.py · onnx_meta.py · detect.py
   source/              A reference in, local files out: wandb.py, hf.py (file, dir, ONNX),
                        url.py (a plain http(s) URL)
   document/            The .swn document: container.py, manifest.py, ids.py, and skin.py, a
@@ -79,7 +60,8 @@ src/mjswan/          Python package: the object model at the root, one package p
                        transport.py
   license/             LICENSE / NOTICE files in the build: path, spdx, attribution; vrm.py,
                        a VRM's license as its meta states it
-  managers/            mjlab-mirror cfgs: observation / event / action / termination / command
+  managers/            mjlab-mirror cfgs: observation / event / action / termination / command,
+                       and registry.py, the six register_* registries
   envs/mdp/            mjlab-mirror MDP side: actions/ (real cfgs), the *Binding escape hatches,
                        commands.py (ui_command presets, mjlab bindings, motion reset jitter)
   template/            TypeScript frontend (Vite + React + three.js + mujoco-wasm)
@@ -144,32 +126,9 @@ MjswanApp.save_document(path=None) → Path    # the data as one .swn (ZIP of th
 MjswanApp.publish(title=..., tags=...)       # → mjswan Cloud; a .swn publishes too
 ```
 
-- Each `*Handle` wraps a `*Config` dataclass: the handle is the fluent API, the config is the serializable state. `__init__.py` is the canonical public API.
-- Every project / scene / MDP / policy / splat / skin has `id = name2id(name)`, unique within its parent; ids are the build's directories and the `?project=` / `?scene=` / `?policy=` / `?skin=` values. A collision renames the second `<name>_1` with a RuntimeWarning rather than failing ([document.md](context/document.md)).
-- A policy scene also needs `control_dt` and a trace env: `add_scene_mjlab` supplies both, a plain `add_scene` needs `set_trace_env(build_single_entity_trace_env(spec_fn))` ([object-model.md](context/object-model.md), [tracing.md](context/tracing.md)).
-
-## Layering
-
-Imports only point downward ([package-layout.md](context/package-layout.md)):
-`cli.py` → the object model at the root (`app.py` included) → `build/` · `cloud/` → `compile/` →
-`mjlab/` · `source/` · `rig/` → `managers/` · `envs/mdp/` · `document/` · `license/`.
-`build/` alone knows the manifest's shape; `compile/` writes no file and never imports `mjlab/`; `cloud/` never imports `build/`; `import mjswan` costs no Node build and, in a core install, no source backend. mjswan's own names are singular; mjlab-mirror paths keep mjlab's spelling, since the import path is the contract.
-
 ## CLI entry points
 
-The primary CLI is `mjswan` (Typer-based, defined in `cli.py:app`). Subcommands:
-
-| Subcommand | Description |
-|------------|-------------|
-| `mjswan view <model.xml>` | Build and launch a viewer for a MuJoCo XML/MJCF file |
-| `mjswan serve <dist-dir \| document.swn>` | Serve a pre-built `dist/` directory, or a `.swn` document |
-| `mjswan new <name> [--template hello-world\|policy\|mjlab]` | Scaffold a new project from a template |
-| `mjswan demo [name]` | List the built-in demos, or run one (`main`, `simple`, `mujoco`, `playground`) |
-| `mjswan info <dist-dir \| document.swn>` | Show a tree of projects/scenes/policies and asset sizes, each license file and skin with its license |
-| `mjswan publish <dist-dir \| document.swn>` | Upload a built dist's data files, or a document's, to mjswan Cloud (rejects custom-TS builds) |
-| `mjswan skin map <file> [--robot <xml \| mjb \| task>]` | Draft a skin's bone maps against a robot, as a `SkinConfig` (or a `ModelledSkinConfig`) to check |
-| `mjswan login` / `whoami` / `logout` | mjswan Cloud session |
-| `mjswan version` / `--version` | Print the installed mjswan version |
+The CLI is `mjswan` (Typer, `cli.py:app`): `mjswan --help` lists its commands, and [the CLI page](docs/docs/getting-started/cli.md) describes each.
 
 ## Tooling and workflow
 
@@ -182,17 +141,3 @@ The primary CLI is `mjswan` (Typer-based, defined in `cli.py:app`). Subcommands:
 | `pytest` | Tests (`make test`) |
 | `pre-commit` | Hooks: trailing-whitespace, end-of-file-fixer, ruff, ruff-format, npmrc secret scan, pytest (not slow), eslint (the template's locked one, so `npm ci` in `src/mjswan/template` first) |
 | `zensical` | Docs site builder (MkDocs-based): `make docs-build` / `make docs-serve` |
-
-Key Makefile targets: `sync`, `format`, `type`, `check`, `test`, `test-all`, `docs-build`, `docs-serve`.
-
-## Tests and CI
-
-`@pytest.mark.slow` marks a test that runs a full frontend (npm + Vite) build: pre-commit skips it (`pytest -m "not slow"`), `make test` runs it. `pytest.yml` runs the fast suite on Python 3.11 to 3.13 plus a no-extra `core` job; `parity.yml` the ONNX numeric-parity sweep against live mjlab, on relevant pull requests and weekly; `frontend.yml` the template's lint and vitest. Every workflow installs from `uv.lock` alone. Details in [ci.md](context/ci.md), the parity layers in [tracing.md](context/tracing.md).
-
-## Dependencies
-
-Core: `mujoco==3.11.0` (exact, following mjlab's pin), `onnx`, `nodeenv`, `rich`, `typer`. One extra per source (`wandb`, `hf`), `mjlab` (mjlab + torch, needed at build time for any traced policy, never shipped to the browser), plus `check`, `dev`, `demo`, `examples`. The browser's MuJoCo is the template's `@ttktjmt/mujoco` alias, held to the same MuJoCo as the Python pin. Python 3.11 and later (CI and the classifiers cover 3.11 to 3.13). Details and reasons in [dependencies.md](context/dependencies.md).
-
-## Deployment
-
-`deploy.yml` builds `examples/demo/main.py` and deploys it to GitHub Pages on every relevant push to `main`, with no credentials (models, checkpoints and skins come from the public Hub repository `ttktjmt/mjswan`). Cloudflare Pages builds a preview of the same demo for every pull request and hosts the GentleHumanoid and MuscleMimic demos. `mjswan publish` is the alternative to hosting a `dist/` at all. Details in [ci.md](context/ci.md).
