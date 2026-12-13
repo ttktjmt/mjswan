@@ -177,7 +177,7 @@ function formatGroupName(groupName: string): string {
     .join(' ');
 }
 
-/** One command's slider, preceded by its "Max" companion — the order mjlab declares. */
+/** One command's slider, preceded by its "Max" companion, in the order mjlab declares. */
 function SliderControl({
   command,
   value,
@@ -657,7 +657,7 @@ function ControlPanel(props: ControlPanelProps) {
             </LabeledInput>
           )}
 
-          {/* Splat controls — when splat.control === true and splat is selected, or a custom URL splat is active */}
+          {/* Splat controls: when splat.control === true and splat is selected, or a custom URL splat is active */}
           {((splatConfig?.control && splatValue !== null) || customSplatActive) && onCalibrateSplat && (
             <SplatSection
               scale={splatConfig?.scale ?? 1.0}

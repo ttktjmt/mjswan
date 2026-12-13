@@ -1,1 +1,4 @@
 zensical
+mkdocstrings-python
+# Formats the API reference's signatures over several lines.
+ruff

@@ -46,7 +46,7 @@ export interface ParseOptions {
   remote?: (url: URL) => Bytes;
 }
 
-// ── manifest.json shape (Python Builder ↔ consumer contract) ─────────────────
+// manifest.json shape (Python Builder ↔ consumer contract)
 export interface ManifestCamera {
   lookat?: [number, number, number];
   distance?: number;
@@ -227,7 +227,7 @@ export interface Manifest {
   projects: ManifestProject[];
 }
 
-// ── catalog (what the app holds) ─────────────────────────────────────────────
+// catalog (what the app holds)
 export interface PolicyEntry {
   id: string;
   name: string;

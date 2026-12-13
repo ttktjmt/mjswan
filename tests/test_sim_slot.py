@@ -226,8 +226,8 @@ class TestEnvSimData:
 class TestTraceThrough:
     """An ``EntityData`` property the browser has no reader for.
 
-    Every property has one now, so these force the path with an empty ``reader_fields``
-    — what a property mjlab adds tomorrow gets by default.
+    Every property has one now, so these force the path with an empty
+    ``reader_fields``, which is what a property mjlab adds tomorrow gets.
     """
 
     def test_reads_become_the_raw_fields_the_property_reads(self, env):

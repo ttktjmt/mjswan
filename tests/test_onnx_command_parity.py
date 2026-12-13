@@ -153,7 +153,7 @@ def test_every_draw_was_actually_replayed(command_report):
     """A command that traced but was never *run* would pass the assertion above.
 
     `passed` is an AND over comparisons and an empty AND is True, so the count of
-    replayed draws is what separates "agreed" from "never asked" — the same guard
+    replayed draws is what separates "agreed" from "never asked", the same guard
     the task sweep carries.
     """
     assert command_report.steps_checked == 16, (

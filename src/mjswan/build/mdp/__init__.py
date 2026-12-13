@@ -2,13 +2,13 @@
 that names them.
 
 Each module here serializes one kind of term. A plain-callable term body is traced
-against the scene's live env by :mod:`mjswan.compile`, written under
-``<scene>/mdp/<mdp-id>/`` by :mod:`.graph`, and returned as the manifest-shaped entry
+against the scene's live env by ``mjswan.compile``, written under
+``<scene>/mdp/<mdp-id>/`` by ``graph``, and returned as the manifest-shaped entry
 the runtime consumes; a ``*Binding``-typed term (a custom TS class) serializes through
 its own ``to_dict()``. Action terms trace only a task's own class, and each actuator
-whose law mjlab computes in Python is traced in :mod:`.actuator`.
+whose law mjlab computes in Python is traced in ``actuator``.
 
-Called from :mod:`mjswan.build.manifest` once per MDP.
+Called from ``mjswan.build.manifest`` once per MDP.
 """
 
 from __future__ import annotations

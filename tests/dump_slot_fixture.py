@@ -11,8 +11,8 @@ Regenerate with::
 
     MUJOCO_GL=disable .venv/bin/python tests/dump_slot_fixture.py
 
-Ground truth is read off ``env.scene[entity].data`` — the same property the tracer
-recorded — so the fixture stays honest even if mjlab changes a definition. Every field
+Ground truth is read off ``env.scene[entity].data`` (the same property the tracer
+recorded), so the fixture stays honest even if mjlab changes a definition. Every field
 in ``READER_FIELDS`` is dumped, and each entity's ``EntityIndexing`` with it, so the
 browser's element resolution is checked against mjlab's and not only its arithmetic.
 """
@@ -99,7 +99,7 @@ MODEL_INT_ARRAYS = (
 )
 MODEL_FLOAT_ARRAYS = ("body_iquat",)
 # mjData fields, each sliced to env 0 (the browser runs a single env), with the mjModel
-# count for that element — consulted rather than caught, since warp raises on a
+# count for that element, consulted rather than caught, since warp raises on a
 # zero-length vector array (a task with no tendons).
 DATA_ARRAYS = (
     ("qpos", "nq"),
@@ -192,7 +192,7 @@ def _dump_env(env: Any) -> dict[str, Any]:
         for field in FIELDS:
             try:
                 value = getattr(entity_data, field)
-            except Exception:  # noqa: BLE001 — a field this entity cannot report
+            except Exception:  # noqa: BLE001 (a field this entity cannot report)
                 continue
             fields[field] = _flat(value[0] if value.ndim > 0 else value)
         # The walking tasks randomize `encoder_bias`, so the reader needs the same bias.

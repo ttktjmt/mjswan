@@ -69,8 +69,8 @@ describe('adjustable_range in the command descriptor', () => {
     expect(descriptor.adjustableRange).toBeUndefined();
   });
 
-  it('carries no id of its own — it is not a settable command', () => {
-    // `set` is keyed by command id, and the range control has none — it stays app-local.
+  it('carries no id of its own: it is not a settable command', () => {
+    // `set` is keyed by command id, and the range control has none, so it stays app-local.
     const descriptor = toDescriptor({
       id: 'velocity:lin_vel_x',
       groupName: 'velocity',

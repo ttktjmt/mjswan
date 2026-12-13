@@ -33,7 +33,7 @@ def build_manifest(monkeypatch):
 
 @pytest.fixture
 def minimal_spec(tmp_path: Path) -> mujoco.MjSpec:
-    """Minimal MuJoCo spec — single sphere, no external assets."""
+    """Minimal MuJoCo spec: single sphere, no external assets."""
     xml_path = tmp_path / "model.xml"
     xml_path.write_text(
         '<mujoco model="simple">'
@@ -45,7 +45,7 @@ def minimal_spec(tmp_path: Path) -> mujoco.MjSpec:
 
 @pytest.fixture
 def minimal_model() -> mujoco.MjModel:
-    """Minimal MuJoCo MjModel — single sphere, loaded from XML string."""
+    """Minimal MuJoCo MjModel: single sphere, loaded from XML string."""
     return mujoco.MjModel.from_xml_string(
         '<mujoco model="simple">'
         '<worldbody><geom type="sphere" size="0.1"/></worldbody>'
@@ -55,7 +55,7 @@ def minimal_model() -> mujoco.MjModel:
 
 @pytest.fixture
 def minimal_spz(tmp_path: Path) -> Path:
-    """Minimal .spz file — valid 16-byte header (NGSp v2), zero Gaussian points."""
+    """Minimal .spz file: valid 16-byte header (NGSp v2), zero Gaussian points."""
     header = struct.pack(
         "<IIIBBBB",
         0x5053474E,  # magic "NGSP"
@@ -73,7 +73,7 @@ def minimal_spz(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def minimal_onnx() -> onnx.ModelProto:
-    """Minimal valid ONNX model — single Identity node (X → Y)."""
+    """Minimal valid ONNX model: single Identity node (X → Y)."""
     X = helper.make_tensor_value_info("X", TensorProto.FLOAT, [1])
     Y = helper.make_tensor_value_info("Y", TensorProto.FLOAT, [1])
     node = helper.make_node("Identity", ["X"], ["Y"])

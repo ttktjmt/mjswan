@@ -34,11 +34,8 @@ from mjswan.cloud.transport import USER_AGENT
 @pytest.fixture(autouse=True)
 def _isolate_credentials(tmp_path, monkeypatch):
     """Keep token resolution from picking up a developer's real `mjswan login`
-    session (~/.config/mjswan) — point credential storage at an empty tmp dir."""
+    session (~/.config/mjswan): point credential storage at an empty tmp dir."""
     monkeypatch.setenv("MJSWAN_CONFIG_HOME", str(tmp_path / "mjswan-cfg"))
-
-
-# ── Fakes ──────────────────────────────────────────────────────────────────
 
 
 def _hashes(file_map: dict) -> list[str]:
@@ -210,7 +207,7 @@ def _edit_manifest(dist: Path, edit) -> None:
     (dist / "manifest.json").write_text(json.dumps(manifest))
 
 
-# ── HttpTransport User-Agent (Cloudflare 1010 guard) ─────────────────────────
+# HttpTransport User-Agent (Cloudflare 1010 guard)
 
 
 class TestHttpTransportUserAgent:
@@ -242,9 +239,6 @@ class TestHttpTransportUserAgent:
         assert seen == [USER_AGENT, USER_AGENT]
         assert "Python-urllib" not in USER_AGENT
         assert USER_AGENT.startswith("mjswan/")
-
-
-# ── plan_publish ─────────────────────────────────────────────────────────────
 
 
 class TestPlanPublish:
@@ -527,9 +521,6 @@ class TestPlanPublish:
         )
 
 
-# ── license files ────────────────────────────────────────────────────────────
-
-
 def _with_licenses(dist: Path, files: dict[str, str | bytes]) -> Path:
     for rel, content in files.items():
         target = dist / rel
@@ -689,9 +680,6 @@ class TestLicenseFiles:
         assert "GPL-3.0-only" in result.output
 
 
-# ── token resolution ─────────────────────────────────────────────────────────
-
-
 class TestResolveToken:
     def test_explicit_token(self, monkeypatch):
         monkeypatch.delenv("MJSWAN_TOKEN", raising=False)
@@ -749,9 +737,6 @@ class TestResolveWebBase:
     def test_simulation_url(self, monkeypatch):
         monkeypatch.delenv("MJSWAN_WEB_BASE", raising=False)
         assert simulation_url("7kuhIq6") == "https://mjswan.com/s/7kuhIq6"
-
-
-# ── publish_dist (full flow with fake transport) ─────────────────────────────
 
 
 class TestPublishDist:
@@ -983,7 +968,7 @@ class TestPublishDist:
             publish_dist(dist, token="tok", transport=transport)
 
     def test_invalid_presigned_url_surfaced(self, tmp_path: Path):
-        """Server with unset R2 creds signs undefined.r2... URLs — fail clearly,
+        """Server with unset R2 creds signs undefined.r2... URLs: fail clearly,
         before attempting a PUT that would surface as an opaque TLS error."""
 
         class BadUrlTransport(FakeTransport):
@@ -1014,9 +999,6 @@ class TestPublishDist:
         assert any("Uploading" in m for m in messages)
 
 
-# ── app.publish() ────────────────────────────────────────────────────────────
-
-
 class TestAppPublish:
     def test_delegates_to_publish_dist(self, tmp_path: Path, monkeypatch):
         from mjswan.app import MjswanApp
@@ -1037,9 +1019,6 @@ class TestAppPublish:
         assert captured["title"] == "Hello"
         assert captured["tags"] == ["x"]
         assert Path(captured["dist_dir"]) == dist
-
-
-# ── `mjswan publish` CLI ─────────────────────────────────────────────────────
 
 
 class TestPublishCli:
@@ -1150,9 +1129,6 @@ class TestPublishCli:
         assert result.exit_code == 1
         assert "nope, custom-TS" in result.output
         assert "policy.json" in result.output
-
-
-# ── skins ────────────────────────────────────────────────────────────────────
 
 
 class TestSkins:

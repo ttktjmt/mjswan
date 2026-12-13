@@ -21,17 +21,17 @@ class EventTermCfg:
 
     Mirrors ``mjlab.managers.event_manager.EventTermCfg``.
 
-    ``func`` is either an :class:`EventBinding` (resolved to a TS class by name) or a
+    ``func`` is either an [EventBinding][] (resolved to a TS class by name) or a
     plain ``func(env, env_ids, **params)`` writing via ``entity.write_*_to_sim``, which
-    the build traces to ONNX (see :func:`to_dict`).
+    the build traces to ONNX (see ``to_dict``).
     """
 
     func: EventBinding | Callable[..., Any]
-    """An :class:`EventBinding`, or a plain callable traced to ONNX."""
+    """An [EventBinding][], or a plain callable traced to ONNX."""
 
     mode: EventMode = "reset"
-    """Event trigger mode: ``reset``, ``interval``, ``startup``, or ``manual`` — no
-    schedule, the control panel's button is the whole trigger. ``manual`` is mjswan's
+    """Event trigger mode: ``reset``, ``interval``, ``startup``, or ``manual`` (no
+    schedule: the control panel's button is the whole trigger). ``manual`` is mjswan's
     own: an mjlab config carrying one is inert there."""
 
     params: dict[str, Any] = field(default_factory=dict)
@@ -47,7 +47,7 @@ class EventTermCfg:
     """``mode="reset"`` only: suppress firing on resets that arrive too soon."""
 
     label: str | None = None
-    """Control-panel text — a ``manual`` term's button, an ``interval`` term's arm
+    """Control-panel text: a ``manual`` term's button, an ``interval`` term's arm
     checkbox. Defaults browser-side to the term name."""
 
     disabled_when: str | None = None
@@ -68,7 +68,7 @@ class EventTermCfg:
             return entry
         raise TypeError(
             f"EventTermCfg.to_dict() cannot serialize a plain callable func "
-            f"({self.func!r}) — it must be traced to ONNX against a live env. "
+            f"({self.func!r}): it must be traced to ONNX against a live env. "
             f"Use mjswan.build.mdp.serialize_event(cfg, env, out_dir) instead "
             f"(the Builder does this automatically)."
         )

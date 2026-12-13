@@ -2,12 +2,12 @@
 
 mjlab keeps observations, actions, terminations, commands and events side by side on
 ``ManagerBasedRlEnvCfg`` and trains a checkpoint against all five at once, so
-:class:`MdpConfig` holds them together.
+[MdpConfig][] holds them together.
 
 Identity is by object: two policies handed the *same* config share one MDP, meaning one
 ``mdp/<id>/`` directory and one set of traced graphs, while two equal but separate
 configs are two MDPs. The per-manager keyword arguments on
-:meth:`~mjswan.scene.SceneHandle.add_policy` construct an anonymous one.
+[SceneHandle.add_policy][] construct an anonymous one.
 
 See ``context/object-model.md``.
 """
@@ -30,20 +30,38 @@ if TYPE_CHECKING:
 class MdpConfig:
     """The five term sets a policy is run against, held as one unit.
 
-    Each field means what the matching :meth:`~mjswan.scene.SceneHandle.add_policy`
-    argument means: ``None`` is "take it from the scene's env config" (or from the
-    scene's own events), ``{}`` is "this MDP genuinely has none". Mutated in place by the
-    first policy to use it, which fills the ``None`` fields and adapts mjlab types.
+    These are the term sets mjlab's managers own. Each field means what the matching
+    [SceneHandle.add_policy][] argument means: ``None`` is "take it from the scene's env
+    config" (or from the scene's own events), ``{}`` is "this MDP genuinely has none".
 
-    Example:
-        mdp = mjswan.MdpConfig(observations=..., actions=..., terminations=...)
-        scene.add_policy(name="model_1000", policy=..., mdp=mdp)
-        scene.add_policy(name="model_2000", policy=..., mdp=mdp)  # shares it
+    Two policies handed the same object share one MDP: its terms are traced once and
+    written once, under ``mdp/<mdp-id>/`` in the scene directory. That is the common
+    case, the checkpoints of one training run. Identity is by object, so two equal
+    configs are two MDPs. Passing the term sets straight to ``add_policy`` builds an
+    anonymous ``MdpConfig`` for that policy alone, while
+    [SceneHandle.add_policy_wandb][] and [SceneHandle.add_policy_hf][] build one per
+    call, so the checkpoints a call adds share it.
+
+    The first policy to use the config mutates it in place: it fills the ``None`` fields
+    from the scene's mjlab env config and adapts mjlab types. Switching to a policy with
+    a different MDP restores the model values the previous MDP's events changed, reseeds
+    the term PRNG and runs the new MDP's ``mode="startup"`` events; see
+    [Events](../getting-started/core-concepts.md#events).
+
+    Examples:
+        ```python
+        mdp = mjswan.MdpConfig(
+            observations=..., actions=..., terminations=..., commands=...
+        )
+        scene.add_policy(name="model_1000", policy=onnx.load("1000.onnx"), mdp=mdp)
+        scene.add_policy(name="model_2000", policy=onnx.load("2000.onnx"), mdp=mdp)
+        ```
     """
 
     observations: dict[str, ObservationGroupCfg] | Mapping[str, Any] | Any | None = None
     """Observation groups, keyed by the name the policy's ONNX slot table uses. A
-    single group, mjlab's whole ``env_cfg.observations`` dict, or a dict already keyed."""
+    single group, mjlab's whole ``env_cfg.observations`` dict, or a dict already
+    keyed."""
 
     actions: Mapping[str, ActionTermCfg] | Mapping[str, Any] | None = None
     """Action terms, keyed by term name (e.g. ``"joint_pos"``)."""
@@ -59,8 +77,11 @@ class MdpConfig:
     events, so a policy that says nothing gets the ones it was trained with."""
 
     name: str | None = None
-    """Optional name; its ``name2id`` is the MDP's id, its ``mdp/<id>/`` directory in the
-    build. Unnamed ids are derived instead: see :meth:`~mjswan.scene.SceneConfig.mdp_id`."""
+    """Fixes the MDP's id, ``name2id(name)``, and with it the MDP's ``mdp/<id>/``
+    directory in the build. Unnamed, an MDP that [SceneHandle.add_policy][] built from
+    its term-set arguments takes that policy's id, and one passed in as ``mdp`` (as
+    [SceneHandle.add_policy_wandb][] passes its own) is numbered ``mdp_0``, ``mdp_1``
+    and so on, per scene in first-use order. See [SceneConfig.mdp_id][]."""
 
     episode_length_s: float | None = None
     """Seconds an episode lasts, which a time limit ends it at. ``None`` takes the
@@ -87,29 +108,36 @@ MAX_WAIT_S = 60.0
 class TerminationDefault:
     """What a termination does when the viewer opens, in place of mjlab's reset at once.
 
-    Given to :meth:`SceneHandle.set_term_defaults`; it changes only the viewer, not what the
+    Given to [SceneHandle.set_term_defaults][]; it changes only the viewer, not what the
     build traces.
 
-    Args:
-        on_fire: ``"reset"``, mjlab's; ``"delay"``, the reset ``seconds`` of episode time
-            after the term fires, the simulation running on; ``"freeze"``, the simulation
-            stopped on the frame the term fires, for ``seconds`` of wall time or, with
-            ``seconds=None``, until a reset.
-        seconds: The wait, above 0 and at most 60. A delay needs it; a reset takes none.
-        enabled: ``False`` keeps the term evaluated and shown but never ending the episode.
+    Raises:
+        ValueError: ``on_fire`` is none of the three, a delay has no ``seconds``, a
+            reset has some, or ``seconds`` is not above 0 and at most 60.
+        TypeError: ``enabled`` is not a bool, or ``seconds`` is not a number.
 
-    Example::
-
+    Examples:
+        ```python
         scene.set_term_defaults(terminations={
             "bad_orientation": mjswan.TerminationDefault("delay", seconds=0.2),
             "illegal_contact": mjswan.TerminationDefault("freeze", seconds=3.0),
             "time_out": mjswan.TerminationDefault(enabled=False),
         })
+        ```
     """
 
     on_fire: Literal["reset", "delay", "freeze"] = "reset"
+    """``"reset"`` is mjlab's, the reset at once. ``"delay"`` lands the reset
+    ``seconds`` of episode time after the term fires, the simulation running on.
+    ``"freeze"`` stops the simulation on the frame the term fires, for ``seconds`` of
+    wall time or, with ``seconds=None``, until a reset; either way the reset follows
+    and the simulation plays."""
+
     seconds: float | None = None
+    """The wait, above 0 and at most 60. A delay needs it; a reset takes none."""
+
     enabled: bool = True
+    """``False`` keeps the term evaluated and shown but never ending the episode."""
 
     def __post_init__(self) -> None:
         if self.on_fire not in ("reset", "delay", "freeze"):

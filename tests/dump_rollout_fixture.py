@@ -1,5 +1,5 @@
 """Dump an N-step rollout-parity fixture from live mjlab tasks, for
-``rolloutParity.test.ts`` — the only check that runs the whole chain composed:
+``rolloutParity.test.ts``, the only check that runs the whole chain composed:
 reader → fused graph → clip/scale → concat → group vector, and reader → termination
 graph → lanes → OR-reduce.
 
@@ -62,7 +62,7 @@ MODEL_ARRAYS = (
     "sensor_adr",
     "sensor_dim",
 )
-# `mjData` fields sliced to env 0, each with the `mjModel` count for that element — consulted
+# `mjData` fields sliced to env 0, each with the `mjModel` count for that element, consulted
 # rather than caught, since warp raises on a zero-length vector array (Cartpole has no sites).
 DATA_ARRAYS = (
     ("qpos", "nq"),
@@ -87,7 +87,7 @@ def _data_field(env: Any, name: str, count_attr: str) -> list[float]:
 
 
 def _action(step: int, num_actions: int) -> list[float]:
-    """Bounded so the robot neither freezes nor flails off the map — the states have to
+    """Bounded so the robot neither freezes nor flails off the map: the states have to
     stay in the region the observation terms are meaningful in."""
     return [0.4 * math.sin(0.35 * step + 0.17 * j) for j in range(num_actions)]
 
@@ -139,7 +139,7 @@ def _append_tilt_sweep(env: Any, cfg: Any, record: Any, num_actions: int) -> Non
     to False would pass. Only for a floating base, whose root quaternion sits at
     ``qpos[3:7]``; a task without one has no orientation term to trip.
 
-    Written straight into ``qpos`` rather than reached by stepping — walking a robot
+    Written straight into ``qpos`` rather than reached by stepping: walking a robot
     into a fall takes a controller, and what needs covering is the verdict at a tilted
     state, not how it got there.
     """

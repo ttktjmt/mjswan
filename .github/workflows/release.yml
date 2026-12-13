@@ -79,7 +79,7 @@ jobs:
           jq --arg v "$VERSION" '.version = $v | .packages[""].version = $v' package-lock.json > package-lock.json.tmp
           mv package-lock.json.tmp package-lock.json
 
-      # Stable releases bump the version on main. Prereleases do NOT commit — the
+      # Stable releases bump the version on main. Prereleases do NOT commit: the
       # publish jobs set the version from the `version` input, so the branch/PR
       # stays clean and no throwaway bump lands in history.
       - name: Configure git identity

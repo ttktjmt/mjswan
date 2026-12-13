@@ -13,7 +13,7 @@ The spy patches the module globals a draw is looked up in (the term function's o
 and mjlab's DR distributions'), since mjlab binds the name at import time and patching
 the source module would not reach it. ``torch.randint`` and the in-place samplers
 (``Tensor.uniform_``, ``Tensor.normal_``) are torch functions, caught by a
-:class:`~torch.overrides.TorchFunctionMode` instead.
+``TorchFunctionMode`` instead.
 """
 
 from __future__ import annotations
@@ -92,7 +92,7 @@ class _TorchDraws(TorchFunctionMode):
 
 
 class _Patches:
-    """Swaps the samplers for stand-ins until :meth:`remove`."""
+    """Swaps the samplers for stand-ins until ``remove``."""
 
     def __init__(self, *funcs: Callable[..., Any]):
         self._spaces = _rng_namespaces(funcs)
@@ -251,7 +251,7 @@ class ReplayRng:
 
     Installed in place of the term's RNG helpers during tracing, which is what turns
     ``rand`` into an explicit graph input. Each draw maps its slice of ``rand`` the way
-    :class:`DrawRecorder` stored it.
+    ``DrawRecorder`` stored it.
     """
 
     def __init__(self, *funcs: Callable[..., Any], rand: torch.Tensor):

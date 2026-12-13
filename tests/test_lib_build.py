@@ -11,7 +11,7 @@ load-bearing invariants:
   - the MuJoCo/ONNX WASM is emitted as co-located files (NOT inlined as base64
     data URLs) and referenced relative to the bundle,
   - ONNX Runtime Web is pointed at the co-located copy, so a host serving `dist/`
-    from its own origin fetches nothing third-party (issue #123).
+    from its own origin fetches nothing third-party.
 See vite.lib.config.ts.
 """
 
@@ -110,7 +110,7 @@ class TestLibBuild:
         )
 
     def test_no_bare_imports(self, lib_dist: Path):
-        """No `import 'three'`-style specifiers — all resolvable from the CDN."""
+        """No `import 'three'`-style specifiers: all resolvable from the CDN."""
         offenders: list[str] = []
         for js in _library_js(lib_dist):
             code = js.read_text()
@@ -125,7 +125,7 @@ class TestLibBuild:
         `new URL('data:application/wasm…', import.meta.url)` back out into a
         flat dist/ file. It deliberately leaves ONE class inlined: Spark's
         Gaussian Splat sorter runs in a classic Blob worker whose base is
-        `self.location.href`, where `import.meta` is a syntax error — that
+        `self.location.href`, where `import.meta` is a syntax error. That
         dormant single-threaded worker keeps its base64 WASM. So forbid only
         `import.meta.url`-based (MuJoCo/ONNX main-thread) inlining.
         """
@@ -187,7 +187,7 @@ class TestLibBuild:
             TEMPLATE_DIR / "node_modules" / "onnxruntime-web" / "dist" / _ORT_WASM_FILE
         )
         assert _sha256(emitted[0]) == _sha256(installed), (
-            "the co-located ORT wasm is not the installed one — the extract plugin "
+            "the co-located ORT wasm is not the installed one: the extract plugin "
             "matched the wrong asset"
         )
 
@@ -257,7 +257,7 @@ class TestLibBuild:
         shipped anyway. The tags come from the sources, so a new one is covered the day
         it is written.
 
-        mjswan's own messages only — a dependency taking a reference
+        mjswan's own messages only: a dependency taking a reference
         (`console.log.bind(console)`) is not a call and cannot be dropped.
         """
         tag = re.compile(r"console\.\w+\(\s*[`'\"]?\s*(\[[A-Za-z][A-Za-z0-9_]*\])")
@@ -267,7 +267,7 @@ class TestLibBuild:
             if "__tests__" not in source.parts
             for match in tag.findall(source.read_text())
         }
-        assert len(tags) > 5, f"the scan found only {tags} — it stopped matching"
+        assert len(tags) > 5, f"the scan found only {tags}: it stopped matching"
 
         code = (lib_dist / "mjswan.js").read_text()
         assert [t for t in sorted(tags) if t in code] == []
@@ -338,7 +338,7 @@ class TestDistDeduplication:
     def test_wasm_lives_under_assets(self, full_dist: Path):
         """`assets/` is where both builds put what only they reference.
 
-        The root of `dist/` is the addressed surface — `index.html`, `mjswan.js`,
+        The root of `dist/` is the addressed surface: `index.html`, `mjswan.js`,
         `manifest.js`, `manifest.json`. WASM is addressed by nobody: each bundle reaches it
         through its own `new URL(…, import.meta.url)`, which Vite rewrites.
         """

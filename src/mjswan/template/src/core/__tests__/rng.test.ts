@@ -96,21 +96,19 @@ describe('SeededRng', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // What a seed alone does *not* buy.
 //
 // The tests above establish the half that holds: the sequence is a pure function of the
 // seed, so startup DR and every resample schedule reproduce. *Bit-for-bit* replay does
-// not, and is not pursued — it is not satisfiable alongside the non-blocking async
+// not, and is not pursued: it is not satisfiable alongside the non-blocking async
 // boundary, since every traced term draws from one shared stream and each skips its run
 // while a previous one is in flight. Whether a frame skips is wall-clock, so
 // machine-dependent. Pinned here so the limitation stays visible.
-// ---------------------------------------------------------------------------
 
-describe('SeededRng — shared-stream coupling (documents a replay limitation)', () => {
+describe('SeededRng: shared-stream coupling (documents a replay limitation)', () => {
   it('shifts every later draw when one consumer skips a frame', () => {
     // Two terms alternating draws off one stream, and the same two with term A skipping a
-    // single frame — as it would on a machine where that frame's inference had not settled.
+    // single frame, as it would on a machine where that frame's inference had not settled.
     const drawBoth = (skipFrame: number | null): number[] => {
       const rng = new SeededRng(4242);
       const fromB: number[] = [];
@@ -129,7 +127,7 @@ describe('SeededRng — shared-stream coupling (documents a replay limitation)',
   });
 
   it('would be unaffected if draws were addressed by step instead of order', () => {
-    // Records the shape that *would* decouple the streams — derive a draw from
+    // Records the shape that *would* decouple the streams: derive a draw from
     // (seed, term, step) so frame N gets the same numbers whether or not any other
     // term ran. Kept as documentation rather than as a plan: it closes the draw half
     // and not the trajectory half, since a termination verdict arriving a frame late

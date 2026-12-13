@@ -121,7 +121,7 @@ function AppContent() {
     return input;
   }, []);
 
-  // ── load the catalog + pick the initial selection from the URL query ──────
+  // load the catalog + pick the initial selection from the URL query
   useEffect(() => {
     showLoading('Loading…');
     loadCatalog(base)
@@ -167,7 +167,7 @@ function AppContent() {
     [project, sceneName],
   );
 
-  // ── create the engine once, load the initial scene, subscribe to state ────
+  // create the engine once, load the initial scene, subscribe to state
   useEffect(() => {
     const container = containerRef.current;
     if (!catalog || !sceneEntry || !container) {
@@ -212,7 +212,7 @@ function AppContent() {
     // Recreate only when the catalog itself changes; scene switches are verbs.
   }, [catalog]);
 
-  // ── mirror engine loading state into the overlay ──────────────────────────
+  // mirror engine loading state into the overlay
   useEffect(() => {
     if (!engineState) return;
     if (engineState.loading) {
@@ -227,7 +227,7 @@ function AppContent() {
     }
   }, [engineState, showLoading, hideLoading]);
 
-  // ── mirror the live selection into the address bar ────────────────────────
+  // mirror the live selection into the address bar
   // Not a write per call site: each one pins whatever its own closure still holds.
   useEffect(() => {
     if (!catalog) return;

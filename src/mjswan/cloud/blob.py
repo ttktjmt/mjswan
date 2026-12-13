@@ -40,7 +40,7 @@ def cut(name: str, data: bytes) -> dict:
     return entry
 
 
-# ── ONNX ──────────────────────────────────────────────────────────────────────
+# ONNX
 # A cut where the raw data of each tensor of 32 KiB or more begins, so a policy trained
 # again re-sends only the layers that changed, and one before the first `metadata_props`,
 # so editing the metadata re-sends only the piece it begins. The tensors are the graph's
@@ -158,7 +158,7 @@ def _fields(data: memoryview, start: int, end: int):
         raise _NotOnnx
 
 
-# ── Content-defined chunking ──────────────────────────────────────────────────
+# Content-defined chunking
 # For a piece over 16 MiB. A cut falls after a byte where a gear hash of the 32 bytes
 # ending there has its top 20 bits zero, at least 256 KiB after the last cut, and 4 MiB
 # after it at the latest. Where it falls depends on those 32 bytes alone, so bytes

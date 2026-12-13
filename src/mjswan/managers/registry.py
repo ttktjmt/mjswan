@@ -16,8 +16,8 @@ _REGISTRIES: list[Registry[Any]] = []
 class Registry(dict[str, _V]):
     """One ``register_*`` function's names, each to what the build uses in its place.
 
-    The build reads a name through :meth:`lookup`, which keeps the names it found and
-    missed for :func:`warn_unused`.
+    The build reads a name through ``lookup``, which keeps the names it found and
+    missed for ``warn_unused``.
     """
 
     def __init__(self, register: str, keyed_by: str) -> None:

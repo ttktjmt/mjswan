@@ -85,9 +85,7 @@ def _install_fake_mjlab(monkeypatch, minimal_spec) -> tuple[list[tuple], _FakeEn
     return calls, registry_env_cfg
 
 
-# ===========================================================================
 # License files: detection and the known-assets table
-# ===========================================================================
 class TestSceneAttributions:
     def test_a_license_beside_the_model_is_detected_at_add_scene(
         self, tmp_path, minimal_spec
@@ -181,9 +179,6 @@ class TestSceneAttributions:
         assert scene._config.attributions == []
 
 
-# ===========================================================================
-# SceneConfig — scene_filename property
-# ===========================================================================
 class TestSceneConfig:
     def test_scene_filename_is_mjz_when_spec_provided(self, minimal_spec):
         cfg = SceneConfig(name="Test", spec=minimal_spec)
@@ -199,9 +194,6 @@ class TestSceneConfig:
         assert cfg.scene_filename == "scene.mjz"
 
 
-# ===========================================================================
-# ProjectHandle — add_scene validation and return type
-# ===========================================================================
 class TestProjectHandle:
     def test_add_scene_with_neither_raises(self):
         project = Builder().add_project(name="P")
@@ -530,7 +522,7 @@ class TestProjectHandle:
 
     def test_add_scene_mjlab_uses_supplied_env_cfg(self, monkeypatch, minimal_spec):
         """Tracking tasks register with `commands["motion"].motion_file = ""`, so the
-        caller has to hand in a cfg with the clip path already filled in — loading the
+        caller has to hand in a cfg with the clip path already filled in. Loading the
         task fresh here would build the tracing env against the empty path."""
         calls, _ = _install_fake_mjlab(monkeypatch, minimal_spec)
         caller_env_cfg = _FakeEnvCfg()
@@ -544,9 +536,6 @@ class TestProjectHandle:
         assert caller_env_cfg.scene.num_envs == 1
 
 
-# ===========================================================================
-# SceneHandle — add_policy, set_metadata
-# ===========================================================================
 class TestSceneHandle:
     def test_add_policy_appends_to_scene_policies(self, minimal_model, minimal_onnx):
         builder = Builder()
@@ -576,9 +565,6 @@ class TestSceneHandle:
         assert cfg.metadata["author"] == "tester"
 
 
-# ===========================================================================
-# PolicyHandle — commands=, set_metadata
-# ===========================================================================
 class TestPolicyHandle:
     def _make_scene(self, minimal_model):
         builder = Builder()
@@ -726,7 +712,7 @@ class TestPolicyHandle:
 
         `add_policy_wandb` scans `commands` for the tracking term to know which clip to
         fetch. It used to scan the parameter, which is `None` once the scene's env config
-        supplies the commands — so a tracking scene silently got no motion, and the
+        supplies the commands, so a tracking scene silently got no motion, and the
         browser's `TrackingCommand` then had nothing to answer `anchor_pos_w` /
         `anchor_quat_w` with. That surfaces only at playback, as a policy that never moves.
         """
@@ -778,7 +764,7 @@ class TestPolicyHandle:
         would silently stop the clip being found, a failure that shows only at playback.
         """
         pytest.importorskip("mjlab")
-        import mjlab.tasks  # noqa: F401 — populates the registry
+        import mjlab.tasks  # noqa: F401 (populates the registry)
         from mjlab.tasks.registry import load_env_cfg
 
         from mjswan import source
@@ -877,9 +863,6 @@ class TestPolicyHandle:
         assert handles[0]._config.extras == extras
 
 
-# ===========================================================================
-# SceneHandle — deriving a policy's term sets from the scene's mjlab env config
-# ===========================================================================
 class _MdpEnvCfg:
     """An mjlab env config carrying the four term sets, plus its control rate.
 
@@ -988,9 +971,9 @@ class TestPolicyTermsDerivedFromEnvCfg:
     def test_a_per_policy_env_cfg_at_a_different_rate_is_refused(
         self, minimal_model, minimal_onnx
     ):
-        # control_dt is per scene — the runtime derives its substep count and every timer
-        # from one value — so honouring this quietly would run the policy at a rate it was
-        # not trained for, which is exactly what raises no error at playback.
+        # control_dt is per scene: the runtime derives its substep count and every timer
+        # from one value, so honouring this quietly would run the policy at a rate it
+        # was not trained for, which is exactly what raises no error at playback.
         scene = _mjlab_scene(minimal_model, _MdpEnvCfg(), control_dt=0.02)
         slower = _MdpEnvCfg(timestep=0.01, decimation=5)  # 0.05 s
 
@@ -1112,13 +1095,13 @@ class TestLatestCheckpointIsTheDefault:
 class TestExportEnvBecomesTheTraceEnv:
     """One `ManagerBasedRlEnv` per scene, not two.
 
-    Converting `.pt` checkpoints builds an env, and so did term tracing at build time —
+    Converting `.pt` checkpoints builds an env, and so did term tracing at build time:
     the same config twice, so mjlab printed its MDP tables twice per scene and the build
     paid for a second env. The export env is kept instead, which also means terms trace
     against exactly the env the ONNX was exported against.
 
     The conversion is deferred to `Builder.build`, so each test drives it as the build
-    loop does — `add_policy_wandb` alone leaves nothing to assert on.
+    loop does: `add_policy_wandb` alone leaves nothing to assert on.
     """
 
     @staticmethod

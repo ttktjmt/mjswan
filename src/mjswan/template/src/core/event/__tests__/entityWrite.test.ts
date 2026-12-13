@@ -56,7 +56,7 @@ function fakeModel(nHinge: number, withFreeJoint = true): MjModel {
 
 /**
  * A robot (free joint + `nHinge` hinges) followed by a free-floating ball, with joints
- * named as mjlab namespaces them — `robot/…`, `ball/…` — which is how it resolves an
+ * named as mjlab namespaces them (`robot/…`, `ball/…`), which is how it resolves an
  * entity's own addresses.
  */
 function fakeSceneModel(nHinge = 2): MjModel {
@@ -148,7 +148,7 @@ describe('applyEntityWrite: joint_state', () => {
   });
 
   it('skips the free joint, which mjlab\'s joint list does not have', () => {
-    // It used to land here: `position[0]` went into `qpos[0]` — the root's x — and every
+    // It used to land here: `position[0]` went into `qpos[0]` (the root's x), and every
     // joint took its neighbour's angle, spawning the robot on the wrong terrain tile.
     const model = fakeModel(3);
     const data = fakeData(model);
@@ -176,7 +176,7 @@ describe('applyEntityWrite: joint_state', () => {
     expect(data.qpos[0]).toBe(0);
   });
 
-  it('sets (does not accumulate) — the graph already computed the final value', () => {
+  it('sets (does not accumulate): the graph already computed the final value', () => {
     const model = fakeModel(1, false);
     const data = fakeData(model);
     data.qpos[0] = 99;
@@ -261,7 +261,7 @@ describe('applyEntityWrite: root pose / velocity', () => {
 
   it('reads the orientation a pose written first left behind', () => {
     // `write_root_state_to_sim` splits into pose then velocity, and mjlab reads the
-    // quaternion out of qpos — so the new pose is the frame, not the old one.
+    // quaternion out of qpos, so the new pose is the frame, not the old one.
     const model = fakeModel(1);
     const data = fakeData(model);
     const h = Math.SQRT1_2;

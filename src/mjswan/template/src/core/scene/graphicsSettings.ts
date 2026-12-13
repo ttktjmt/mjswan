@@ -1,5 +1,5 @@
 /**
- * A scene's graphics settings, its manifest's `graphics` (#232), as values: what the
+ * A scene's graphics settings, its manifest's `graphics`, as values: what the
  * manifest parser and a host share with the engine, with nothing of three.js in it.
  */
 

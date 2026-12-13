@@ -169,7 +169,7 @@ export class RaycastSensor {
   private resolvedFor: MjModel | null = null;
   /** `mj_ray` writes a geom id here; unused, but the binding wants the slot. */
   private readonly geomId = new Int32Array(1);
-  /** Reused across frames — a height scan is ~200 rays every control step. */
+  /** Reused across frames: a height scan is ~200 rays every control step. */
   private readonly distances: Float32Array;
   private readonly hitPos: Float32Array;
   private readonly origins: Float32Array;

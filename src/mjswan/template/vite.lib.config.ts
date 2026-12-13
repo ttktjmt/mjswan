@@ -65,8 +65,8 @@ function upstreamWasmNames(): Map<string, string> {
 function extractInlinedWasmPlugin(): Plugin {
   const B64 = '([A-Za-z0-9+/=]+)';
   // Two inlined shapes, each with a base arg re-checked below: normally quoted
-  // (`"`/`'`/backtick, backreferenced), and — inside a dormant pthread-worker
-  // string — escaped `\"data:...\"` (keep the escaping so the literal stays valid).
+  // (`"`/`'`/backtick, backreferenced), and, inside a dormant pthread-worker
+  // string, escaped `\"data:...\"` (keep the escaping so the literal stays valid).
   const QUOTED = new RegExp(
     `new URL\\(\\s*(["'\`])data:application/wasm;base64,${B64}\\1\\s*,\\s*([^)]*)\\)`,
     'g'
@@ -100,7 +100,7 @@ function extractInlinedWasmPlugin(): Plugin {
             (m, _quote: string, b64: string, base: string) => {
               // Only de-inline main-thread wasm (base `import.meta.url`). A
               // `self.location.href` base means a classic Blob worker (Spark's
-              // Splat sort) where `import.meta` is a syntax error — leave inline.
+              // Splat sort) where `import.meta` is a syntax error, so it stays inline.
               if (!/import\.meta\.url/.test(base)) return m;
               const specifier = specifierFrom(fileName, fileFor(b64));
               return `new URL(${JSON.stringify(specifier)}, import.meta.url)`;
@@ -171,7 +171,7 @@ function extractInlinedWasmPlugin(): Plugin {
 }
 
 // Inline all bundled CSS (including vanilla-extract output) into the JS entry so
-// a single `import('mjswan.js')` brings its own styles — no separate stylesheet
+// a single `import('mjswan.js')` brings its own styles, with no separate stylesheet
 // the host page must remember to load.
 function cssInjectedByJsPlugin(): Plugin {
   return {
@@ -256,7 +256,7 @@ export default defineConfig({
     // runs second and must preserve those files alongside mjswan.js.
     emptyOutDir: false,
     // Discourage inlining of small assets. NB: lib mode still force-inlines the
-    // multi-MB WASM regardless of this value — extractInlinedWasmPlugin above is
+    // multi-MB WASM regardless of this value: extractInlinedWasmPlugin above is
     // what actually pulls them back out into co-located files.
     assetsInlineLimit: 0,
     sourcemap: false,
@@ -264,13 +264,13 @@ export default defineConfig({
     // Bundle all CSS into one asset so the inject plugin can hoist it into JS.
     cssCodeSplit: false,
     lib: {
-      // The engine entry (createEngine) — no React/Mantine in the CDN bundle.
+      // The engine entry (createEngine): no React/Mantine in the CDN bundle.
       entry: path.resolve(import.meta.dirname, 'src/engine/index.ts'),
       formats: ['es'],
       fileName: () => 'mjswan.js',
     },
     rollupOptions: {
-      // Bundle everything — nothing is external. A bare import left in the
+      // Bundle everything: nothing is external. A bare import left in the
       // output would be unresolvable from jsDelivr.
       external: [],
       output: {

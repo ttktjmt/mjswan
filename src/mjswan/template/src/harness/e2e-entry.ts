@@ -1,5 +1,5 @@
 /**
- * Browser glue for the Playwright engine E2E (issue #76 step 1i, runtime tier).
+ * Browser glue for the Playwright engine E2E (runtime tier).
  *
  * React-free: imports ONLY `createEngine`, loads a fixture scene by bytes (`?scene=`, with
  * `?format=mjb` for a compiled model, `?loads=` times), lets the physics + render loops

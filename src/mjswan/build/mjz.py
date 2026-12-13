@@ -54,7 +54,7 @@ def _make_zip_safe_path(path: str) -> str:
     Absolute paths (e.g. those that MuJoCo resolves when loading a spec) are
     reduced to their basename so the ZIP entry and the rewritten XML reference
     only the filename.  Relative paths have leading ``..`` components stripped
-    by the :func:`_strip_leading_dotdot` logic.
+    by the ``_strip_leading_dotdot`` logic.
     """
     posix_path = path.replace("\\", "/")
     if _is_absolute(posix_path):
@@ -344,9 +344,9 @@ def _rewrite_xml_paths(
     Resolves ``meshdir``/``texturedir`` + ``file`` into a single normalised
     path (with leading ``..`` stripped), then removes the directory hints
     from ``<compiler>`` elements. ``absolute_names`` is what
-    :func:`_absolute_entry_names` gave the archive's entries. ``recovered``
+    ``_absolute_entry_names`` gave the archive's entries. ``recovered``
     names the entry of each file MuJoCo's encoder found, by the element's
-    index in :func:`_file_elements` and the attribute.
+    index in ``_file_elements`` and the attribute.
     """
     names = absolute_names or {}
     recovered = recovered or {}
@@ -569,7 +569,7 @@ def _encode(
 
     ``extra_assets`` (the buffer textures' PNGs) are lent to ``spec.assets`` for the call.
     A compile failure raises MuJoCo's error; an encoder failure after it,
-    :class:`_EncodeError`.
+    ``_EncodeError``.
     """
     lent = [name for name in extra_assets if name not in spec.assets]
     for name in lent:
@@ -651,7 +651,7 @@ def _check_with_encoder(
     Only the encoder resolves a file of a spec attached from another directory: here it
     is missing, or found under the same relative path in the scene's own directory. Both
     XMLs come from the same writer, so their file elements pair up in order. Returns the
-    entries by element index and attribute, for :func:`_rewrite_xml_paths`.
+    entries by element index and attribute, for ``_rewrite_xml_paths``.
 
     A spec MuJoCo cannot compile raises ``ValueError``. With ``roots``, a file the
     encoder resolved is packed only when a file under them holds the same bytes.

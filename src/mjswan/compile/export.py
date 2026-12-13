@@ -151,7 +151,7 @@ def _narrow_inputs(
     dynamic: dict[SlotKey, torch.Tensor], sims: Sequence[_RecordingSimData]
 ) -> SimRows:
     """Narrow each sim example input to the rows the reads touched (see
-    :func:`_merge_narrowing`); returns what was narrowed, for the module and export."""
+    ``_merge_narrowing``); returns what was narrowed, for the module and export."""
     sim_rows = _merge_narrowing(sims)
     for key, (rows, _size) in sim_rows.items():
         dynamic[key] = dynamic[key][:, rows]
@@ -332,7 +332,7 @@ _RANDOM_OPS = frozenset(
 )
 
 #: Tracer warnings a single-env trace raises on sound code (see
-#: :func:`_prepare_single_env_export`), left out of a disagreement's hints.
+#: ``_prepare_single_env_export``), left out of a disagreement's hints.
 _SOUND_TRACER_WARNINGS = (
     "Using len to get tensor shape",
     "torch.tensor results are registered as constants",

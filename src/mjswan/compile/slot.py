@@ -1,9 +1,9 @@
 """What a term may read off ``env``, and how each read is named.
 
-The browser's slot reader serves the ``EntityData`` fields in :data:`READER_FIELDS`
+The browser's slot reader serves the ``EntityData`` fields in ``READER_FIELDS``
 natively; any other property is traced through, so its raw reads become ``sim`` slots.
 A read that is neither a slot nor a forwarded constant raises
-:class:`UnsupportedEnvRead`, so nothing bakes a constant by reaching the real env.
+``UnsupportedEnvRead``, so nothing bakes a constant by reaching the real env.
 """
 
 from __future__ import annotations
@@ -182,7 +182,7 @@ def watch_refused_reads() -> Iterator[list[str]]:
 def refuse_read(
     real: Any, attr: str, served: Sequence[str], prefix: str = ""
 ) -> UnsupportedEnvRead:
-    """The error refusing ``env.<prefix><attr>``, noted for :func:`watch_refused_reads`
+    """The error refusing ``env.<prefix><attr>``, noted for ``watch_refused_reads``
     when *real* has *attr*."""
     refused = _REFUSED_READS.get()
     if refused is not None:
@@ -317,7 +317,7 @@ def _slot_input_name(key: SlotKey) -> str:
     """The ONNX graph input name for a slot.
 
     Build-time only: the runtime takes it from the slot's ``input`` field
-    (:func:`slot_to_json`) and never recomputes it.
+    (``slot_to_json``) and never recomputes it.
     """
     namespace, name_part = key
     if namespace == _SENSOR_NS:

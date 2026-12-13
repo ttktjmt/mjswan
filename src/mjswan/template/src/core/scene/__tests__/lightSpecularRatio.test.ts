@@ -1,7 +1,7 @@
 /**
  * MuJoCo gives every light a `diffuse` and a separate `specular`; a three.js light
  * has one colour that both terms read. Light intensity follows the diffuse term, so
- * the ratio between the two has to reach the material instead of being dropped —
+ * the ratio between the two has to reach the material instead of being dropped:
  * without it, highlights are drawn as if every light shone as hard specularly as it
  * does diffusely, which is 4x too strong under MuJoCo's own defaults.
  */

@@ -1,6 +1,6 @@
 /**
- * The semantics of mjlab's `EventManager.apply()` — interval countdown and resampling,
- * startup-once, reset gating — as plain scalars: mjlab's `(num_envs,)` tensors buy
+ * The semantics of mjlab's `EventManager.apply()` (interval countdown and resampling,
+ * startup-once, reset gating) as plain scalars: mjlab's `(num_envs,)` tensors buy
  * nothing at the browser's N=1.
  *
  * A trigger decides *when* a term runs, never runs it, so a gated term costs no
@@ -50,7 +50,7 @@ export class IntervalTrigger {
 
   /**
    * A disarmed timer stops counting rather than banking the wait, and re-arming samples a
-   * fresh interval — one disarmed near zero would otherwise fire the moment it came back.
+   * fresh interval: one disarmed near zero would otherwise fire the moment it came back.
    */
   setArmed(armed: boolean): void {
     if (armed === this.armed) return;
@@ -72,7 +72,7 @@ export class IntervalTrigger {
   }
 }
 
-/** Fires exactly once, at engine init — mjlab's `mode="startup"`. */
+/** Fires exactly once, at engine init (mjlab's `mode="startup"`). */
 export class StartupTrigger {
   private fired = false;
 

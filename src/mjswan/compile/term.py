@@ -3,8 +3,8 @@
 A term ``func(env, **params)`` runs once against the recording env to discover its
 reads, which are split into graph inputs and baked constants; it is then exported as an
 ``nn.Module`` whose ``forward`` takes the dynamic tensors. A term that read nothing is a
-:class:`ConstantTerm`; one whose reads the tracer could not follow into a tensor is an
-:class:`UntraceableTerm`.
+``ConstantTerm``; one whose reads the tracer could not follow into a tensor is an
+``UntraceableTerm``.
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ class ConstantTerm(ValueError):
 
     An observation so shaped is env-independent (a fixed-size padding term, say), so a
     caller may bake the value; a termination so shaped fires every step or never, so a
-    caller must refuse it. Distinct from :class:`UntraceableTerm` because the two look
+    caller must refuse it. Distinct from ``UntraceableTerm`` because the two look
     identical from "no graph inputs" alone and must not be handled alike.
     """
 
@@ -169,7 +169,7 @@ def trace_term(
 
     ``params`` come from the env's own manager (``asset_cfg`` already resolved to
     static indices) and ``env`` must be post-reset. ``reader_fields`` names the
-    ``EntityData`` fields served as value slots; see :data:`READER_FIELDS`.
+    ``EntityData`` fields served as value slots; see ``READER_FIELDS``.
 
     Raises:
         ConstantTerm: the term reads no simulation state; its value is a constant.

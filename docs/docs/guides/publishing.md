@@ -14,7 +14,7 @@ to configure and no `base_path` to get right.
 
 ## What gets uploaded
 
-Only data files travel — the compiled JavaScript never does. Cloud renders your
+Only data files travel, never the compiled JavaScript. Cloud renders your
 simulation with its own pinned copy of the engine, loaded from a CDN.
 
 | Uploaded | Not uploaded |
@@ -115,8 +115,8 @@ mjswan logout
 
 ## From Python
 
-`Builder.build()` returns an `MjswanApp`, which publishes directly — no intermediate
-`dist/` path to pass around:
+`Builder.build()` returns an `MjswanApp`, which publishes directly, with no
+intermediate `dist/` path to pass around:
 
 ```python
 app = builder.build()

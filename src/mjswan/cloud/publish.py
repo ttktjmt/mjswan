@@ -3,7 +3,7 @@
 This module extracts the **data files** from a local build (manifest.json plus
 scene/policy/motion/splat/skin assets, traced MDP graphs and license files; never
 HTML/JS/WASM) and publishes them as mjswan Cloud stores them: each file once, by the
-SHA-256 of its bytes, cut into pieces where :mod:`.blob` says:
+SHA-256 of its bytes, cut into pieces where ``blob`` says:
 
 1. ``POST {base}/api/simulations/upload-session`` with the parsed ``manifest.json`` and
    the file map → a presigned ``PUT`` for each piece or license text the platform does
@@ -60,8 +60,7 @@ from .transport import (
     require_token_safe,
 )
 
-# ── Client-side constraints (mirror the server's; fail fast and locally) ──────
-
+# Client-side constraints (mirror the server's; fail fast and locally)
 #: File extensions uploaded as simulation *data*: a document's, less ``.mjb``, which
 #: loads only in the MuJoCo that wrote it. Everything else in ``dist/`` (``.html`` /
 #: ``.js`` / ``.css`` / ``.wasm`` / fonts / images) is the engine shell and is never
@@ -102,10 +101,10 @@ _SIM_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 def resolve_api_base(api_base: str | None) -> str:
     """Resolve the Cloud API base URL.
 
-    Order: explicit ``api_base`` → ``$MJSWAN_API_BASE`` → :data:`DEFAULT_API_BASE`
+    Order: explicit ``api_base`` → ``$MJSWAN_API_BASE`` → ``DEFAULT_API_BASE``
     (the mjswan Cloud Production API). The env var lets a publish target a local
     ``wrangler dev`` (``http://localhost:8787``) or the RC API (``api-rc.mjswan.com``).
-    Anything but https, or http on a loopback host, raises :class:`PublishError`.
+    Anything but https, or http on a loopback host, raises ``PublishError``.
     """
     base = (api_base or os.environ.get(API_BASE_ENV_VAR) or DEFAULT_API_BASE).rstrip(
         "/"
@@ -118,7 +117,7 @@ def resolve_api_base(api_base: str | None) -> str:
 def resolve_web_base(web_base: str | None = None) -> str:
     """Resolve the web app base URL (the human-facing site, not the API).
 
-    Order: explicit ``web_base`` → ``$MJSWAN_WEB_BASE`` → :data:`DEFAULT_WEB_BASE`.
+    Order: explicit ``web_base`` → ``$MJSWAN_WEB_BASE`` → ``DEFAULT_WEB_BASE``.
     Used to turn a published sim id into a viewable page URL.
     """
     return (web_base or os.environ.get(WEB_BASE_ENV_VAR) or DEFAULT_WEB_BASE).rstrip(
@@ -144,9 +143,6 @@ class PublishError(Exception):
         self.file = None if file is None else _printable(str(file))
 
 
-# ── HTTP transport (injectable so tests need no network) ──────────────────────
-
-
 @dataclass
 class HttpResponse:
     status: int
@@ -161,7 +157,7 @@ class HttpResponse:
 class HttpTransport:
     """Minimal stdlib HTTP transport. Replaceable in tests.
 
-    Returns an :class:`HttpResponse` for any status code (including 4xx/5xx)
+    Returns an ``HttpResponse`` for any status code (including 4xx/5xx)
     rather than raising, so callers can read structured error bodies.
     """
 
@@ -205,13 +201,10 @@ class HttpTransport:
         except urllib.error.HTTPError as exc:
             if exc.code in REDIRECT_CODES:
                 raise PublishError(refused_redirect(req, exc)) from None
-            # 4xx/5xx — read the structured error body instead of raising.
+            # 4xx/5xx: read the structured error body instead of raising.
             return HttpResponse(status=exc.code, body=exc.read())
         except urllib.error.URLError as exc:
             raise PublishError(f"Network error contacting mjswan Cloud: {exc.reason}")
-
-
-# ── File collection ───────────────────────────────────────────────────────────
 
 
 @dataclass
@@ -277,7 +270,7 @@ def plan_publish(dist_dir: Path) -> PublishPlan:
     """Validate ``dist_dir`` and build the upload plan, every file read, cut and hashed,
     without any network I/O.
 
-    Raises :class:`PublishError` on any client-side constraint violation:
+    Raises ``PublishError`` on any client-side constraint violation:
     missing/invalid config, a build asking for a plugins module (custom-TS), a project
     id no build writes, a ``.mjb`` scene, a splat or collider fetched by URL, too
     many/too-large files, a path that escapes the upload root, a license file whose
@@ -548,9 +541,6 @@ def _check_size(label: str, size: int) -> None:
         )
 
 
-# ── Token resolution ───────────────────────────────────────────────────────────
-
-
 def resolve_token(token: str | None) -> str:
     """Resolve the Supabase access token (GitHub OAuth).
 
@@ -579,9 +569,6 @@ def resolve_token(token: str | None) -> str:
         f"the {TOKEN_ENV_VAR} environment variable to a Supabase access token "
         "(GitHub OAuth), or pass token=... explicitly."
     )
-
-
-# ── The publish flow ───────────────────────────────────────────────────────────
 
 
 @dataclass
@@ -620,7 +607,7 @@ def publish_dist(
         on_progress: Optional callback invoked with human-readable status lines,
             among them one per license file the build declares.
         on_warning: Optional callback for the warning a restricted license or a
-            non-commercial VRM earns; defaults to :func:`warnings.warn`. The publish
+            non-commercial VRM earns; defaults to ``warnings.warn``. The publish
             proceeds.
         attest: Asked, for each VRM only its author or someone they licensed may use
             as an avatar, whether the publisher is one of them. The VRM is published
@@ -628,7 +615,7 @@ def publish_dist(
             refuses every such VRM.
 
     Returns:
-        :class:`PublishResult` with the published simulation id.
+        ``PublishResult`` with the published simulation id.
 
     Raises:
         PublishError: on any client-side validation failure or server rejection.
@@ -844,7 +831,7 @@ def _check_presigned_url(url: str, path: str) -> None:
     if parsed.scheme not in ("http", "https") or not host or "undefined" in url:
         raise PublishError(
             f"Server returned an invalid upload URL for {path} ({url!r}). "
-            "This is a server-side misconfiguration — the mjswan Cloud API could "
+            "This is a server-side misconfiguration: the mjswan Cloud API could "
             "not sign an R2 upload URL (its R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / "
             "R2_SECRET_ACCESS_KEY are likely unset). No client change can fix this.",
             file=path,
@@ -874,7 +861,7 @@ def _parse_json(resp: HttpResponse, step: str) -> dict:
     """Parse a successful response body as JSON, or raise an actionable error.
 
     A 2xx whose body is *not* JSON usually means the request was intercepted
-    before it reached the API — most often an access proxy's login page (e.g.
+    before it reached the API: most often an access proxy's login page (e.g.
     Cloudflare Access), or ``$MJSWAN_API_BASE`` pointing at the wrong host.
     Surface that instead of a raw ``JSONDecodeError``.
     """
@@ -884,8 +871,8 @@ def _parse_json(resp: HttpResponse, step: str) -> dict:
         snippet = resp.body[:160].decode("utf-8", "replace").strip().replace("\n", " ")
         raise PublishError(
             f"{step}: expected a JSON response but got non-JSON (HTTP "
-            f"{resp.status}). The request was likely intercepted — e.g. a "
-            "login page from an access proxy (Cloudflare Access), or "
+            f"{resp.status}). The request likely never reached the API: an access "
+            "proxy's login page (Cloudflare Access) answered it, or "
             "$MJSWAN_API_BASE points somewhere that isn't the mjswan Cloud API. "
             f"First bytes: {snippet!r}"
         )

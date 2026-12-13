@@ -1,6 +1,6 @@
 """mjlab event terms as mjswan's, in all three modes, and the terrain spawn swap.
 
-Same resolution order as :mod:`.observation`.
+Same resolution order as ``observation``.
 """
 
 from __future__ import annotations
@@ -51,7 +51,7 @@ def _sanitize_event_params(params: dict[str, Any]) -> dict[str, Any]:
 def _adapt_event_cfg(term: Any, term_name: str | None = None) -> MjswanEventTermCfg:
     """Convert a single mjlab ``EventTermCfg`` to mjswan.
 
-    As in :func:`_adapt_obs_term`, params are sanitized only for the binding path.
+    As in ``_adapt_obs_term``, params are sanitized only for the binding path.
     """
     func = resolve(term.func, term_name, _custom_event_registry, EventBinding)
     raw_params = dict(getattr(term, "params", None) or {})

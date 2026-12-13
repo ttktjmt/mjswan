@@ -1,6 +1,6 @@
 """A group whose every term is constant has no graph to fuse.
 
-A policy can declare an input the browser has no live value for — a padding slot
+A policy can declare an input the browser has no live value for: a padding slot
 the trained network still expects. Such a term reads nothing off the env, so the
 group it sits in has no time-varying input and cannot become a graph. The build
 must fall back to serializing each term on its own (where a constant bakes into
@@ -60,7 +60,7 @@ def test_all_constant_group_serializes_per_term(tmp_path):
     )
     entry = serialize_observation_group(group, _trace_env(), tmp_path, "command")
 
-    # Per-term list, not a fused dict — there is no graph for a fused entry to name.
+    # Per-term list, not a fused dict: there is no graph for a fused entry to name.
     assert isinstance(entry, list)
     assert [e["name"] for e in entry] == ["pad", "pad2"]
     assert [e["native"] for e in entry] == ["constant", "constant"]

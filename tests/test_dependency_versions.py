@@ -56,7 +56,7 @@ def _read_npm_mujoco_version() -> str:
         )
     if version_spec in FORK_REBUILDS:
         return FORK_REBUILDS[version_spec]
-    # npm alias form: "npm:@scope/pkg@X.Y.Z" — extract trailing @version
+    # npm alias form "npm:@scope/pkg@X.Y.Z": extract trailing @version
     alias_match = re.search(r"@(\d+\.\d+\.\d+[^\"']*)$", version_spec)
     if alias_match:
         return alias_match.group(1)

@@ -55,7 +55,7 @@ def identify_license(text: str) -> Identification:
     """Which license a ``LICENSE`` text is.
 
     An SPDX tag on the first line wins; otherwise the text is matched on phrases only
-    one license contains, and what nothing matches is :data:`CUSTOM`.
+    one license contains, and what nothing matches is ``CUSTOM``.
     """
     first_line = text.split("\n", 1)[0]
     tagged = _TAG.match(first_line)

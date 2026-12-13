@@ -23,10 +23,6 @@ from mjswan.builder import Builder
 from mjswan.envs.mdp.actions import MuscleActivationActionCfg
 from mjswan.envs.mdp.actions.actions import validate_muscle_actuators
 
-# ---------------------------------------------------------------------------
-# Fixtures: minimal muscle / mixed-actuator MuJoCo models
-# ---------------------------------------------------------------------------
-
 MUSCLE_XML = """
 <mujoco>
   <worldbody>
@@ -96,11 +92,6 @@ def muscle_spec(tmp_path: Path) -> mujoco.MjSpec:
     return mujoco.MjSpec.from_file(str(xml_path))
 
 
-# ---------------------------------------------------------------------------
-# MuscleActivationActionCfg.to_dict()
-# ---------------------------------------------------------------------------
-
-
 class TestSerialization:
     def test_default_omits_scale_offset_and_normalize(self):
         cfg = MuscleActivationActionCfg(actuator_names=("m1", "m2"))
@@ -148,11 +139,6 @@ class TestSerialization:
         assert d["actuator_names"] == ["a", "b", "c"]
 
 
-# ---------------------------------------------------------------------------
-# Muscle dyntype is real in the test model (sanity-checks the fixtures)
-# ---------------------------------------------------------------------------
-
-
 class TestMuscleModelFixture:
     def test_muscle_xml_has_two_muscle_actuators(self, muscle_model):
         assert muscle_model.nu == 2
@@ -171,11 +157,6 @@ class TestMuscleModelFixture:
         )
         assert mixed_model.actuator_dyntype[muscle_id] == mujoco.mjtDyn.mjDYN_MUSCLE
         assert mixed_model.actuator_dyntype[motor_id] != mujoco.mjtDyn.mjDYN_MUSCLE
-
-
-# ---------------------------------------------------------------------------
-# validate_muscle_actuators: name resolution + dyntype enforcement
-# ---------------------------------------------------------------------------
 
 
 class TestValidateMuscleActuators:
@@ -224,11 +205,6 @@ class TestValidateMuscleActuators:
         cfg = MuscleActivationActionCfg(actuator_names=("doesnotexist",))
         with pytest.raises(ValueError, match="muscles"):
             validate_muscle_actuators(muscle_model, cfg, term_name="muscles")
-
-
-# ---------------------------------------------------------------------------
-# build.pipeline muscle validation: end-to-end at build time
-# ---------------------------------------------------------------------------
 
 
 class TestBuilderMuscleValidation:
@@ -305,11 +281,6 @@ class TestBuilderMuscleValidation:
             minimal_onnx,
         )
         builder._save_web(tmp_path / "out")  # should not raise
-
-
-# ---------------------------------------------------------------------------
-# Builder round-trip: muscle + policy_num_actions + initial_qpos/qvel
-# ---------------------------------------------------------------------------
 
 
 class TestBuilderMuscleRoundTrip:

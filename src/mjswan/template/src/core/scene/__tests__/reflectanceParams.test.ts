@@ -1,8 +1,8 @@
 /**
  * MuJoCo material -> three.js PBR mapping.
  *
- * The property worth pinning: a material that sets only `rgba` — which is every
- * material in Menagerie and mjlab, G1's and Microduck's included — is a dielectric.
+ * The property worth pinning: a material that sets only `rgba` (which is every
+ * material in Menagerie and mjlab, G1's and Microduck's included) is a dielectric.
  * MuJoCo's `specular` defaults to 0.5, and standing it in for `metalness` made
  * three.js hand half of the base colour to a metallic reflection with no
  * `scene.environment` to reflect, so a white robot rendered as grey metal.

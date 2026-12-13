@@ -109,7 +109,7 @@ export interface CommandTerm {
   getUiConfig?(): CommandUiConfig | null;
   /** One named piece of the term's state; `null` for a field it does not publish. */
   getStateField?(field: string): Float32Array | null;
-  /** Episode reset — the resample for a traced term, hence async and awaited. */
+  /** Episode reset: the resample for a traced term, hence async and awaited. */
   reset?(): void | Promise<void>;
   /** `afterReset`: an auto-reset ran `reset()` earlier in this step. */
   update?(dt: number, afterReset?: boolean): void;

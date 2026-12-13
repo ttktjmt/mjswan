@@ -16,7 +16,7 @@ A module imports from its own layer or below. An import that would point up (a m
 - **`app.py`** serves, packages and publishes a *built* document: `Builder.build()` returns its `MjswanApp`, so `builder.py` imports it. It reaches `cloud/` and `build/frontend.py` lazily (the latter to lay the engine beside a `.swn`, building it when no matching one is cached) and never imports `compile/`.
 - **`cloud/`** publishes a built document. It reads `document/` and `license/` and imports neither `build/` nor `compile/`.
 - **`build/`** writes every file of a document and is the one place that knows the shape of a manifest entry ([build.md](build.md)).
-- **`compile/`** traces a term body to ONNX bytes against an env it is handed. It writes no file and imports nothing from `mjlab/`; its only mjswan imports are the `envs/mdp/` registries its parity harness resolves terms through ([tracing.md](tracing.md)).
+- **`compile/`** traces a term body to ONNX bytes against an env it is handed. It writes no file and imports nothing from `mjlab/`; its only mjswan imports are what its parity harness resolves terms with: the `envs/mdp/` registries and bindings, and `managers/registry.py` ([tracing.md](tracing.md)).
 - **Leaves**: `mjlab/`, `source/`, `rig/`, `managers/`, `envs/mdp/`, `document/`, `license/`. Each depends on the object model at most through `TYPE_CHECKING` imports, but for one: `mjlab/task.py` imports `ViewerConfig`, which `adapt_viewer_config` builds from a task's viewer config.
 
 ### What `import mjswan` costs
@@ -30,7 +30,7 @@ One deliberate exception: with the `mjlab` extra installed, `envs/mdp/commands.p
 - **Packages and modules mjswan names are singular**: `build/`, `source/`, `license/`, `document/`, `build/asset.py`, `compile/slot.py`, `mjlab/observation.py`.
 - **mjlab-mirror paths keep mjlab's spelling**: `managers/observation_manager.py`, `envs/mdp/observations.py`, `envs/mdp/actions/`. Their import paths are a public contract (`from mjswan.managers.observation_manager import ObservationTermCfg` reads as mjlab's), so they are the one place plural names stay.
 - **A file never repeats its package's name**: `mjlab/observation.py`, not `adapters/mjlab_adapter.py`; `build/frontend.py`, not `build/build_client.py`. The same short name under `mjlab/`, `build/mdp/` and `compile/` (`observation`, `termination`, `event`, `command`, `action`, `actuator`) is intended: one module per manager kind per stage, always read qualified by its package.
-- **An underscore does not mean module-private.** Some helpers lost theirs when a module split (`term_provenance`, `resolved_params`, `is_from_mjlab`), but many shared names keep one: `compile/`'s tracers import `export.py`'s `_export_onnx` and `_register_consts`, and `mjlab/`, `build/` and `compile/parity.py` read the term registries in `envs/mdp/` and `managers/` (`_custom_registry`, `_action_registry`, `_actuator_registry`).
+- **An underscore does not mean module-private.** Many names other modules import keep one: `compile/`'s tracers import `export.py`'s `_export_onnx` and `_register_consts`, and `mjlab/`, `build/` and `compile/parity.py` read the term registries in `envs/mdp/` and `managers/` (`_custom_registry`, `_action_registry`, `_actuator_registry`).
 
 ## mjlab in three relations
 
@@ -62,4 +62,3 @@ Only the current layout is supported. No old module path imports, nothing maps o
 | Rename `CommandTermConfig` to `UiCommandTermCfg` | It also carries traced mjlab commands (`pending_trace`), so "UI" would be wrong; and it is not mjlab's `CommandTermCfg`, so that name would mislead. |
 | Rename `mdp.py` to avoid the `envs/mdp/` clash | `MdpConfig` is the object model's unit and `envs/mdp/` is mjlab's path; both are right where they are. |
 | Move `template/` under `build/` | npm, Vite, CI and hatch all point at `src/mjswan/template`; its Python side is `build/frontend.py`. |
-| Keep old import paths as shims | See *No compatibility layer*. |

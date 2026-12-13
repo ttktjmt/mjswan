@@ -68,7 +68,7 @@ describe('policyGraphRefs', () => {
   });
 });
 
-describe('policyGraphRefs — fused groups', () => {
+describe('policyGraphRefs: fused groups', () => {
   it('collects a fused group graph, named by `fused` rather than `onnx`', () => {
     // The whole group is one graph, so an `onnx`-only collector delivers no bytes.
     expect(

@@ -10,7 +10,7 @@ with the runtime holding ``state`` across frames and owning the resample timer. 
 term's ``reset`` adds to mjlab's ``CommandTerm.reset`` runs between the two, gated by
 ``reset_mask``, since it happens on an episode reset alone.
 
-mjlab's bodies narrow to the envs a draw selected; :mod:`.gate` keeps those sets whole
+mjlab's bodies narrow to the envs a draw selected; ``gate`` keeps those sets whole
 and gated, and every draw is traced at its range's low end so each guarded branch is
 taken. Before it ships, the graph is run against the term's own body on draws that take
 each selection both ways.
@@ -303,7 +303,7 @@ def trace_command_term(
     """Trace a stateful CommandTerm to ONNX.
 
     Promotes ``state_fields`` to explicit graph I/O and threads randomness through
-    ``rand``, then checks the graph against the term's own body (:func:`_verify`).
+    ``rand``, then checks the graph against the term's own body (``_verify``).
     """
     entity_attr_names = _entity_attrs(term)
     entity_name = getattr(getattr(term, "cfg", None), "entity_name", None)
@@ -455,7 +455,7 @@ def compare_step(
     current state; the largest difference, and what disagreed (``None`` if nothing).
 
     The body runs as mjlab runs it: no gating, and *rand* served through
-    :class:`ReplayRng`. Leaves the term in the body's next state.
+    ``ReplayRng``. Leaves the term in the body's next state.
     """
     reset_extra = _reset_extra(term)
     feeds = {f"prev_{f}": getattr(term, f).detach().cpu().numpy() for f in state_fields}
@@ -505,7 +505,7 @@ def compare_step(
 def _probe_draws(
     export: CommandExport, has_reset: bool
 ) -> list[tuple[torch.Tensor, bool, bool]]:
-    """``(rand, resample, reset)`` for :func:`_verify`: every draw at its low end (each
+    """``(rand, resample, reset)`` for ``_verify``: every draw at its low end (each
     selection taken), just under its high end (each skipped), then mixed."""
     ranges = torch.tensor(export.rand_ranges, dtype=torch.float32).reshape(-1, 2)
     low, span = ranges[:, 0], ranges[:, 1] - ranges[:, 0]
@@ -526,7 +526,7 @@ def _verify(export: CommandExport, term: Any, state_fields: list[str]) -> None:
 
     The trace took each guarded branch; one whose body is not a no-op when its guard
     fails would ship a command mjlab never issues, so the graph is run against the
-    body on :func:`_probe_draws`, chaining state from step to step.
+    body on ``_probe_draws``, chaining state from step to step.
     """
     run = reference_runner(export)
     snap = _snapshot_state(term)

@@ -45,7 +45,7 @@ class ConstantGroup(ValueError):
 
 @dataclass
 class GroupTermSpec:
-    """One term inside a fused group, as :func:`trace_observation_group` needs it."""
+    """One term inside a fused group, as ``trace_observation_group`` needs it."""
 
     name: str
     func: Callable[..., torch.Tensor]
@@ -317,7 +317,7 @@ def trace_termination_group(
 ) -> TerminationGroupExport:
     """Fuse termination terms into one graph, one bool lane each.
 
-    Same mechanics as :func:`trace_observation_group`.
+    Same mechanics as ``trace_observation_group``.
     """
     dynamic: dict[SlotKey, torch.Tensor] = {}
     constants: dict[SlotKey, torch.Tensor] = {}

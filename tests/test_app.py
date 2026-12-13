@@ -1,6 +1,6 @@
 """Tests for MjswanApp.
 
-L1 — pure Python, no MuJoCo/ONNX required (safe for pre-commit).
+L1: pure Python, no MuJoCo/ONNX required (safe for pre-commit).
 """
 
 import socket as _socket_module

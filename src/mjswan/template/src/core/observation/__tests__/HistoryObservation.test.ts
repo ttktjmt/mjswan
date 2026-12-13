@@ -50,7 +50,7 @@ describe('historyOffsets', () => {
     expect(historyOffsets({ name: 'x', history_length: 3 })).toEqual([2, 1, 0]);
   });
 
-  it('treats no history and a single frame alike — nothing to stack', () => {
+  it('treats no history and a single frame alike: nothing to stack', () => {
     expect(historyOffsets({ name: 'x' })).toBeNull();
     expect(historyOffsets({ name: 'x', history_length: 1 })).toBeNull();
   });
@@ -65,7 +65,7 @@ describe('historyOffsets', () => {
 describe('HistoryObservation', () => {
   it('sizes the term by frames stacked, not by how far back they reach', () => {
     const { history } = build({ name: 'x', history_offsets: [0, 4, 20] });
-    // 3 offsets x width 2 — not the 21 frames the buffer has to hold.
+    // 3 offsets x width 2, not the 21 frames the buffer has to hold.
     expect(history.size).toBe(6);
   });
 

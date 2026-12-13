@@ -3,7 +3,7 @@
 A proxy subclasses the real object's class, so the ``isinstance`` checks in term bodies
 keep passing, and replaces only what a pass needs to see: a sensor's ``.data``, a
 command's tensor attributes, ``env.sim``. A raw sim field travels as a
-:class:`_FieldProxy`, a tensor subclass whose indexing the tracer watches.
+``_FieldProxy``, a tensor subclass whose indexing the tracer watches.
 """
 
 from __future__ import annotations
@@ -237,7 +237,7 @@ def _holds_live(
 ) -> bool:
     """Whether *value* is a live object or holds one at any depth, inside containers
     and plain objects. A tensor or array counts when it views a buffer in *sim* (from
-    :func:`_sim_memory`). A reference back to a value in *within* (ids of the values
+    ``_sim_memory``). A reference back to a value in *within* (ids of the values
     enclosing it) is passed over."""
     if id(value) in within:
         return False

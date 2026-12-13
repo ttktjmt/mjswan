@@ -67,7 +67,7 @@ mjswan_app/
 
 `terms.py` is the single place an MDP term is rewritten: a term that `torch.onnx.export` will not trace gets a traceable re-implementation and its `register_*` call there, observation, termination, event or command alike. Only the terms that actually failed, because each one is a second copy of upstream math, and step `07` is what holds those copies to the original.
 
-Run it from the repo root with `python -m mjswan_app.main`. `mjswan info mjswan_app/dist` reads back what the build wrote — projects, scenes, MDPs, policies — and `app.save_document()` packs the document alone as `dist.swn`, one file that `mjswan serve`, `mjswan info` and `mjswan publish` all accept.
+Run it from the repo root with `python -m mjswan_app.main`. `mjswan info mjswan_app/dist` reads back what the build wrote (projects, scenes, MDPs, policies), and `app.save_document()` packs the document alone as `dist.swn`, one file that `mjswan serve`, `mjswan info` and `mjswan publish` all accept.
 
 ## What it will not write
 

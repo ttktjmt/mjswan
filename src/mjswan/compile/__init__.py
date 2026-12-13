@@ -1,11 +1,11 @@
 """Build-time tracing of mjlab MDP term bodies to ONNX graphs, plus a numeric parity
 harness validating the exported graphs against the live mjlab env.
 
-One pass records what a term reads (:mod:`.record`), a second replays those reads
-while torch traces the body (:mod:`.replay`); :mod:`.slot` names the reads and
-:mod:`.export` holds the mechanics every tracer shares. :mod:`.term`, :mod:`.event`,
-:mod:`.command`, :mod:`.action` and :mod:`.group` trace one kind of term each. Files are
-written by :mod:`mjswan.build.mdp`.
+One pass records what a term reads (``record``), a second replays those reads
+while torch traces the body (``replay``); ``slot`` names the reads and
+``export`` holds the mechanics every tracer shares. ``term``, ``event``,
+``command``, ``action`` and ``group`` trace one kind of term each. Files are
+written by ``mjswan.build.mdp``.
 
 See ``context/tracing.md``.
 """

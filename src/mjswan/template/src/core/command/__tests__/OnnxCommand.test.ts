@@ -1,6 +1,6 @@
 /**
  * The parity harness validates the graph's math Python-side; what is tested here is the
- * native half — the resample timer, state threading, seeded `rand`, the UI override,
+ * native half: the resample timer, state threading, seeded `rand`, the UI override,
  * the `entity_write` hand-off, and the never-block-never-queue boundary.
  *
  * The ONNX session is a fake, so these run headless with no ORT.
@@ -40,7 +40,7 @@ class FakeSession implements OnnxSession {
 
   run(feeds: Record<string, OnnxTensorLike>): Promise<Record<string, OnnxTensorLike>> {
     const index = this.calls.length;
-    // Snapshot feed data — the handler reuses tensors across frames.
+    // Snapshot feed data: the handler reuses tensors across frames.
     this.calls.push(
       Object.fromEntries(
         Object.entries(feeds).map(([k, v]) => [
@@ -546,11 +546,11 @@ describe('OnnxCommand: entity_write hand-off', () => {
       { session, rng: new SeededRng(1) },
     );
     await cmd.step(true);
-    expect(mjData.qpos[0]).toBe(0); // untouched — no write value supplied
+    expect(mjData.qpos[0]).toBe(0); // untouched: no write value supplied
   });
 });
 
-describe('OnnxCommand: debug-vis marker (generic — replaces LiftingCommand.ts)', () => {
+describe('OnnxCommand: debug-vis marker (generic, replaces LiftingCommand.ts)', () => {
   const LIFT_VIZ_CFG: OnnxCommandConfig = {
     name: 'OnnxCommand',
     onnx: 'command/lift_height.onnx',

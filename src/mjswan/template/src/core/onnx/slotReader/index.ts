@@ -6,7 +6,7 @@
  * baked-in indexing), in mjlab's element order (MJCF spec order, i.e. ascending model id
  * within an entity, free joint excluded), as float32.
  *
- * A `sim` slot is a raw `mjData` field — whole, or narrowed to the `rows` the term
+ * A `sim` slot is a raw `mjData` field: whole, or narrowed to the `rows` the term
  * indexes, so the graph need not gather them. An `EntityData` property with no reader in
  * `fields/` is traced through to the `sim` fields it reads, with mjlab's math in the
  * graph; a reader replaces that math with one input. The build emits a value slot only
@@ -68,14 +68,14 @@ export type SlotReaderOptions = {
   cameraSensors?: () => CameraSensorSet | null;
 };
 
-/** Whether an `Entity.data` field can be served — useful for a build-time check. */
+/** Whether an `Entity.data` field can be served (useful for a build-time check). */
 export function isReadableEntityField(field: string): boolean {
   return field in FIELD_READERS;
 }
 
 /**
- * A raw `mjData` field as float32 — whole, or the `rows` of its element axis the graph
- * takes, each row `shape[2:]` wide (`cvel` is 6 per body) — or null when `mjData` has no
+ * A raw `mjData` field as float32: whole, or the `rows` of its element axis the graph
+ * takes, each row `shape[2:]` wide (`cvel` is 6 per body). Null when `mjData` has no
  * such array.
  */
 export function readSimField(

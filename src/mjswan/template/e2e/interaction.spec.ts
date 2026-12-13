@@ -50,7 +50,7 @@ test('every pointer mode does its own job', async ({ page }) => {
     await page.evaluate(() => window.__probe!.reset());
   };
 
-  // ── view: a drag on the block orbits and touches nothing ──────────────
+  // view: a drag on the block orbits and touches nothing
   await arm('view');
   const view = () => page.evaluate(() => (window.__engine as HarnessEngine).camera.get());
   const before = await view();
@@ -64,7 +64,7 @@ test('every pointer mode does its own job', async ({ page }) => {
   expect(viewed.peakForce, 'view puts nothing on the block').toBe(0);
   expect(viewed.welded, 'view holds nothing').toBe(false);
 
-  // ── pull: a held drag has to put the block under a force ──────────────
+  // pull: a held drag has to put the block under a force
   await arm('pull');
   await page.mouse.move(x, y);
   await page.mouse.down();
@@ -74,7 +74,7 @@ test('every pointer mode does its own job', async ({ page }) => {
   await page.mouse.up();
   expect(pulled.peakForce, 'pull puts the block under a force').toBeGreaterThan(1);
 
-  // ── push: a tap, whose shove lasts one control step ────────────────────
+  // push: a tap, whose shove lasts one control step
   await arm('push');
   await page.mouse.move(x, y);
   await page.mouse.down();
@@ -82,7 +82,7 @@ test('every pointer mode does its own job', async ({ page }) => {
   await page.waitForTimeout(300);
   expect((await page.evaluate(() => window.__probe!.read())).peakForce, 'a tap shoves').toBeGreaterThan(1);
 
-  // ── weld: carrying a block means an active constraint ──────────────────
+  // weld: carrying a block means an active constraint
   await arm('weld');
   await page.mouse.move(x, y);
   await page.mouse.down();

@@ -82,7 +82,7 @@ You should see an interactive 3D view of a green box falling onto a red plane. C
 
     ---
 
-    Add a trained policy — one line if you trained with mjlab
+    Add a trained policy, in one line if you trained with mjlab
 
 -   :octicons-rocket-16:{ .lg .middle } __[Deployment](../guides/deployment.md)__
 

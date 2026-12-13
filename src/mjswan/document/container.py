@@ -136,8 +136,8 @@ def is_document_file(rel: str, projects: Collection[str]) -> bool:
 def document_files(dist_dir: str | Path) -> list[Path]:
     """The files a document consists of, relative to ``dist_dir``, manifest first.
 
-    Only :func:`is_document_file`'s: any other file is left out, as
-    :func:`unpack_document` would refuse it. Projects come from the manifest, not the
+    Only ``is_document_file``'s: any other file is left out, as
+    ``unpack_document`` would refuse it. Projects come from the manifest, not the
     disk, so the SPA's ``assets/`` is never one.
     """
     dist_dir = Path(dist_dir)
@@ -196,7 +196,7 @@ def write_document(dist_dir: str | Path, target: str | Path | None = None) -> Pa
 def unpack_document(document: str | Path, target_dir: str | Path) -> Path:
     """Expand a ``.swn`` into ``target_dir``, the tree the build wrote, and return it.
 
-    An entry other than the manifest and :func:`is_document_file`'s, or one landing
+    An entry other than the manifest and ``is_document_file``'s, or one landing
     outside the target, refuses the whole document before anything is written.
     """
     document = Path(document)

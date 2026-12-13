@@ -36,7 +36,7 @@ class _JoystickTerm:
 
 
 class _SilentTerm:
-    """Overrides nothing — ``CommandTerm.create_gui`` is a no-op base hook."""
+    """Overrides nothing: ``CommandTerm.create_gui`` is a no-op base hook."""
 
     def create_gui(
         self, name, server, get_env_idx, on_change=None, request_action=None
@@ -135,7 +135,7 @@ def test_a_button_without_an_icon_says_nothing_about_one():
 @pytest.mark.mjlab
 def test_records_mjlabs_real_velocity_joystick():
     """`UniformVelocityCommand.create_gui` reads only `self.cfg.ranges`, so no
-    built term or live env is needed — just bind it to a stand-in `self`."""
+    built term or live env is needed: just bind it to a stand-in `self`."""
     velocity_command = pytest.importorskip("mjlab.tasks.velocity.mdp.velocity_command")
     cfg = velocity_command.UniformVelocityCommandCfg(
         entity_name="robot",

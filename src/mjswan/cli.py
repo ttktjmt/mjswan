@@ -49,9 +49,6 @@ def _fmt_size(n: int) -> str:
     return f"{value:.1f} GB"
 
 
-# ── view ──────────────────────────────────────────────────────
-
-
 @app.command("view")
 def view_cmd(
     model: Annotated[Path, typer.Argument(help="Path to MuJoCo XML/MJCF file.")],
@@ -82,9 +79,6 @@ def view_cmd(
     with tempfile.TemporaryDirectory() as tmp:
         built_app = builder.build(output_dir=tmp)
         built_app.launch(host=host, port=port, open_browser=not no_open)
-
-
-# ── serve ─────────────────────────────────────────────────────
 
 
 @app.command("serve")
@@ -123,9 +117,6 @@ def serve_cmd(
         raise typer.Exit(1) from exc
 
     app_to_serve.launch(host=host, port=port, open_browser=not no_open, height=height)
-
-
-# ── publish ───────────────────────────────────────────────────
 
 
 @app.command("publish")
@@ -222,9 +213,6 @@ def _interactive() -> bool:
     return sys.stdin.isatty()
 
 
-# ── login / logout / whoami ────────────────────────────────────
-
-
 def _do_login(*, open_browser: bool) -> bool:
     """Run the OAuth flow and report which account signed in.
 
@@ -294,8 +282,6 @@ def logout_cmd() -> None:
             f"[dim]Not logged in (no credentials at {credentials_path()}).[/dim]"
         )
 
-
-# ── new ───────────────────────────────────────────────────────
 
 _TEMPLATES: dict[str, dict[str, str]] = {
     "hello-world": {
@@ -420,8 +406,6 @@ def new_cmd(
     console.print(f"\n[bold]Done![/bold] Start with:\n  cd {name}\n  python main.py")
 
 
-# ── demo ──────────────────────────────────────────────────────
-
 #: Name → (module it runs, what it builds). The modules live under `examples/`, which a
 #: source checkout has and an installed wheel does not; `tests/test_cli_demo.py` checks
 #: each one exists.
@@ -461,9 +445,6 @@ def demo_cmd(
         raise typer.Exit(1)
 
     _run_module(_DEMOS[name][0])
-
-
-# ── info ──────────────────────────────────────────────────────
 
 
 @app.command("info")
@@ -594,8 +575,6 @@ def _describe_projects(tree, root: Path, manifest: dict) -> int:
                 )
     return total_bytes
 
-
-# ── skin ──────────────────────────────────────────────────────
 
 skin_app = typer.Typer(
     name="skin",
@@ -794,9 +773,6 @@ def _rest_pose(model, guess, bones: dict[str, str]):
     for name, axis in g.arm_joints(model, bones):
         console.print(f"    {_inert(name)}  [dim]axis {axis}[/dim]")
     return None
-
-
-# ── version ───────────────────────────────────────────────────
 
 
 @app.command("version")
