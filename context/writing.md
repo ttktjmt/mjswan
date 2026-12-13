@@ -3,6 +3,19 @@
 How prose is written here: comments, docstrings, Markdown, messages and test names.
 [tests/test_writing.py](../tests/test_writing.py) checks every rule here that a script can see.
 
+## What to write
+
+- **Don't copy what a file already states.**
+  Version numbers, permissions, `__all__`, CLI help, Makefile targets and docstrings are read where they live; prose says only the policy (pinned, floored, capped) and its reason, and links the file.
+- **Explain a thing in one place.**
+  An area's rules and reasons live in its `context/` file; CONTEXT.md is the map and AGENTS.md the entry point, and both link to that file instead of summarizing it.
+- **When prose and code disagree, fix the prose,** in the change that makes it wrong when you can.
+- **No history or plans.**
+  How something came to be is in git and what may come later is in an issue; prose says what holds now.
+- **Cut a sentence that would hold for any project, or that only restates its neighbor.**
+- **One rule per bullet.**
+  A paragraph that strings rules together becomes a list, under a heading if the file has sections; the words stay.
+
 ## Punctuation
 
 - **No em dashes (U+2014)** in any tracked file.
