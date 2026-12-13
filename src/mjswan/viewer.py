@@ -149,7 +149,11 @@ class MuscleConfig:
     its volume as the path shortens, or the path itself, coloured."""
 
     color: Literal["activation", "uniform"] = "activation"
-    """MyoSuite's ``muscle_color``: by activation, or one anatomical red."""
+    """MyoSuite's ``muscle_color``: by activation, or one colour, whatever the style."""
+
+    rgb: tuple[float, float, float] = (0.42, 0.11, 0.1)
+    """The uniform colour, linear RGB in [0, 1], when ``color`` is not ``activation``.
+    MyoSuite's anatomical red by default."""
 
     scale: float = 1.0
     """MyoSuite's ``muscle_scale``: multiplies every tube's radius."""
@@ -170,6 +174,13 @@ class MuscleConfig:
                 )
         if not (math.isfinite(self.scale) and self.scale > 0):
             raise ValueError(f"MuscleConfig.scale must be positive, not {self.scale!r}")
+        if len(self.rgb) != 3 or not all(
+            isinstance(c, (int, float)) and math.isfinite(c) and 0 <= c <= 1
+            for c in self.rgb
+        ):
+            raise ValueError(
+                f"MuscleConfig.rgb must be three linear RGB channels in [0, 1], not {self.rgb!r}"
+            )
 
 
 __all__ = ["MuscleConfig", "ViewerConfig"]

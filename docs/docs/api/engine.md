@@ -174,9 +174,15 @@ A `MuscleView` takes the names of MyoSuite's `RenderConfig`:
 | Field | MyoSuite | Values |
 |---|---|---|
 | `style` | `muscles` | `volumetric` (default): a tube along the tendon path, a fusiform belly with thin tendons. `paths`: the path itself, coloured. |
-| `color` | `muscle_color` | `activation` (default): a tube goes from pale to deep red with the activation, a path from dark grey to red with its fourth root. `uniform`: one anatomical red. |
+| `color` | `muscle_color` | `activation` (default): a tube goes from pale to deep red with the activation, a path from dark grey to red with its fourth root. `uniform`: the view's own `rgb`, whatever the style. |
+| `rgb` | (none) | The uniform colour, linear RGB in [0, 1]. Default MyoSuite's anatomical red, `[0.42, 0.11, 0.1]`. `muscleRgbToHex` / `hexToMuscleRgb` convert for a host's sRGB colour input. |
 | `scale` | `muscle_scale` | Multiplies every tube's radius. Default 1. |
 | `detail` | (none) | Points per tube ring: `full` (default) 12, as MyoSuite; `light` 6, half the vertices, for a slower device. |
+
+The style and the colouring are independent: tubes or paths, each by activation or in one
+colour. The panel draws them as its **Muscles** menu, an **Activation colour** switch, a
+**Muscle colour** picker while the colour is uniform, and **Light tubes** while the style
+is volumetric.
 
 A tube keeps the volume MyoSuite gives its muscle, so it thickens as the path shortens;
 activation changes only its colour. The shape is fixed at keyframe 0 (`qpos0` without

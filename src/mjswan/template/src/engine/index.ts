@@ -19,3 +19,5 @@ export { createEngine } from './createEngine';
 export { createEngine as default } from './createEngine';
 // Which traced graphs a config refers to, for a caller assembling inputs by hand.
 export { policyGraphRefs } from '../core/onnx/graphRefs';
+// A muscle view's uniform colour is linear RGB; a host's colour input is sRGB hex.
+export { muscleRgbToHex, hexToMuscleRgb } from '../core/muscle/muscles';

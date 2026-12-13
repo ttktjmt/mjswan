@@ -18,19 +18,30 @@ import {
 export interface MuscleView {
   /** MyoSuite's `muscles`: a volume-preserving tube along each tendon path, or the path coloured. */
   style: 'volumetric' | 'paths';
-  /** MyoSuite's `muscle_color`: by activation, or one anatomical red. */
+  /** MyoSuite's `muscle_color`: by activation, or one colour, independent of `style`. */
   color: 'activation' | 'uniform';
+  /** The uniform colour, linear RGB, when `color` is not `activation`. MyoSuite's red by default. */
+  rgb: readonly [number, number, number];
   /** MyoSuite's `muscle_scale`: multiplies every tube's radius. */
   scale: number;
   /** Points per tube ring: `full` 12, as MyoSuite; `light` 6, for half the vertices. */
   detail: 'full' | 'light';
 }
 
-export const DEFAULT_MUSCLE_VIEW: MuscleView = Object.freeze({ style: 'volumetric', color: 'activation', scale: 1, detail: 'full' });
+export const DEFAULT_MUSCLE_VIEW: MuscleView = Object.freeze({
+  style: 'volumetric',
+  color: 'activation',
+  rgb: Object.freeze([...MUSCLE_UNIFORM]) as readonly [number, number, number],
+  scale: 1,
+  detail: 'full',
+});
 
 const STYLES: readonly unknown[] = ['volumetric', 'paths'];
 const COLORS: readonly unknown[] = ['activation', 'uniform'];
 const DETAILS: readonly unknown[] = ['full', 'light'];
+
+const isRgb = (v: unknown): boolean =>
+  Array.isArray(v) && v.length === 3 && v.every((c) => typeof c === 'number' && Number.isFinite(c) && c >= 0 && c <= 1);
 
 /** `view` over `base`, frozen as the state hands it out; a value `view` gets wrong keeps `base`'s, with a warning. */
 export function mergeMuscleView(base: MuscleView, view: Partial<MuscleView>): MuscleView {
@@ -44,9 +55,23 @@ export function mergeMuscleView(base: MuscleView, view: Partial<MuscleView>): Mu
   return Object.freeze({
     style: pick('style', (v) => STYLES.includes(v)),
     color: pick('color', (v) => COLORS.includes(v)),
+    rgb: Object.freeze([...pick('rgb', isRgb)]) as readonly [number, number, number],
     scale: pick('scale', (v) => typeof v === 'number' && Number.isFinite(v) && v > 0),
     detail: pick('detail', (v) => DETAILS.includes(v)),
   });
+}
+
+/** A view's linear RGB as a hex swatch, for a colour input. */
+export function muscleRgbToHex(rgb: readonly number[]): string {
+  const color = new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2], THREE.LinearSRGBColorSpace);
+  return `#${color.getHexString(THREE.SRGBColorSpace)}`;
+}
+
+/** A colour input's hex as a view's linear RGB, or null while the text is not a colour yet. */
+export function hexToMuscleRgb(hex: string): [number, number, number] | null {
+  if (!/^#?[0-9a-fA-F]{6}$/.test(hex)) return null;
+  const { r, g, b } = new THREE.Color(hex.startsWith('#') ? hex : `#${hex}`);
+  return [r, g, b];
 }
 
 /** Every muscle's tubes as one mesh, for one ring size; muscle `i` owns vertices `starts[i]` to `starts[i + 1]`. */
@@ -111,35 +136,30 @@ export class Muscles {
 
   setView(view: MuscleView | null): void {
     this.view = view;
-    const rgb = view?.style === 'paths' && view.color === 'uniform' ? MUSCLE_UNIFORM : TENDON_RGB;
-    for (const t of this.tendons) {
-      this.paint.hidden[t] = view?.style === 'volumetric' ? 1 : 0;
-      this.paint.rgb.set(rgb, 3 * t);
-    }
+    for (const t of this.tendons) this.paint.hidden[t] = view?.style === 'volumetric' ? 1 : 0;
     if (view?.style !== 'volumetric') {
       if (this.tubes) this.tubes.group.visible = false;
+      this.paintTendons();
       return;
     }
     const k = view.detail === 'light' ? 6 : 12;
     if (this.tubes?.k !== k) this.buildTubes(k);
     this.tubes!.group.visible = true;
-    if (view.color === 'uniform') this.fillColours(() => MUSCLE_UNIFORM);
+    this.colourTubes();
   }
 
   /** After each forward: the tendons' colours, and what the next frame's tubes are built from. */
   update(data: MjData): void {
     const view = this.view;
     if (!view) return;
-    if (view.color === 'activation') {
-      const act = data.act;
-      const ctrl = data.ctrl;
-      for (let i = 0; i < this.count; i++) {
-        // Muscle gain without muscle dynamics keeps no activation: the control stands in.
-        const adr = this.actadr[i];
-        this.activations[i] = adr >= 0 ? act[adr] : ctrl[this.actuators[i]];
-        if (view.style === 'paths') muscleColour(this.activations[i], true, this.paint.rgb, 3 * this.tendons[i]);
-      }
+    const act = data.act;
+    const ctrl = data.ctrl;
+    for (let i = 0; i < this.count; i++) {
+      // Muscle gain without muscle dynamics keeps no activation: the control stands in.
+      const adr = this.actadr[i];
+      this.activations[i] = adr >= 0 ? act[adr] : ctrl[this.actuators[i]];
     }
+    if (view.style === 'paths') this.paintTendons();
     if (view.style !== 'volumetric') return;
     this.wrapXpos = copy(data.wrap_xpos, this.wrapXpos);
     this.wrapObj = copy(data.wrap_obj, this.wrapObj);
@@ -170,7 +190,27 @@ export class Muscles {
     }
     tubes.positions.needsUpdate = true;
     tubes.normals.needsUpdate = true;
-    if (view.color !== 'activation') return;
+    this.colourTubes();
+  }
+
+  /** The muscle tendons in the view's colour; the other tendons keep theirs. */
+  private paintTendons(): void {
+    const view = this.view;
+    for (let i = 0; i < this.count; i++) {
+      const t = this.tendons[i];
+      if (!view) this.paint.rgb.set(TENDON_RGB, 3 * t);
+      else if (view.color === 'uniform') this.paint.rgb.set(view.rgb, 3 * t);
+      else muscleColour(this.activations[i], true, this.paint.rgb, 3 * t);
+    }
+  }
+
+  private colourTubes(): void {
+    const view = this.view;
+    if (!this.tubes || !view) return;
+    if (view.color === 'uniform') {
+      this.fillColours(() => view.rgb);
+      return;
+    }
     this.fillColours((i) => {
       muscleColour(this.activations[i], false, this.colour, 0);
       return this.colour;

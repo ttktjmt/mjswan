@@ -18,10 +18,12 @@ shortcuts.
   spatial tendon that starts at a site, as MyoSuite selects them) can be drawn as
   MyoSuite's volumetric tubes, a fusiform belly that keeps its volume as the path
   shortens, with a tube per pulley branch, or along their tendon paths; coloured by
-  activation or in one anatomical red. The tubes match MyoSuite's to 1e-9 m. The
-  panel's **Muscles** menu and `?muscles=` switch between those and the plain tendons,
-  and **Light tubes** halves the vertices; `engine.muscles.set(partial)` and `reset()`
-  do it for a host, and the state's `muscles` reports the view and the count. A scene
+  activation or in one colour, the two switched independently. The tubes match
+  MyoSuite's to 1e-9 m. The panel's **Muscles** menu and `?muscles=` switch between
+  those and the plain tendons, **Activation colour** turns the colouring by activation
+  on and off, **Muscle colour** picks the uniform colour, and **Light tubes** halves
+  the vertices; `engine.muscles.set(partial)` and `reset()` do it for a host, and the
+  state's `muscles` reports the view and the count. A scene
   starts as `scene.set_muscles(MuscleConfig(...))` says (ADR 0012, **document format
   10**), and as every tendon without it.
 

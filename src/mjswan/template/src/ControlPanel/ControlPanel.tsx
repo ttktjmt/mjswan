@@ -5,6 +5,7 @@ import {
   Box,
   Button,
   Checkbox,
+  ColorInput,
   Divider,
   Image,
   Menu,
@@ -50,12 +51,34 @@ import type {
   XrSessionDescriptor,
   XrSessionId,
 } from '../engine';
+import { hexToMuscleRgb, muscleRgbToHex } from '../core/muscle/muscles';
 
 const MUSCLE_STYLES = [
   { value: 'off', label: 'Off' },
   { value: 'paths', label: 'Paths' },
   { value: 'volumetric', label: 'Volumetric' },
 ];
+
+/** The uniform muscle colour; half-typed hex stays in the box until it parses. */
+function MuscleColourInput({ rgb, onChange }: { rgb: readonly [number, number, number]; onChange: (rgb: [number, number, number]) => void }) {
+  const hex = muscleRgbToHex(rgb);
+  const [text, setText] = useState(hex);
+  useEffect(() => setText(hex), [hex]);
+  return (
+    <ColorInput
+      id="muscles-colour"
+      value={text}
+      onChange={(value) => {
+        setText(value);
+        const parsed = hexToMuscleRgb(value);
+        if (parsed) onChange(parsed);
+      }}
+      size="xs"
+      withEyeDropper={false}
+      popoverProps={{ zIndex: 1000 }}
+    />
+  );
+}
 
 export interface SelectOption {
   value: string;
@@ -743,6 +766,21 @@ function ControlPanel(props: ControlPanelProps) {
                 }}
                 comboboxProps={{ zIndex: 1000 }}
               />
+            </LabeledInput>
+          )}
+          {muscles && muscles.count > 0 && muscles.view && (
+            <LabeledInput id="muscles-activation" label="Activation colour">
+              <Checkbox
+                id="muscles-activation"
+                checked={muscles.view.color === 'activation'}
+                onChange={(event) => onMusclesChange?.({ color: event.currentTarget.checked ? 'activation' : 'uniform' })}
+                size="xs"
+              />
+            </LabeledInput>
+          )}
+          {muscles && muscles.count > 0 && muscles.view?.color === 'uniform' && (
+            <LabeledInput id="muscles-colour" label="Muscle colour">
+              <MuscleColourInput rgb={muscles.view.rgb} onChange={(rgb) => onMusclesChange?.({ rgb })} />
             </LabeledInput>
           )}
           {muscles && muscles.count > 0 && muscles.view?.style === 'volumetric' && (

@@ -949,17 +949,19 @@ Build a `ViewerConfig` from explicit Cartesian viewer/target positions — `look
 class mjswan.MuscleConfig(
     style: Literal["volumetric", "paths"] = "volumetric",
     color: Literal["activation", "uniform"] = "activation",
+    rgb: tuple[float, float, float] = (0.42, 0.11, 0.1),
     scale: float = 1.0,
     detail: Literal["full", "light"] = "full",
 )
 ```
 
-How a scene draws its muscles until the viewer changes it, applied via `SceneHandle.set_muscles()`. The fields take the names of MyoSuite's `RenderConfig`; anything else raises `ValueError`.
+How a scene draws its muscles until the viewer changes it, applied via `SceneHandle.set_muscles()`. The fields take the names of MyoSuite's `RenderConfig`, plus mjswan's own `rgb` and `detail`; anything else raises `ValueError`.
 
 | Field | MyoSuite | Description |
 |---|---|---|
 | `style` | `muscles` | `volumetric`: a tube along each tendon path, a fusiform belly that keeps its volume as the path shortens, a tube per pulley branch. `paths`: the path itself, coloured. |
-| `color` | `muscle_color` | `activation`: a tube from pale to deep red, a path from dark grey to red. `uniform`: one anatomical red. |
+| `color` | `muscle_color` | `activation`: a tube from pale to deep red, a path from dark grey to red. `uniform`: the `rgb` colour, whatever the style. |
+| `rgb` | (none) | The uniform colour, linear RGB in [0, 1]; MyoSuite's anatomical red by default. |
 | `scale` | `muscle_scale` | Multiplies every tube's radius. |
 | `detail` | (none) | Points per tube ring: `full` 12, as MyoSuite; `light` 6, half the vertices, for a slower device. |
 

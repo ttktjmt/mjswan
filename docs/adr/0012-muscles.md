@@ -27,7 +27,9 @@ viewers as data.
 The muscles are those MyoSuite draws: muscle actuators on a spatial tendon that starts at
 a site. A view takes the names of MyoSuite's `RenderConfig`: `style` (its `muscles`),
 `color` (`muscle_color`) and `scale` (`muscle_scale`); `detail` is mjswan's own, for a
-slower device. `core/muscle/tubes.ts` ports `muscle_tubes.py` and the math of
+slower device, and `rgb` is its own too, the uniform colour MyoSuite fixes to one red.
+The style and the colouring are independent fields, tubes or paths by activation or in
+`rgb`, and the panel switches each on its own. `core/muscle/tubes.ts` ports `muscle_tubes.py` and the math of
 `_write_muscle_tubes` under MyoSuite's Apache-2.0 license, a tendon over pulleys getting
 a tube per branch as MyoSuite #810 draws it. `tests/dump_muscle_fixture.py` records what
 MyoSuite's own functions draw, and the commit they came from; `tubes.test.ts` holds the
