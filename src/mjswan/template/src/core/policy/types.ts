@@ -3,6 +3,7 @@ import type { Scene } from 'three';
 
 import type { DelayConfigEntry } from '../action/commandDelay';
 import type { OnnxActionGraphConfig, OnnxActionProcessConfig } from '../action/OnnxActionProcess';
+import type { ActuatorStateField } from '../actuator/evaluator';
 import type { CommandsConfig } from '../command';
 import type { CommandManager } from '../command/CommandManager';
 import type { DebugVisConfig } from '../debugViz/drawings';
@@ -48,19 +49,34 @@ export type ActionConfigEntry = {
   use_default_offset?: boolean;
   stiffness?: number | number[] | Record<string, number>;
   damping?: number | number[] | Record<string, number>;
+  /** mjlab's DC motor torque-speed curve on the term's joints (format 10). */
+  saturation_effort?: number | number[] | Record<string, number>;
+  velocity_limit?: number | number[] | Record<string, number>;
   actuator_names?: string[];
   clip?: Record<string, readonly number[]>;
-  /** Ramp each target across the substeps, from the previous processed action (ADR 0009). */
+  /** Ramp each target across the substeps, from the previous processed action. */
   interpolate?: boolean;
   /** Seconds from an episode's start during which every target is the measured position. */
   hold_s?: number;
   /** mjlab's actuator command delays (`ActuatorCfg.delay_*`) on the term's joints. */
   delay?: DelayConfigEntry[];
-  /** A traced term's `process_actions`, which replaces the native formula (ADR 0009). */
+  /** A traced term's `process_actions`, which replaces the native formula. */
   process?: OnnxActionProcessConfig;
   /** A traced term's `reset`, present when it writes the term's state. */
   reset?: OnnxActionGraphConfig;
   [key: string]: unknown;
+};
+
+/** An mjlab actuator's traced torque law (format 11). */
+export type ActuatorConfigEntry = {
+  /** The model joints the law drives, in its graph's column order. */
+  joints: string[];
+  /** The law's graph, scene-relative, run by `core/actuator/` rather than ONNX Runtime. */
+  onnx: string;
+  /** What the law carries from substep to substep (a learned actuator's history). */
+  state_fields?: ActuatorStateField[];
+  func?: string;
+  doc?: string;
 };
 
 export type TerminationConfigEntry = {
@@ -87,9 +103,9 @@ export type PolicyConfig = {
    */
   clip_actions?: number;
   /**
-   * The ONNX input slot table (ADR 0006 §5): `in_keys[i]` names the tensor that fills the
-   * network's i-th input, an observation group or one the runtime synthesizes. Absent
-   * for the common single-input policy, whose one input takes the `actor` group.
+   * The ONNX input slot table: `in_keys[i]` names the tensor that fills the network's
+   * i-th input, an observation group or one the runtime synthesizes. Absent for the
+   * common single-input policy, whose one input takes the `actor` group.
    */
   in_keys?: string[];
   /** The output slot table, positional like `in_keys`; absent means `['action']`. */
@@ -107,8 +123,10 @@ export type PolicyConfig = {
   }>;
   observations?: Record<string, ObservationGroupConfig>;
   actions?: Record<string, ActionConfigEntry>;
+  /** The MDP's traced actuator laws, keyed by a name of their class and place. */
+  actuators?: Record<string, ActuatorConfigEntry>;
   terminations?: Record<string, TerminationConfigEntry>;
-  /** The MDP's event terms, switched with the policy rather than held by the scene (ADR 0006 §3). */
+  /** The MDP's event terms, switched with the policy rather than held by the scene. */
   events?: EventConfig[];
   /** The sensors and reward terms Debug Viz draws beside the command terms. */
   debug_vis?: DebugVisConfig;

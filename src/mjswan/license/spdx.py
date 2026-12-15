@@ -1,9 +1,9 @@
 """Which license a text is, what tier that puts it in, and the standard texts mjswan can
-write itself (ADR 0007).
+write itself.
 
-The identifier and tier table mirror mjswan Cloud's ``@mjswan/licenses`` and are kept in
-step by hand; the platform's copy decides what a publish is accepted with. Nothing here
-verifies a claim: a text is classified when it can be and otherwise left alone.
+The identifier and tier table mirror mjswan Cloud's and are kept in step by hand; the
+platform's copy decides what a publish is accepted with. Nothing here verifies a claim:
+a text is classified when it can be and otherwise left alone.
 """
 
 from __future__ import annotations
@@ -55,7 +55,7 @@ def identify_license(text: str) -> Identification:
     """Which license a ``LICENSE`` text is.
 
     An SPDX tag on the first line wins; otherwise the text is matched on phrases only
-    one license contains, and what nothing matches is :data:`CUSTOM`.
+    one license contains, and what nothing matches is ``CUSTOM``.
     """
     first_line = text.split("\n", 1)[0]
     tagged = _TAG.match(first_line)

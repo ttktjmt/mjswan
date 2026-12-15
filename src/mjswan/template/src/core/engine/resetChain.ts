@@ -17,7 +17,7 @@
 import type { EventContext } from '../event/EventBase';
 import type { PolicyState } from '../policy/types';
 
-/** The reset-mode event dispatch this chain awaits — `EventManager`. */
+/** The reset-mode event dispatch this chain awaits: `EventManager`. */
 export interface ResetEventSource {
   onReset(context: EventContext): Promise<void>;
 }

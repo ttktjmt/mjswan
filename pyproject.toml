@@ -3,7 +3,19 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build]
-exclude = ["src/mjswan/template/.nodeenv", "src/mjswan/template/node_modules", "**/__pycache__/**"]
+exclude = [
+    "src/mjswan/template/.nodeenv",
+    "src/mjswan/template/node_modules",
+    "**/__pycache__/**",
+    # Frontend tests, which `_source_fingerprint` also skips so the wheel's dist/ still matches.
+    "src/mjswan/template/src/**/__tests__/**",
+    "src/mjswan/template/src/**/*.test.ts",
+    "src/mjswan/template/src/**/*.test.tsx",
+    "src/mjswan/template/e2e/**",
+    "src/mjswan/template/harness*.html",
+    "src/mjswan/template/playwright.config.ts",
+    "src/mjswan/template/vitest.config.ts",
+]
 # Client build is in the gitignore, but we still want it in the distribution.
 ignore-vcs = true
 
@@ -54,8 +66,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# --- Sources, one per backend (ADR 0008). Each is imported inside a function, so
-# `import mjswan` needs none of them.
+# Sources, one per backend. Each is imported inside a function, so `import mjswan`
+# needs none of them.
 wandb = [
     "wandb>=0.23.1",
 ]
@@ -66,14 +78,16 @@ hf = [
 # branch, and term tracing.
 mjlab = [
     "mjlab==1.6.0",
+    # 0.0.17 requires `mujoco-core`, which installs a second `mujoco` over the core pin.
+    "mjviser<0.0.17",
     "torch>=2.9.1",
 ]
 
-# --- Tooling: only what `make check` runs. The ruff workflow installs this alone, so
+# Tooling: only what `make check` runs. The ruff workflow installs this alone, so
 # a source backend here would make the lint job download torch.
 check = [
     # Pinned exactly, not floored. CI installs this fresh, so a floor resolves
-    # to whatever ruff is newest that day — and a ruff release that stabilizes a
+    # to whatever ruff is newest that day, and a ruff release that stabilizes a
     # preview rule turns the lint job red with no change to this repo. That already
     # happened once: `PLR0917` (too many positional arguments) went stable in
     # 0.16.0 and failed a `__init__` that had passed for months. A lint version is
@@ -94,6 +108,8 @@ dev = [
     "pre-commit>=3.3.2",
     # The whitespace hooks run from .venv, so uv.lock pins them.
     "pre-commit-hooks==3.2.0",
+    # tests/test_writing.py reads the public docstrings with it, as mkdocstrings does for the docs.
+    "griffelib>=2.4",
 ]
 
 # What `examples/demo/main.py` imports; the deploy workflow installs this alone.
@@ -195,6 +211,6 @@ required-environments = [
 testpaths = ["tests"]
 pythonpath = ["."]
 markers = [
-    "slow: triggers frontend build — exclude from pre-commit with -m 'not slow'",
+    "slow: triggers frontend build (exclude from pre-commit with -m 'not slow')",
     "mjlab: requires the examples extras (mjlab/torch/onnxruntime) and is skipped otherwise",
 ]

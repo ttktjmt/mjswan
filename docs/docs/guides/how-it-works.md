@@ -4,8 +4,8 @@ icon: octicons/cpu-16
 
 # How the Build Works
 
-A mjswan app has no server. Everything the browser needs — the model, the policy
-network, and the MDP logic that surrounds it — is compiled into static files at build
+A mjswan app has no server. Everything the browser needs (the model, the policy
+network, and the MDP logic that surrounds it) is compiled into static files at build
 time. This page explains what `builder.build()` produces and why, so that error messages
 and artifact layouts read as intentional rather than mysterious.
 
@@ -22,14 +22,11 @@ reset, and the commands a user steers with. In mjlab those are Python functions 
 PyTorch tensors. In a browser there is no Python and no PyTorch.
 
 mjswan's answer is to **trace those functions to ONNX at build time** and run them with
-ONNX Runtime Web — the same runtime that already runs the policy network.
+ONNX Runtime Web, the same runtime that already runs the policy network.
 
-!!! info "Design record"
-    The reasoning behind this, including the alternatives that were rejected, is
-    [ADR 0005](https://github.com/ttktjmt/mjswan/blob/main/docs/adr/0005-onnx-traced-terms-superseding-the-declarative-dsl.md){:target="_blank"}.
-    Earlier versions of mjswan interpreted a hand-written JSON DSL in TypeScript
-    instead; that required a second implementation of every mjlab operation, kept
-    numerically in lockstep by hand.
+!!! info "Why not a DSL"
+    A hand-written JSON DSL interpreted in TypeScript would need a second implementation
+    of every mjlab operation, kept numerically in lockstep by hand.
 
 ## What that buys you
 
@@ -49,7 +46,7 @@ ObservationGroupCfg(
 )
 ```
 
-A term you write yourself is treated identically — same signature, same treatment, no
+A term you write yourself is treated identically: same signature, same treatment, no
 registration step.
 
 **Nothing is silently dropped.** A term the tracer cannot express fails the build and
@@ -61,7 +58,7 @@ build.
 **Numbers are verified, not assumed.** A parity harness steps the real mjlab environment
 and feeds the same states through the exported graphs, asserting every term's output
 matches every step. Across the seven reference mjlab tasks (73 terms) the worst
-disagreement is ~9e-08 — float32 rounding.
+disagreement is ~9e-08 (float32 rounding).
 
 ## The pipeline
 
@@ -106,7 +103,7 @@ substep, not once per control step), and it must be synchronous. Only a task's o
 `process`, once per control step, is a graph.
 
 Only these five managers exist. Reward, curriculum, metrics, and recorders are training
-concerns and mjswan is a playback tool, so a task's reward config is simply ignored — it
+concerns and mjswan is a playback tool, so a task's reward config is simply ignored: it
 is never emitted into the bundle.
 
 ### Fusion
@@ -116,7 +113,7 @@ motivation is per-call overhead, not arithmetic: a JS→WASM crossing, tensor ma
 and a promise round-trip cost the same whether the graph has one node or a hundred.
 
 A real measurement, Velocity-Flat-G1: five observation terms compiled to five graphs of
-**one node each** — three of them a bare `Identity`, because the term body was
+**one node each**, three of them a bare `Identity`, because the term body was
 `sensor.data`. At 50 Hz that is 250 ONNX Runtime calls per second whose entire arithmetic,
 per step, is 58 float subtractions and 9 copied floats. Fused, it is one 59-node graph and
 one call per control step. Fusion also removes duplicated slot work, since a slot feeding
@@ -150,10 +147,11 @@ manifest's MDP entry, and the browser's slot reader serves each one, mostly from
 ]
 ```
 
-Seven slot namespaces exist: an entity `data` field (as above), a named MuJoCo sensor's
+Eight slot namespaces exist: an entity `data` field (as above), a named MuJoCo sensor's
 `sensordata` window, a live command's state field, the episode step counter mjlab's
 `time_out` reads (`{"env": "episode_length_buf"}`), the policy's last action mjlab's
-`last_action` reads (`{"action": "action"}`), the rows of an `mjModel` field an event
+`last_action` reads (`{"action": "action"}`), an action term's internals (a traced term's
+state field, or any term's `_processed_actions`), the rows of an `mjModel` field an event
 reads (below), and a raw `mjData` field:
 
 ```json
@@ -167,8 +165,8 @@ browser needs to compute it: the rays of a `RayCastSensor`, the layout of a
 browser renders. Like every slot it is fed as float32, and the graph casts a uint8 image
 back before the term's own arithmetic.
 
-A raw field is served whole unless the build could tell which rows the term indexes —
-`rows` then names them, in the order the graph takes them, and the graph gathers
+A raw field is served whole unless the build could tell which rows the term indexes.
+Then `rows` names them, in the order the graph takes them, and the graph gathers
 nothing: `site_xmat` on a 2038-site model is 18,342 floats a step read whole, 153 for
 the 17 sites a term uses. A read the build cannot pin down statically (an index computed
 from data, a boolean mask) ships the whole field.
@@ -222,7 +220,7 @@ snapshot, so an app can persist the seed it ran with. The PRNG is reseeded from 
 every scene load and every switch to a policy with a different MDP, so the randomization a
 policy starts from does not depend on how long the previous one ran.
 
-Stateful terms — a velocity command holding a heading target, say — are exported the way
+Stateful terms (a velocity command holding a heading target, say) are exported the way
 an RNN cell is: hidden state promoted to explicit input and output, with the orchestrator
 holding it across frames. A reset is not a separate code path; it is the same graph
 called with `resample_mask = 1`, and with `reset_mask = 1` for what a term's `reset` adds
@@ -252,15 +250,16 @@ emptiness guard is always taken. A trace draws at each range's low end, which ev
 
 ## Artifact layout
 
-For an mjlab velocity task with eleven checkpoints of one run, one traced command, two
-reset events and two terminations:
+[Output structure](../getting-started/core-concepts.md#output-structure) lists every file
+a build writes. For an mjlab velocity task with eleven checkpoints of one run, one traced
+command, two reset events and two terminations:
 
 ```
 dist/
 ├── manifest.json                        # the one descriptor: format, version, projects → scenes → mdps / policies
 └── mjlab_tasks/                         # <project-id>
     ├── licenses/
-    │   └── LICENSE.unitree_g1           # the robot's license (ADR 0007), once a project
+    │   └── LICENSE.unitree_g1           # the robot's license, once a project
     └── mjlab_velocity_flat_unitree_g1/  # <scene-id>
         ├── scene.mjz                    # the MuJoCo model
         ├── mdp/mdp_0/                   # the run's MDP, traced once for all eleven checkpoints
@@ -278,35 +277,53 @@ dist/
 The manifest's scene entry lists the MDPs and the policies; each policy entry names its
 network (`"onnx": "policy/model_1000.onnx"`) and its MDP by id, and each MDP entry carries
 the five term sets with their graph references (`"fused": "mdp/mdp_0/obs/actor.onnx"`).
-Every path resolves against the scene directory, and every key is `snake_case`.
+Every path resolves against the scene directory, and every key is `snake_case`. A key
+carrying its default is omitted: `in_keys` when it is `["actor"]`, `out_keys` when it is
+`["action"]`. The manifest also stamps `format`, the layout's version (an engine refuses a
+document newer than it knows), and `version`, the mjswan release that wrote it.
 
 An MDP is written once however many policies share it. Two policies handed *different*
 `MdpConfig`s get `mdp_0` and `mdp_1`, so a group or term name only has to be unique within
-one MDP — the two fused groups above would otherwise land on the same file. Events sit in
+one MDP. The two fused groups above would otherwise land on the same file. Events sit in
 the MDP like everything else: a policy switch swaps them, and the engine restores the model
 values the previous MDP's events changed before running the new one's.
 
-`app.save_document()` packs the manifest and the project directories — nothing of the
-engine — into one `.swn` file, a ZIP of this same tree.
+`app.save_document()` packs the manifest and the project directories (nothing of the
+engine) into one `.swn` file, a ZIP of this same tree.
 
 ## What can fail, and what to do about it
 
 ### A term cannot be traced
 
-The build fails and names the term. Two ways out, both via
-[`register_observation`](../api/core.md#mdp-extension-registries) and its siblings:
+The build fails and names the term. It never drops one: a missing observation shortens the
+vector the policy was trained on, and a missing termination or event leaves the browser
+without a reset condition the task is configured to have. Two ways out, both via
+[`register_observation`][mjswan.register_observation] and its siblings:
 
-1. **A trace-friendly replacement callable** — same signature, rewritten so
+1. **A trace-friendly replacement callable**: same signature, rewritten so
    `torch.onnx.export` can follow it. Reach for this when the task's own function is
    correct but not exportable *as written* (tensor-method RNG, data-dependent control
    flow). This is the usual answer.
-2. **A `*Binding` with `ts_src`** — for logic ONNX cannot express at all. `ts_src` is the
+2. **A `*Binding` with `ts_src`**: for logic ONNX cannot express at all. `ts_src` is the
    absolute path of a `.ts` file exporting the class named by `ts_name`; the builder
    injects it into the browser bundle. A binding *without* `ts_src` also fails the build:
    mjswan ships no built-in TypeScript term classes, so there is nothing to fall back on.
 
+A name no term looks up, from any of the six `register_*` functions, warns once after the
+build, naming the closest name the build did look up: a misspelled registration would
+otherwise leave the task's own term running without a word.
+
+Four event terms are exempt, because there is provably nothing for the browser to write:
+`randomize_terrain` (one baked terrain, one origin), `encoder_bias` (the runtime applies it
+from the policy config), `reset_scene_to_default` (the runtime's own reset already does
+it), and a root-state write onto a **fixed-base** entity (which cannot move in mjlab
+either: mjlab's manipulation tasks configure `reset_base` on their arms regardless).
+Randomization that perturbs `mjModel` rather than `mjData` (geom friction, body COM, geom
+colors) traces like any other event: its `env.sim.model` writes become graph outputs the
+browser writes into its own model.
+
 A command is a class, so its way out is
-[`register_command`](../api/core.md#register_command): a `CommandBinding` whose
+[`register_command`][mjswan.register_command]: a `CommandBinding` whose
 `trace_override` rebinds the built term's methods before it is traced.
 `examples/demo/main.py` does this for mjlab's `LiftingCommandCfg`, whose
 `_update_command` calls `env.sim.forward()`, which the tracer refuses. Before a traced
@@ -325,14 +342,14 @@ rather than the browser.
 
 In practice tracing failures are rare, because mjlab must run thousands of parallel
 environments on a GPU. That forces term bodies to avoid per-environment Python
-`if`/`for` over tensor values in favour of masking — which is exactly the shape
+`if`/`for` over tensor values in favour of masking, which is exactly the shape
 `torch.onnx.export` needs.
 
 ### A scene has no tracing environment
 
 Tracing needs a live environment to read shapes and resolve `SceneEntityCfg` patterns
 into static indices. An [mjlab scene](mjlab.md) builds one from its task automatically. A
-plain `add_scene()` scene has none, so a policy with traced terms on it raises — supply
+plain `add_scene()` scene has none, so a policy with traced terms on it raises. Supply
 one explicitly:
 
 ```python
@@ -343,7 +360,7 @@ scene.set_trace_env(build_single_entity_trace_env(build_spec))
 ```
 
 `build_single_entity_trace_env` builds a minimal environment out of mjlab's own `Entity`
-and `Scene` from a single model spec. It configures no managers and is never stepped — it
+and `Scene` from a single model spec. It configures no managers and is never stepped: it
 is only the tracer's read/write target.
 
 !!! warning "`mjlab` and `torch` are build-time dependencies for traced terms"
@@ -354,8 +371,8 @@ is only the tracer's read/write target.
 
 ### A scene with a policy has no `control_dt`
 
-The MuJoCo model carries only the physics timestep. The rate the *policy* acts at —
-mjlab's `timestep * decimation` — is not in the model, and nothing else can supply it. A
+The MuJoCo model carries only the physics timestep. The rate the *policy* acts at
+(mjlab's `timestep * decimation`) is not in the model, and nothing else can supply it. A
 wrong control rate raises no error at playback; it just runs the policy at a speed it was
 never trained for. So the build requires it:
 
@@ -367,6 +384,6 @@ project.add_scene(name="Robot", spec=spec, control_dt=0.02)  # 50 Hz
 
 ## Next steps
 
-- [MDP Terms](policy-config.md) — the practical reference for the term kwargs
-- [Using mjlab](mjlab.md) — visualize a trained mjlab task
-- [Python API](../api/core.md) — every public symbol
+- [MDP Terms](policy-config.md): the practical reference for the term kwargs
+- [Using mjlab](mjlab.md): visualize a trained mjlab task
+- [Python API](../api/core.md): every public symbol

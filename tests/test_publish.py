@@ -34,11 +34,8 @@ from mjswan.cloud.transport import USER_AGENT
 @pytest.fixture(autouse=True)
 def _isolate_credentials(tmp_path, monkeypatch):
     """Keep token resolution from picking up a developer's real `mjswan login`
-    session (~/.config/mjswan) — point credential storage at an empty tmp dir."""
+    session (~/.config/mjswan): point credential storage at an empty tmp dir."""
     monkeypatch.setenv("MJSWAN_CONFIG_HOME", str(tmp_path / "mjswan-cfg"))
-
-
-# ── Fakes ──────────────────────────────────────────────────────────────────
 
 
 def _hashes(file_map: dict) -> list[str]:
@@ -204,7 +201,13 @@ def _make_dist(
     return dist
 
 
-# ── HttpTransport User-Agent (Cloudflare 1010 guard) ─────────────────────────
+def _edit_manifest(dist: Path, edit) -> None:
+    manifest = json.loads((dist / "manifest.json").read_text())
+    edit(manifest)
+    (dist / "manifest.json").write_text(json.dumps(manifest))
+
+
+# HttpTransport User-Agent (Cloudflare 1010 guard)
 
 
 class TestHttpTransportUserAgent:
@@ -228,7 +231,7 @@ class TestHttpTransportUserAgent:
             seen.append(req.get_header("User-agent"))
             return _Resp()
 
-        monkeypatch.setattr("mjswan.cloud.publish.urllib.request.urlopen", fake_urlopen)
+        monkeypatch.setattr("mjswan.cloud.publish.open_url", fake_urlopen)
         t = HttpTransport()
         t.post_json("https://api.mjswan.com/x", {}, "tok")
         t.put_bytes("https://r2.example.com/x", b"data", "application/json")
@@ -236,9 +239,6 @@ class TestHttpTransportUserAgent:
         assert seen == [USER_AGENT, USER_AGENT]
         assert "Python-urllib" not in USER_AGENT
         assert USER_AGENT.startswith("mjswan/")
-
-
-# ── plan_publish ─────────────────────────────────────────────────────────────
 
 
 class TestPlanPublish:
@@ -317,6 +317,87 @@ class TestPlanPublish:
             plan_publish(_make_dist(tmp_path, uses_custom_js=True))
         assert exc.value.file == "manifest.json"
         assert "custom-ts" in str(exc.value).lower()
+
+    @pytest.mark.parametrize(
+        "asks",
+        [{"plugins": "demo/x.js"}, {"uses_custom_js": "yes"}],
+        ids=["plugins", "truthy"],
+    )
+    def test_rejects_a_manifest_asking_for_code(self, tmp_path: Path, asks):
+        dist = _make_dist(tmp_path)
+        _edit_manifest(dist, lambda m: m.update(asks))
+
+        with pytest.raises(PublishError, match="custom-TS") as exc:
+            plan_publish(dist)
+        assert exc.value.file == "manifest.json"
+
+    @pytest.mark.parametrize(
+        "splat",
+        [
+            {"url": "https://cdn.example.com/bg.spz"},
+            {"path": "assets/bg.spz", "collider_url": "https://example.com/c.glb"},
+            {"path": "assets/bg.spz", "collider_url": "//example.com/c.glb"},
+        ],
+        ids=["url", "collider-url", "collider-protocol-relative"],
+    )
+    def test_rejects_a_splat_fetched_from_elsewhere(self, tmp_path: Path, splat):
+        """Every viewer of the page would fetch it from a host the author picks."""
+        dist = _make_dist(tmp_path)
+        _edit_manifest(
+            dist,
+            lambda m: m["projects"][0]["scenes"][0].update(
+                splats=[{"id": "bg", "name": "Bg", **splat}]
+            ),
+        )
+
+        with pytest.raises(PublishError, match="mjswan Cloud serves only the files"):
+            plan_publish(dist)
+
+    def test_a_bundled_splat_with_a_collider_in_the_build_is_published(
+        self, tmp_path: Path
+    ):
+        dist = _make_dist(tmp_path)
+        _edit_manifest(
+            dist,
+            lambda m: m["projects"][0]["scenes"][0].update(
+                splats=[
+                    {
+                        "id": "bg",
+                        "name": "Bg",
+                        "path": "assets/bg.spz",
+                        "collider_url": "assets/c.glb",
+                    }
+                ]
+            ),
+        )
+        (dist / "demo" / "humanoid" / "assets" / "bg.spz").write_bytes(b"SPZ")
+
+        paths = {f.upload_path for f in plan_publish(dist).files}
+        assert "demo/humanoid/assets/bg.spz" in paths
+
+    def test_rejects_the_engines_directory_as_a_project(self, tmp_path: Path):
+        dist = _make_dist(tmp_path)
+        _edit_manifest(dist, lambda m: m["projects"][0].update(id="assets"))
+
+        with pytest.raises(PublishError, match="the engine's directory"):
+            plan_publish(dist)
+
+    def test_uploads_nothing_outside_the_documents_projects(self, tmp_path: Path):
+        dist = _make_dist(tmp_path)
+        (dist / "demo" / "x.js").write_text("alert(1)")
+        (dist / "elsewhere").mkdir()
+        (dist / "elsewhere" / "data.json").write_text("{}")
+        (dist / "assets" / "nested").mkdir()
+        (dist / "assets" / "nested" / "stats.json").write_text("{}")
+
+        paths = {f.upload_path for f in plan_publish(dist).files}
+        assert paths == {
+            "manifest.json",
+            "demo/humanoid/scene.mjz",
+            "demo/humanoid/policy/walk.onnx",
+            "demo/humanoid/mdp/mdp_0/obs/actor.onnx",
+            "demo/humanoid/assets/walk_run.npz",
+        }
 
     def test_refuses_an_mjb_scene_rather_than_publishing_it_without_one(
         self, tmp_path: Path
@@ -438,9 +519,6 @@ class TestPlanPublish:
         assert DATA_EXTENSIONS == frozenset(
             {".json", ".mjz", ".onnx", ".npz", ".ply", ".spz", ".vrm", ".glb"}
         )
-
-
-# ── license files (ADR 0007 §3) ──────────────────────────────────────────────
 
 
 def _with_licenses(dist: Path, files: dict[str, str | bytes]) -> Path:
@@ -602,9 +680,6 @@ class TestLicenseFiles:
         assert "GPL-3.0-only" in result.output
 
 
-# ── token resolution ─────────────────────────────────────────────────────────
-
-
 class TestResolveToken:
     def test_explicit_token(self, monkeypatch):
         monkeypatch.delenv("MJSWAN_TOKEN", raising=False)
@@ -662,9 +737,6 @@ class TestResolveWebBase:
     def test_simulation_url(self, monkeypatch):
         monkeypatch.delenv("MJSWAN_WEB_BASE", raising=False)
         assert simulation_url("7kuhIq6") == "https://mjswan.com/s/7kuhIq6"
-
-
-# ── publish_dist (full flow with fake transport) ─────────────────────────────
 
 
 class TestPublishDist:
@@ -896,7 +968,7 @@ class TestPublishDist:
             publish_dist(dist, token="tok", transport=transport)
 
     def test_invalid_presigned_url_surfaced(self, tmp_path: Path):
-        """Server with unset R2 creds signs undefined.r2... URLs — fail clearly,
+        """Server with unset R2 creds signs undefined.r2... URLs: fail clearly,
         before attempting a PUT that would surface as an opaque TLS error."""
 
         class BadUrlTransport(FakeTransport):
@@ -927,9 +999,6 @@ class TestPublishDist:
         assert any("Uploading" in m for m in messages)
 
 
-# ── app.publish() ────────────────────────────────────────────────────────────
-
-
 class TestAppPublish:
     def test_delegates_to_publish_dist(self, tmp_path: Path, monkeypatch):
         from mjswan.app import MjswanApp
@@ -950,9 +1019,6 @@ class TestAppPublish:
         assert captured["title"] == "Hello"
         assert captured["tags"] == ["x"]
         assert Path(captured["dist_dir"]) == dist
-
-
-# ── `mjswan publish` CLI ─────────────────────────────────────────────────────
 
 
 class TestPublishCli:
@@ -1063,9 +1129,6 @@ class TestPublishCli:
         assert result.exit_code == 1
         assert "nope, custom-TS" in result.output
         assert "policy.json" in result.output
-
-
-# ── skins ────────────────────────────────────────────────────────────────────
 
 
 class TestSkins:

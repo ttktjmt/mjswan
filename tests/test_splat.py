@@ -24,9 +24,6 @@ from mjswan.document.ids import name2id
 from mjswan.splat import SplatConfig
 
 
-# ===========================================================================
-# L1 — SplatConfig.to_dict()
-# ===========================================================================
 class TestSplatConfigToDict:
     def test_required_keys_always_present(self):
         d = SplatConfig(name="Outdoor").to_dict()
@@ -93,9 +90,6 @@ class TestSplatConfigToDict:
         assert "path" not in d
 
 
-# ===========================================================================
-# L1 — SceneHandle.add_splat() validation and wiring
-# ===========================================================================
 class TestAddSplat:
     def _make_scene(self, minimal_model):
         return Builder().add_project(name="P").add_scene(name="S", model=minimal_model)
@@ -155,9 +149,6 @@ class TestAddSplat:
         assert handle.yaw == 30.0
 
 
-# ===========================================================================
-# L1 — SplatHandle
-# ===========================================================================
 class TestSplatHandle:
     def _make_handle(self, minimal_model, **kwargs):
         scene = Builder().add_project(name="P").add_scene(name="S", model=minimal_model)
@@ -182,9 +173,7 @@ class TestSplatHandle:
         assert result is handle
 
 
-# ===========================================================================
-# L1: build.manifest.splat_entry()
-# ===========================================================================
+# build.manifest.splat_entry()
 class TestBuildSplatConfigDict:
     def test_source_splat_adds_path_key(self):
         splat = SplatConfig(name="My Splat", source="bg.spz")
@@ -192,8 +181,8 @@ class TestBuildSplatConfigDict:
         assert "path" in d
 
     def test_source_splat_path_is_scene_relative_under_assets(self):
-        # Every path under a scene entry resolves against the scene directory
-        # (ADR 0006, manifest rule 2); the scene never appears in it.
+        # Every path under a scene entry resolves against the scene directory; the scene
+        # never appears in it.
         splat = SplatConfig(name="My Splat", source="bg.spz")
         d = splat_entry(splat)
         assert d["path"] == f"assets/{name2id('My Splat')}.spz"
@@ -209,9 +198,7 @@ class TestBuildSplatConfigDict:
         assert d["url"] == "https://example.com/bg.spz"
 
 
-# ===========================================================================
-# L1 — splat entries in manifest.json
-# ===========================================================================
+# Splat entries in manifest.json
 class TestSaveConfigJsonSplats:
     def _read_scene(self, tmp_path: Path) -> dict:
         manifest = json.loads((tmp_path / "out" / "manifest.json").read_text())
@@ -263,9 +250,7 @@ class TestSaveConfigJsonSplats:
         assert splats[1]["name"] == "B"
 
 
-# ===========================================================================
-# L1 — SceneHandle.enable_splat_section()
-# ===========================================================================
+# SceneHandle.enable_splat_section()
 class TestAddSplatSection:
     def _read_scene(self, tmp_path: Path) -> dict:
         manifest = json.loads((tmp_path / "out" / "manifest.json").read_text())
@@ -318,10 +303,6 @@ class TestAddSplatSection:
         assert "splats" in scene_cfg
 
 
-# ===========================================================================
-# L3 slow — full build pipeline
-# Run with: pytest -m slow
-# ===========================================================================
 @pytest.mark.slow
 class TestFullBuildSplat:
     def test_source_spz_copied_to_scene_dir(self, tmp_path, minimal_model, minimal_spz):

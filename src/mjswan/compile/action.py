@@ -1,7 +1,7 @@
 """Trace a task-defined ``ActionTerm``'s ``process_actions`` and ``reset`` to ONNX.
 
-ADR 0009. The term's state, every tensor attribute either body writes, is promoted to
-explicit graph I/O, as a stateful command's is (ADR 0005 §3)::
+The term's state, every tensor attribute either body writes, is promoted to explicit
+graph I/O, as a stateful command's is::
 
     process(raw, slots..., prev_<f>..., [rand]) -> (next_<f>..., processed, [processed_from])
     reset(slots..., prev_<f>..., [rand])        -> (next_<f>...)
@@ -175,7 +175,7 @@ def _freeze(value: Any, within: frozenset[int] = frozenset()) -> Any:
 
 
 def _same(a: Any, b: Any) -> bool:
-    """Whether two :func:`_freeze` results agree, NaN equal to NaN."""
+    """Whether two ``_freeze`` results agree, NaN equal to NaN."""
     if isinstance(a, torch.Tensor) or isinstance(b, torch.Tensor):
         if not (isinstance(a, torch.Tensor) and isinstance(b, torch.Tensor)):
             return False
@@ -681,7 +681,7 @@ def trace_action_term(
 
     *term* comes from ``cfg.build(env)`` on a single-env trace env and is left as it was
     found. *ramp_from* adds the ``processed_from`` output an interpolating apply starts
-    from. Raises :class:`UntraceableAction` for a body the browser could not reproduce.
+    from. Raises ``UntraceableAction`` for a body the browser could not reproduce.
     """
     _prepare_single_env_export(term.num_envs)
     readers = READER_FIELDS if reader_fields is None else frozenset(reader_fields)
@@ -835,7 +835,7 @@ def _probe(graph: ActionGraph, generator: torch.Generator) -> torch.Tensor | Non
 def _verify(export: ActionExport, term: Any) -> None:
     """Refuse a graph that disagrees with the term's own body.
 
-    Runs reset, then a process step at each of :data:`_EPISODE_STEPS`, then a reset and
+    Runs reset, then a process step at each of ``_EPISODE_STEPS``, then a reset and
     a few more steps, chaining state through mjlab's bodies, with random actions in
     [-1.5, 1.5] and draws inside their ranges. A branch the trace took one way and the
     body takes another (a Python ``if`` on a tensor) shows up here.

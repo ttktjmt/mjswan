@@ -10,11 +10,21 @@ import {
   type ModelFormat,
 } from '../scene/scene';
 import { SensorCameraRenderer, type SensorCameraView } from '../scene/sensorCamera';
-import { loadMjzFile, resetWorking, WORKING, type ArchiveLimits } from '../utils/mjzLoader';
+import {
+  DEFAULT_GRAPHICS,
+  NO_GRAPHICS_AVAILABLE,
+  SceneGraphics,
+  applyToRenderer,
+  decodesBaseColor,
+  mergeGraphics,
+  type GraphicsAvailable,
+  type GraphicsInput,
+  type GraphicsSettings,
+} from '../scene/graphics';
+import { checkModelFormat, loadMjzFile, resetWorking, WORKING, type ArchiveLimits } from '../utils/mjzLoader';
 import { type Bytes } from '../utils/bytes';
 import type { EnginePlugins } from '../plugins';
-import { type SplatTransform, type SplatMesh, loadSplat, disposeSplat, applySplatTransform } from '../scene/splat';
-import { loadCollider, disposeCollider } from '../scene/collider';
+import type { SplatTransform, SplatMesh } from '../scene/splat';
 import { SeeThrough } from '../scene/seeThrough';
 import type { Skin } from '../skin/skin';
 import type { SkinConfig } from '../skin/config';
@@ -23,7 +33,7 @@ import { InteractionManager, type InteractionSim } from '../interaction/Interact
 import { SurfacePicker, type PickHit } from '../interaction/pick';
 import { GeomPreview, type PreviewInput, type PreviewListener } from '../scene/preview';
 import type { InteractionModeId } from '../interaction/params';
-import { createTendonState, updateTendonGeometry, updateTendonRendering } from '../scene/tendons';
+import { createTendonState, snapshotTendons, updateTendonRendering } from '../scene/tendons';
 import { lightSpecularRatio, updateHeadlightFromCamera, updateLightsFromData } from '../scene/lights';
 import { mjcToThreeCoordinate, threeToMjcCoordinate } from '../scene/coordinate';
 import { HandMocap, handWeldNames, injectHandMocapXml } from '../xr/handMocap';
@@ -67,6 +77,9 @@ import {
   type ResolvedActionTerm,
 } from '../action/applyAction';
 import { ActionManager, type ManagedActionTerm } from '../action/ActionManager';
+import { ActuatorSet, targetKind } from '../actuator/ActuatorSet';
+import { ActuatorGraph } from '../actuator/evaluator';
+import { actuatorGraphRefs } from '../onnx/graphRefs';
 import {
   OnnxActionProcess,
   type OnnxActionGraphConfig,
@@ -76,8 +89,9 @@ import { applyResetTerms } from './resetChain';
 import { ControlStep } from './controlStep';
 import { decimationFor } from './decimation';
 import { yieldToBrowser } from './yieldToBrowser';
-import { TerminationManager } from '../termination/TerminationManager';
-import * as ort from 'onnxruntime-web/wasm';
+import { TerminationManager, type TerminationTermReport } from '../termination/TerminationManager';
+import type * as ort from 'onnxruntime-web/wasm';
+import { getOrt } from '../onnx/ortEnv';
 import { BufferBudget, reserveTermFeeds } from '../policy/bufferBudget';
 import { PolicyRunner } from '../policy/PolicyRunner';
 import { OnnxModule } from '../policy/OnnxModule';
@@ -87,7 +101,19 @@ import { TrackingPolicy } from '../policy/modules/TrackingPolicy';
 import { LocomotionPolicy } from '../policy/modules/LocomotionPolicy';
 import { CommandManager, type CommandTermContext, type CommandsConfig } from '../command';
 import { DebugViz, type ViewerSwitch } from '../debugViz/DebugViz';
-import { EventManager, type EventControl } from '../event/EventManager';
+import { EventManager, type EventControl, type EventTermReport } from '../event/EventManager';
+import {
+  ActivityLog,
+  TermOverrides,
+  freezeOf,
+  isFreeze,
+  type EventOverridePatch,
+  type LoggedActivity,
+  type OnFire,
+  type TermActivity,
+  type TermDefaults,
+  type TerminationOverridePatch,
+} from '../mdp/operator';
 import { ModelFieldDefaults } from '../event/modelWrite';
 import type { EventContext, TerrainData } from '../event/EventBase';
 import { OnnxSessionCache, type SlotReader } from '../onnx/session';
@@ -104,13 +130,21 @@ const DEFAULT_TERM_SEED = 0x5eed;
 /** The skin's Debug Viz switch, listed after mjlab's drawings and under "Enabled" alike. */
 const XRAY_SWITCH = 'xray';
 
+/**
+ * Loaded with the first splat, not every scene (Spark is half a megabyte). Set before any
+ * splat or collider exists, so code holding one can use them.
+ */
+let splatModule: typeof import('../scene/splat') | null = null;
+let colliderModule: typeof import('../scene/collider') | null = null;
+
 
 /**
  * The scene's drawn bounds without the viewer's injected bodies. Recursive because every
  * body hangs under body 0, so a flag checked on the root's children alone never matches.
  */
 function expandSceneBounds(box: THREE.Box3, object: THREE.Object3D): void {
-  if (object.userData.injected) return;
+  // Infinite planes and the haze say nothing of where the scene is.
+  if (object.userData.injected || object.userData.unbounded) return;
   if ((object as THREE.Mesh).isMesh) box.expandByObject(object);
   for (const child of object.children) expandSceneBounds(box, child);
 }
@@ -144,6 +178,27 @@ const MAX_XR_FRAME_SECONDS = 0.1;
 
 /** mjlab's viewer stops a physics burst after one frame, so the renderer gets its turn. */
 const BURST_MS = 1000 / 60;
+/** The most often a host hears that the MDP changed: a held reset notifies every step. */
+const MDP_NOTIFY_MS = 100;
+
+/** The operator's view of the running MDP's terminations and events. */
+export interface MdpReport {
+  /** Resets since the engine started. */
+  episode: number;
+  /** Episode time, in seconds, as of this report. */
+  time: number;
+  /** `changed` when the operator moved a term off the build's default. */
+  terminations: Array<TerminationTermReport & { changed: boolean }>;
+  events: Array<EventTermReport & { changed: boolean }>;
+  /** The soonest reset a delayed termination holds. */
+  pendingReset: { term: string; at: number } | null;
+  /**
+   * The term whose freeze paused the simulation, until a reset ends it; `resumesAt` is when a
+   * timed freeze does (`Date.now()` milliseconds), null for one that waits for a reset.
+   */
+  frozenBy: { term: string; at: number; resumesAt: number | null } | null;
+  activity: ReadonlyArray<LoggedActivity>;
+}
 
 /** Keyed by joint name: the slot reader needs entity-joint order, not action order. */
 function buildJointBias(config: PolicyConfig): Map<string, number> {
@@ -224,12 +279,16 @@ export type ResolvedScene = {
   /** The scene's own muscle view, the one `resetMuscleView` returns to; none draws tendons alike. */
   muscles?: Partial<MuscleView> | null;
   viewer?: ViewerConfig | null;
+  /** How the scene is drawn; absent, as MuJoCo's classic renderer with its defaults. */
+  graphics?: GraphicsInput | null;
   /** Spawn positions the event terms of any policy on this scene may draw from. */
   terrainData?: TerrainData | null;
   /** Seconds per control step (mjlab's `step_dt`). */
   controlDt?: number | null;
   /** Scene-scoped custom terms (events). */
   plugins?: EnginePlugins;
+  /** What each term does when the scene opens, by name; `clearTermOverrides` returns to it. */
+  termDefaults?: TermDefaults | null;
 };
 
 /** A session granted from the host's click, waiting for `startXr`. */
@@ -310,6 +369,7 @@ export class mjswanRuntime {
     physics: (from, to) => this.executeSimulationSteps(from, to),
     end: (diverged) => this.endControlStep(diverged),
     snapshot: () => this.updateCachedState(),
+    halted: () => !this.running,
   });
   /** Null for a policy-less scene. */
   private controlDt: number | null;
@@ -335,8 +395,17 @@ export class mjswanRuntime {
   private policyStateBuilder: PolicyStateBuilder | null;
   private initialQpos: number[] | null;
   private initialQvel: number[] | null;
-  /** A UI reset waiting for the step boundary (`resetSimulation`). */
+  /**
+   * A reset waiting for the step boundary: one asked for (`resetSimulation`) or the one a
+   * frozen termination owes. Whichever reset lands first settles it.
+   */
   private resetRequested = false;
+  /**
+   * Event triggers that came while the loop ran, applied at the end of a control step: an
+   * event graph runs one call at a time, so one in flight across the reset chain would drop
+   * the reset's own write.
+   */
+  private pendingTriggers: string[] = [];
   private actionManager: ActionManager | null;
   private onnxModule: OnnxModule | null;
   private onnxInputDict: Record<string, ort.Tensor> | null;
@@ -352,7 +421,7 @@ export class mjswanRuntime {
   /** A late async XR support check must not report after teardown. */
   private disposed = false;
   private readonly passthrough: Passthrough;
-  /** What a host shows before it adds a geom, and where it would go (ADR 0011). */
+  /** What a host shows before it adds a geom, and where it would go. */
   private readonly preview: GeomPreview;
   /** The host's rules for a `.mjz` it did not build; none for one it did. */
   private readonly archive: ArchiveLimits | undefined;
@@ -370,6 +439,23 @@ export class mjswanRuntime {
   private enteringXr = false;
   /** Called when `xrSessions()` or `handTrackingReport()` may have changed. */
   onXrChange: (() => void) | null = null;
+  /** Called, at most every `MDP_NOTIFY_MS` and never inside a step, when `mdpReport()` may have changed. */
+  onMdpChange: (() => void) | null = null;
+  private mdpNotify: ReturnType<typeof setTimeout> | null = null;
+  private lastMdpNotify = 0;
+  /** The operator's overrides, by term name, outliving the MDP they were set on. */
+  private readonly termOverrides = new TermOverrides();
+  private readonly mdpActivity = new ActivityLog();
+  /** Resets since the engine started, so an activity names its episode. */
+  private episodeCount = 0;
+  private frozenBy: MdpReport['frozenBy'] = null;
+  /** `Date.now()` at the freeze, so a new timed freeze is counted from it. */
+  private frozenSince = 0;
+  /**
+   * Called when a termination's freeze paused the loop, which no verb of the host's did, and
+   * again when its timing changes: the host ends a timed freeze at `resumesAt`.
+   */
+  onFreeze: ((resumesAt: number | null) => void) | null = null;
   /** The scene MJCF as shipped, so a rebuild can add or drop the hands. Null for `.mjb`. */
   private sceneXml: { file: string; text: string } | null = null;
   /** When the last model's files were dated (`resetWorking`). */
@@ -421,8 +507,8 @@ export class mjswanRuntime {
   private policyGraphs: OnnxSessionCache;
   /**
    * The compiled values of every `mjModel` field a startup randomization has touched, for
-   * the life of the model (ADR 0006 §9). Restored before the next MDP's startup pass, so
-   * randomizations never compound across a policy switch.
+   * the life of the model. Restored before the next MDP's startup pass, so randomizations
+   * never compound across a policy switch.
    */
   private modelFieldDefaults: ModelFieldDefaults | null;
   /**
@@ -442,6 +528,11 @@ export class mjswanRuntime {
   /** Owned here too: rendering one draws this scene. */
   private cameraSensors = new CameraSensorSet();
   private sensorCameraRenderer: SensorCameraRenderer | null = null;
+  /** The loaded model's pieces of the scene's graphics: the reflection, the haze, the planes. */
+  private sceneGraphics: SceneGraphics | null = null;
+  /** The scene's own graphics settings, and the ones drawn now: a host may override them. */
+  private sceneGraphicsSettings: GraphicsSettings = { ...DEFAULT_GRAPHICS };
+  private graphics: GraphicsSettings = { ...DEFAULT_GRAPHICS };
   /** mjlab's Camera Feeds: what each camera sensor last saw, and its frustum. */
   readonly cameraFeeds = new CameraFeeds();
 
@@ -521,10 +612,10 @@ export class mjswanRuntime {
     this.renderer.xr.enabled = true;
     this.renderer.setPixelRatio(window.devicePixelRatio);
     this.renderer.setSize(width, height);
+    // Always on: the shadow switches are the lights' (`SceneGraphics.apply`).
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-    this.renderer.toneMapping = THREE.NoToneMapping;
+    applyToRenderer(this.renderer, this.graphics);
     this.container.appendChild(this.renderer.domElement);
 
     // Always created: the hand spaces stay empty until a session is granted `hand-tracking`.
@@ -559,6 +650,7 @@ export class mjswanRuntime {
       controls: this.controls,
       sim: () => this.interactionSim(),
       weld: this.weldHold,
+      paused: () => !this.running,
     });
 
     this.passthrough = new Passthrough(this.scene);
@@ -615,10 +707,14 @@ export class mjswanRuntime {
   }
 
   async loadEnvironment(scene: ResolvedScene): Promise<void> {
+    // Before anything is torn down, so a refused scene leaves the current one running.
+    checkModelFormat(scene.modelFormat ?? 'mjz', this.archive);
     // Before the graph swap below, or a running term steps a session it just released.
     await this.stop();
     this.scenePlugins = scene.plugins ?? {};
     this.terrainData = scene.terrainData ?? null;
+    // Before `loadPolicyConfig`, which hands every term its override.
+    this.termOverrides.setDefaults(scene.termDefaults);
     // Before the model is built: it decides whether the grab anchor is injected.
     this.sceneHasPolicy = !!scene.policy;
     this.sceneLoadedWithPolicy = !!scene.policy;
@@ -632,11 +728,11 @@ export class mjswanRuntime {
 
     // Dispose previous splat/collider before switching scenes
     if (this.splatMesh) {
-      disposeSplat(this.splatMesh, this.scene);
+      splatModule!.disposeSplat(this.splatMesh, this.scene);
       this.splatMesh = null;
     }
     if (this.colliderMesh) {
-      disposeCollider(this.colliderMesh, this.scene);
+      colliderModule!.disposeCollider(this.colliderMesh, this.scene);
       this.colliderMesh = null;
     }
     this.disposeSkin();
@@ -645,6 +741,10 @@ export class mjswanRuntime {
 
     // Initialize CommandManager with default velocity commands
     this.initializeCommands();
+
+    // A host's override lasts until the next load.
+    this.sceneGraphicsSettings = mergeGraphics(DEFAULT_GRAPHICS, scene.graphics);
+    this.graphics = this.sceneGraphicsSettings;
 
     // Clear current references before loading the new scene.
     this.releaseModel();
@@ -750,6 +850,8 @@ export class mjswanRuntime {
       if (existingRoot) {
         this.scene.remove(existingRoot);
       }
+      this.sceneGraphics?.dispose();
+      this.sceneGraphics = null;
 
       const parent = { scene: this.scene };
 
@@ -764,6 +866,10 @@ export class mjswanRuntime {
       }
 
       this.mujocoRoot = this.scene.getObjectByName('MuJoCo Root') as THREE.Group | null;
+      if (this.mujocoRoot) {
+        this.sceneGraphics = new SceneGraphics(this.mujoco, this.mjModel, this.mujocoRoot, this.scene, this.lights);
+      }
+      this.applyGraphics();
       this.passthrough.refresh();
 
       this.mujoco.mj_forward(this.mjModel, this.mjData);
@@ -902,11 +1008,11 @@ export class mjswanRuntime {
 
   async setSplat(splat: ResolvedSplat | null): Promise<void> {
     if (this.splatMesh) {
-      disposeSplat(this.splatMesh, this.scene);
+      splatModule!.disposeSplat(this.splatMesh, this.scene);
       this.splatMesh = null;
     }
     if (this.colliderMesh) {
-      disposeCollider(this.colliderMesh, this.scene);
+      colliderModule!.disposeCollider(this.colliderMesh, this.scene);
       this.colliderMesh = null;
     }
     if (splat) {
@@ -916,9 +1022,11 @@ export class mjswanRuntime {
 
   private async applySplat(splat: ResolvedSplat): Promise<void> {
     this.currentSplatTransform = splat.transform ?? {};
-    this.splatMesh = loadSplat(splat.data, this.currentSplatTransform, this.scene);
+    splatModule ??= await import('../scene/splat');
+    this.splatMesh = splatModule.loadSplat(splat.data, this.currentSplatTransform, this.scene);
     if (splat.collider) {
-      this.colliderMesh = await loadCollider(splat.collider, this.scene);
+      colliderModule ??= await import('../scene/collider');
+      this.colliderMesh = await colliderModule.loadCollider(splat.collider, this.scene);
     }
   }
 
@@ -960,6 +1068,7 @@ export class mjswanRuntime {
         return;
       }
       skin.bind(this.mujoco, this.mjModel);
+      skin.setGraphics(this.graphics);
       this.scene.add(skin.root);
       this.skin = skin;
       this.drawRobotUnderSkin();
@@ -975,18 +1084,32 @@ export class mjswanRuntime {
     this.skin = null;
     this.debugVizSet.removeSwitch(XRAY_SWITCH);
     this.robotThrough.restore();
+    // The materials it kept missed any graphics change made meanwhile.
+    this.sceneGraphics?.apply(this.graphics);
     this.drawRobot(skin.hiddenBodies, true);
+    this.drawTendons(true);
     skin.dispose();
   }
 
-  /** With `hide_robot`, the robot is drawn under its skin only see-through. */
+  /** With `hide_robot`, the robot is drawn under its skin only see-through; with `hide_tendons`, its tendons not at all. */
   private drawRobotUnderSkin(): void {
     const skin = this.skin;
     if (!skin) return;
     const through = this.xray && !!this.bodies;
     if (through) this.robotThrough.apply(skin.hiddenBodies.map((b) => this.bodies![b]));
-    else this.robotThrough.restore();
+    else {
+      this.robotThrough.restore();
+      this.sceneGraphics?.apply(this.graphics);
+    }
     this.drawRobot(skin.hiddenBodies, through);
+    this.drawTendons(!skin.hidesTendons);
+  }
+
+  private drawTendons(drawn: boolean): void {
+    const root = this.mujocoRoot;
+    if (root?.cylinders) root.cylinders.visible = drawn;
+    if (root?.spheres) root.spheres.visible = drawn;
+    this.muscles?.setDrawn(drawn);
   }
 
   /**
@@ -1004,11 +1127,39 @@ export class mjswanRuntime {
     }
   }
 
+  /** The graphics settings drawn now. */
+  getGraphics(): GraphicsSettings {
+    return this.graphics;
+  }
+
+  /** Which of the three switches change anything in the loaded model. */
+  getGraphicsAvailable(): GraphicsAvailable {
+    return this.sceneGraphics?.available ?? NO_GRAPHICS_AVAILABLE;
+  }
+
+  /** Draw the scene otherwise until the next scene load; the model is untouched. */
+  setGraphics(input: GraphicsInput): void {
+    this.graphics = mergeGraphics(this.graphics, input);
+    this.applyGraphics();
+  }
+
+  private applyGraphics(): void {
+    applyToRenderer(this.renderer, this.graphics);
+    this.sceneGraphics?.apply(this.graphics);
+    this.skin?.setGraphics(this.graphics);
+    this.preview.setBaseColorDecoded(decodesBaseColor(this.graphics));
+  }
+
+  /** Back to the scene's own graphics settings. */
+  resetGraphics(): void {
+    this.setGraphics(this.sceneGraphicsSettings);
+  }
+
   /** Update transform of the existing splat without disposing/reloading (dev calibration). */
   calibrateSplat(transform: SplatTransform): void {
     this.currentSplatTransform = transform;
     if (this.splatMesh) {
-      applySplatTransform(this.splatMesh, transform);
+      splatModule!.applySplatTransform(this.splatMesh, transform);
     }
   }
 
@@ -1018,7 +1169,7 @@ export class mjswanRuntime {
     }
   }
 
-  // ── playback + commands (driven by the engine's verbs) ──────────────────
+  // playback + commands (driven by the engine's verbs)
   /** Instance-scoped command manager the engine reads/writes and subscribes to. */
   get commands(): CommandManager {
     return this.commandManager;
@@ -1054,13 +1205,109 @@ export class mjswanRuntime {
     }
   }
 
-  /** Start or stop one `mode="interval"` term's schedule. */
+  /** Start or stop one `mode="interval"` term's schedule: the term's own on/off switch. */
   setEventArmed(name: string, armed: boolean): void {
-    this.eventManager?.setArmed(name, armed);
+    const term = this.eventManager?.describe().find((entry) => entry.name === name);
+    if (term?.mode === 'interval') this.setEventOverride(name, { enabled: armed });
+  }
+
+  // operator overrides of MDP terms
+  /** Control steps since the reset, in seconds: the clock every override's delay runs on. */
+  private episodeTime(): number {
+    return this.episodeLength * this.timestep * this.decimation;
+  }
+
+  private onTermActivity = (activity: TermActivity): void => {
+    this.mdpActivity.push(activity, this.episodeCount);
+    this.notifyMdp();
+  };
+
+  /** Deferred, so a listener never reads a manager mid-step, and throttled for the countdowns. */
+  private notifyMdp(): void {
+    if (this.mdpNotify !== null || !this.onMdpChange) return;
+    const wait = Math.max(0, this.lastMdpNotify + MDP_NOTIFY_MS - performance.now());
+    this.mdpNotify = setTimeout(() => {
+      this.mdpNotify = null;
+      this.lastMdpNotify = performance.now();
+      if (!this.disposed) this.onMdpChange?.();
+    }, wait);
+  }
+
+  /** Override a termination term, kept by name: one the loaded MDP lacks applies to the next that has it. */
+  setTerminationOverride(name: string, patch: TerminationOverridePatch): void {
+    const next = this.termOverrides.setTermination(name, patch);
+    this.terminationManager?.setOverride(name, next);
+    // A freeze set to another length is counted from when it froze.
+    if (this.frozenBy?.term === name && isFreeze(next.onFire)) this.timeFreeze(next.onFire);
+    this.notifyMdp();
+  }
+
+  /** Switch a reset or interval event term on or off, kept by name. */
+  setEventOverride(name: string, patch: EventOverridePatch): void {
+    this.eventManager?.setOverride(name, this.termOverrides.setEvent(name, patch));
+    this.notifyMdp();
+  }
+
+  /** Run one event term's write, whatever its mode or switch: now while paused, else at the step's end. */
+  async triggerEvent(name: string): Promise<void> {
+    if (!this.eventManager || !this.mjModel || !this.mjData) return;
+    this.pendingTriggers.push(name);
+    if (!this.running) await this.applyPendingTriggers();
+  }
+
+  private async applyPendingTriggers(): Promise<void> {
+    if (this.pendingTriggers.length === 0) return;
+    for (const name of this.pendingTriggers.splice(0)) {
+      try {
+        await this.eventManager?.trigger(name, this.eventContext());
+      } catch (error) {
+        console.warn(`[mjswanRuntime] triggering event "${name}" failed:`, error);
+      }
+    }
+    // Publish the writes even while paused, so the operator sees what they asked for.
+    if (!this.running && this.mjModel && this.mjData) {
+      this.mujoco.mj_forward(this.mjModel, this.mjData);
+      this.updateCachedState();
+    }
+  }
+
+  /** Every term back to the scene's defaults, mjlab's where it sets none. */
+  clearTermOverrides(): void {
+    this.termOverrides.clear();
+    for (const { name } of this.terminationManager?.describe() ?? []) {
+      this.terminationManager?.setOverride(name, this.termOverrides.termination(name));
+    }
+    for (const { name } of this.eventManager?.describe() ?? []) {
+      this.eventManager?.setOverride(name, this.termOverrides.event(name));
+    }
+    this.notifyMdp();
+  }
+
+  mdpReport(): MdpReport {
+    const terminations = this.terminationManager?.describe() ?? [];
+    let pendingReset: MdpReport['pendingReset'] = null;
+    for (const { name, resetAt } of terminations) {
+      if (resetAt !== null && (pendingReset === null || resetAt < pendingReset.at)) {
+        pendingReset = { term: name, at: resetAt };
+      }
+    }
+    return {
+      episode: this.episodeCount,
+      time: this.episodeTime(),
+      terminations: terminations.map((t) => ({ ...t, changed: this.termOverrides.changed('termination', t.name) })),
+      events: (this.eventManager?.describe() ?? []).map((e) => ({ ...e, changed: this.termOverrides.changed('event', e.name) })),
+      pendingReset,
+      frozenBy: this.frozenBy,
+      activity: this.mdpActivity.list(),
+    };
   }
 
   /** Resume the physics loop (rendering runs continuously regardless). */
   play(): void {
+    if (this.frozenBy) {
+      this.frozenBy = null;
+      this.notifyMdp();
+    }
     this.running = true;
     void this.startLoop();
   }
@@ -1069,10 +1316,11 @@ export class mjswanRuntime {
   pause(): void {
     // A held body would otherwise keep its force the moment play resumes.
     this.interaction.cancel();
-    void this.stop();
+    // A trigger queued for a step the pause cut short lands now, as one sent while paused does.
+    void this.stop().then(() => this.applyPendingTriggers());
   }
 
-  // ── pointer interaction ───────────────────────────────────────────────
+  // pointer interaction
 
   getInteractionMode(): InteractionModeId {
     return this.interaction.getMode();
@@ -1109,7 +1357,7 @@ export class mjswanRuntime {
     };
   }
 
-  // ── WebXR ─────────────────────────────────────────────────────────────
+  // WebXR
 
   /** The sessions this device can start. */
   xrSessions(): XrSessionReport[] {
@@ -1247,7 +1495,7 @@ export class mjswanRuntime {
 
   /**
    * Recompile the loaded scene with or without the hand bones, keeping the policy, motion,
-   * command values, debug drawings, event schedules, splat and camera. The simulation
+   * command values, debug drawings, term overrides, splat and camera. The simulation
    * restarts as after a reset. The hands are appended, so original body ids (and a camera
    * tracking one) stay valid.
    */
@@ -1258,7 +1506,6 @@ export class mjswanRuntime {
     const motion = this.getSelectedMotionName();
     const values = this.commandManager.getValues();
     const drawings = this.debugVizSet.entries();
-    const schedules = this.eventManager?.controls().filter((c) => c.kind === 'interval') ?? [];
     const kept = { module: this.onnxModule };
 
     // Drop everything holding the old model before freeing it: command terms read it every frame.
@@ -1292,7 +1539,6 @@ export class mjswanRuntime {
     if (motion !== null) await this.setSelectedMotion(motion);
     for (const [id, value] of Object.entries(values)) this.commandManager.setValue(id, value);
     for (const { id, enabled } of drawings) this.debugVizSet.set(id, enabled);
-    for (const { name, armed } of schedules) this.setEventArmed(name, armed);
 
     if (wasRunning) {
       this.running = true;
@@ -1304,7 +1550,7 @@ export class mjswanRuntime {
     return this.running;
   }
 
-  // ── camera (spherical, MuJoCo coordinates) ──────────────────────────────
+  // camera (spherical, MuJoCo coordinates)
   /** Read the current camera pose back in spherical MuJoCo coordinates. */
   getCameraView(): CameraView {
     const offset = threeToMjcCoordinate(this.camera.position.clone().sub(this.controls.target));
@@ -1436,8 +1682,7 @@ export class mjswanRuntime {
       if (budget < stepMs) {
         await new Promise((resolve) => setTimeout(resolve, stepMs - budget));
       } else {
-        // Behind schedule: yield anyway, or rAF stops firing and the tab hangs at 100% CPU
-        // (issue #103).
+        // Behind schedule: yield anyway, or rAF stops firing and the tab hangs at 100% CPU.
         await yieldToBrowser();
       }
     }
@@ -1470,9 +1715,18 @@ export class mjswanRuntime {
     let autoReset = diverged;
     // Held across the awaits below: `setPolicy` can null the field mid-step.
     const terminations = this.terminationManager;
+    let freezeBy: string | undefined;
     if (!autoReset && terminations && this.policyStateBuilder) {
       const postState = this.policyStateBuilder.build();
-      autoReset = (await terminations.evaluate(postState)).done;
+      const verdict = await terminations.evaluate(postState);
+      autoReset = verdict.done;
+      freezeBy = verdict.frozen[0];
+    }
+    if (freezeBy !== undefined) {
+      // The frame that made it fire stays on screen; a reset it owes waits for the freeze to end.
+      this.resetRequested = this.resetRequested || autoReset;
+      autoReset = false;
+      this.freezeOnTerm(freezeBy);
     }
     if (autoReset) {
       // Awaited so the writes precede the forward; caught so a failure costs a reset.
@@ -1497,6 +1751,27 @@ export class mjswanRuntime {
     } catch (error) {
       console.warn('[mjswanRuntime] interval events failed:', error);
     }
+    // Where an interval event writes, after the reset chain.
+    await this.applyPendingTriggers();
+    if (this.terminationManager?.holding) this.notifyMdp();
+  }
+
+  /** A termination's freeze: the loop ends after this step, as `pause` would end it. */
+  private freezeOnTerm(term: string): void {
+    this.running = false;
+    this.interaction.cancel();
+    this.frozenSince = Date.now();
+    this.frozenBy = { term, at: this.episodeTime(), resumesAt: null };
+    this.onTermActivity({ kind: 'termination', name: term, what: 'frozen', time: this.episodeTime() });
+    this.timeFreeze(this.termOverrides.termination(term).onFire);
+  }
+
+  /** When the freeze ends, as `onFire` says; the host is told either way. */
+  private timeFreeze(onFire: OnFire): void {
+    if (!this.frozenBy) return;
+    const seconds = freezeOf(onFire);
+    this.frozenBy = { ...this.frozenBy, resumesAt: seconds === null ? null : this.frozenSince + seconds * 1000 };
+    this.onFreeze?.(this.frozenBy.resumesAt);
   }
 
   /** `kept` holds a rebuild's ONNX sessions: bound to no model, they are reused, not rebuilt. */
@@ -1505,6 +1780,8 @@ export class mjswanRuntime {
     kept?: { module: OnnxModule | null },
   ): Promise<void> {
     const outgoing = this.onnxModule;
+    // Triggers queued for the outgoing MDP's events have nowhere to land.
+    this.pendingTriggers = [];
     this.currentPolicy = policy;
     this.sceneHasPolicy = policy !== null;
     this.policyPlugins = policy?.plugins ?? {};
@@ -1531,10 +1808,10 @@ export class mjswanRuntime {
     this.cameraFeeds.clear();
     this.debugVizSet.clear();
 
-    // An MDP switch, in order (ADR 0006 §9): restore every model field the previous
-    // startup pass touched, reseed, then apply the incoming MDP's startup events over the
-    // compiled values. Restoring runs even with no policy following, so clearing the
-    // policy leaves the scene as compiled.
+    // An MDP switch, in order: restore every model field the previous startup pass
+    // touched, reseed, then apply the incoming MDP's startup events over the compiled
+    // values. Restoring runs even with no policy following, so clearing the policy leaves
+    // the scene as compiled. See context/document.md.
     const restored = this.modelFieldDefaults?.restore() ?? false;
     if (restored && this.mjModel && this.mjData) {
       this.mujoco.mj_setConst(this.mjModel, this.mjData);
@@ -1571,8 +1848,10 @@ export class mjswanRuntime {
       const structured = collectStructuredSensors(config);
       // Before any graph runs: a startup event and a command reset run theirs during the load.
       const budget = new BufferBudget();
-      reserveTermFeeds(config, budget, structured.camera);
-      if (!kept) await this.policyGraphs.load(policy.graphs ?? []);
+      reserveTermFeeds(config, budget, structured);
+      // An actuator law is evaluated in step, never by ONNX Runtime.
+      const actuatorRefs = actuatorGraphRefs(config);
+      if (!kept) await this.policyGraphs.load((policy.graphs ?? []).filter((g) => !actuatorRefs.has(g.name)));
       if (config.events && config.events.length > 0) {
         this.eventManager = new EventManager(
           config.events,
@@ -1582,7 +1861,11 @@ export class mjswanRuntime {
             rng: this.termRng,
             readSlot: this.readOnnxSlot,
           },
+          { now: () => this.episodeTime(), onActivity: this.onTermActivity },
         );
+        for (const [name, override] of this.termOverrides.eventEntries()) {
+          this.eventManager.setOverride(name, override);
+        }
         console.log(
           `[EventManager] ${this.eventManager.size} event term(s) loaded ` +
             `(${this.policyGraphs.size} traced graph(s) in this MDP)`,
@@ -1698,7 +1981,8 @@ export class mjswanRuntime {
       // The rest of the first reset, in mjlab's order: observations, actions, then commands.
       const state = this.policyStateBuilder.build();
       this.policyRunner.reset(state);
-      const actions = this.buildActionManager(config, runner, this.policyStateBuilder, budget);
+      const actuators = this.buildActuators(config, policy.graphs ?? []);
+      const actions = this.buildActionManager(config, runner, this.policyStateBuilder, budget, actuators);
       await actions?.reset();
       // Before the commands' reset, which can read an action term.
       this.actionManager = actions;
@@ -1717,8 +2001,12 @@ export class mjswanRuntime {
             readOnnxSlot: this.readOnnxSlot,
             episodeLength: () => this.episodeLength,
             stepDt: this.timestep * this.decimation,
+            onActivity: this.onTermActivity,
           }
         );
+        for (const [name, override] of this.termOverrides.terminationEntries()) {
+          this.terminationManager.setOverride(name, override);
+        }
         console.log(`[TerminationManager] ${this.terminationManager.size} termination term(s) loaded`);
       }
 
@@ -1750,11 +2038,35 @@ export class mjswanRuntime {
     }
   }
 
+  /**
+   * The policy's traced actuator laws, each over the model addresses of its joints, or
+   * null when it has none (a document before format 11, or a robot of builtin actuators).
+   */
+  private buildActuators(
+    config: PolicyConfig,
+    graphs: ReadonlyArray<{ name: string; data: ArrayBuffer }>,
+  ): ActuatorSet | null {
+    const entries = Object.entries(config.actuators ?? {});
+    if (entries.length === 0 || !this.mjModel || !this.mjData) return null;
+    const bytes = new Map(graphs.map((g) => [g.name, g.data]));
+    const actuators = entries.map(([name, entry]) => {
+      const data = bytes.get(entry.onnx);
+      if (!data) throw new Error(`Actuator "${name}": its graph ${entry.onnx} did not load.`);
+      const mapping = new PolicyStateBuilder(this.mujoco, this.mjModel!, this.mjData!, entry.joints).getControlMapping();
+      if (!mapping) throw new Error(`Actuator "${name}": a joint of ${entry.joints.join(', ')} has no actuator to drive.`);
+      const graph = ActuatorGraph.fromOnnx(data, entry.joints.length, name, entry.state_fields);
+      return { name, graph, ...mapping };
+    });
+    console.log(`[ActuatorSet] ${actuators.length} actuator law(s) loaded`);
+    return new ActuatorSet(actuators);
+  }
+
   private buildActionManager(
     config: PolicyConfig,
     runner: PolicyRunner,
     stateBuilder: PolicyStateBuilder,
     budget: BufferBudget,
+    actuators: ActuatorSet | null = null,
   ): ActionManager | null {
     const jointNames = runner.getPolicyJointNames();
     const targetActuator = this.targetActuatorTest();
@@ -1796,9 +2108,19 @@ export class mjswanRuntime {
 
       const kp = this.normalizeControlArray(actionTerm.stiffness, n, 0.0, subsetJointNames);
       const kd = this.normalizeControlArray(actionTerm.damping, n, 0.0, subsetJointNames);
+      // A DC motor's torque-speed curve; Infinity leaves any other motor unclipped.
+      const curve =
+        actionTerm.saturation_effort !== undefined && actionTerm.velocity_limit !== undefined
+          ? {
+              saturationEffort: this.normalizeControlArray(actionTerm.saturation_effort, n, Infinity, subsetJointNames),
+              velocityLimit: this.normalizeControlArray(actionTerm.velocity_limit, n, Infinity, subsetJointNames),
+            }
+          : {};
       // Pattern-keyed, unlike the exact-name siblings above.
       const { clipLo, clipHi } = resolveActionClip(actionTerm.clip, subsetJointNames, n);
 
+      const kind = targetKind(controlType);
+      const actuatorTargets = actuators ? mapping.qposAdr.map((adr) => actuators.targetOf(adr, kind)) : undefined;
       const positionActuator = mapping.ctrlAdr.map(targetActuator);
       const isPosition = positionActuator.some(Boolean);
       const isMotor = positionActuator.some((v) => !v);
@@ -1806,7 +2128,8 @@ export class mjswanRuntime {
         console.warn(`[PolicyRunner] Action term "${termKey}": mixed actuator types detected.`);
       }
       const gain = controlType === 'joint_velocity' ? kd : kp;
-      if (isMotor && controlType !== 'torque' && gain.every((v) => v === 0)) {
+      const bareMotor = positionActuator.some((v, i) => !v && !actuatorTargets?.[i]);
+      if (bareMotor && controlType !== 'torque' && gain.every((v) => v === 0)) {
         console.error(
           `[PolicyRunner] Action term "${termKey}": motor actuators with no ` +
           `${controlType === 'joint_velocity' ? 'damping' : 'stiffness'}, so every ctrl ` +
@@ -1815,7 +2138,13 @@ export class mjswanRuntime {
       }
       console.log(
         `[PolicyRunner] Action term "${termKey}" (${controlType}): ${n} joint(s), ` +
-        `mode: ${isPosition ? 'actuator (ctrl=target)' : 'motor (ctrl=torque, external PD)'}`
+        `mode: ${
+          actuatorTargets?.some(Boolean)
+            ? 'actuator law (ctrl=traced torque)'
+            : isPosition
+              ? 'actuator (ctrl=target)'
+              : 'motor (ctrl=torque, external PD)'
+        }`
       );
 
       return {
@@ -1831,6 +2160,7 @@ export class mjswanRuntime {
         positionActuator,
         kp,
         kd,
+        ...curve,
         muscleMode: 'sigmoid' as MuscleMode,
         muscleCtrlLo: EMPTY_CTRL_RANGE,
         muscleCtrlHi: EMPTY_CTRL_RANGE,
@@ -1839,10 +2169,11 @@ export class mjswanRuntime {
         processed: new Float32Array(n),
         active: false,
         ...substepOptions(actionTerm, subsetJointNames, termKey, this.termRng, budget),
+        ...(actuatorTargets ? { actuatorTargets } : {}),
       };
     };
 
-    // ── Legacy path: no `actions` block, use flat top-level fields ──────────
+    // Legacy path: no `actions` block, use flat top-level fields
     const actionsConfig = config.actions;
     if (!actionsConfig || Object.keys(actionsConfig).length === 0) {
       const controlType = config.control_type ?? 'joint_position';
@@ -1865,12 +2196,13 @@ export class mjswanRuntime {
         stiffness: config.stiffness,
         damping: config.damping,
       };
-      return new ActionManager([
-        { name: 'legacy', term: buildEntry('legacy', controlType, mapping, legacy, true) },
-      ]);
+      return new ActionManager(
+        [{ name: 'legacy', term: buildEntry('legacy', controlType, mapping, legacy, true) }],
+        actuators,
+      );
     }
 
-    // ── Multi-term path: iterate every entry in the `actions` block ─────────
+    // Multi-term path: iterate every entry in the `actions` block
     const results: ManagedActionTerm[] = [];
 
     for (const [termKey, actionTerm] of Object.entries(actionsConfig)) {
@@ -1995,7 +2327,7 @@ export class mjswanRuntime {
       console.warn('[PolicyRunner] No valid action terms found in config.actions.');
       return null;
     }
-    return new ActionManager(results);
+    return new ActionManager(results, actuators);
   }
 
   /** `isTargetActuator` against the loaded model, with this MuJoCo build's bias values. */
@@ -2093,7 +2425,7 @@ export class mjswanRuntime {
     // With the sim state, as mjlab does: a force from before the reset would otherwise
     // keep an `illegal_contact` term firing.
     this.contactSensors.reset();
-    // mjlab's `scene.reset` resets the actuators' command delays with the entity.
+    // mjlab's `scene.reset` resets the actuators' command delays and targets with the entity.
     this.actionManager?.resetActuators();
     // Reset with the sim state, not the terms: it reads nothing from the scene.
     if (this.onnxModule) {
@@ -2104,6 +2436,11 @@ export class mjswanRuntime {
     // terms run, and zeroing after them would drop that step. No reset term reads it: the
     // build refuses a traced action reset that does.
     this.episodeLength = 0;
+    this.episodeCount += 1;
+    this.frozenBy = null;
+    // Settles a reset already asked for, so a frozen term's owed reset does not land again.
+    this.resetRequested = false;
+    this.notifyMdp();
     // A reset landing between two slices drops the rest of the control step.
     this.controlStep.restart();
     this.lastSimState.bodies.clear();
@@ -2151,6 +2488,7 @@ export class mjswanRuntime {
       this.contactSensors.size > 0 ? () => this.advanceContactSensors() : undefined,
       from,
       to,
+      this.actionManager?.actuators ?? null,
     );
   }
 
@@ -2208,12 +2546,13 @@ export class mjswanRuntime {
       if (!this.onnxInputDict) {
         this.onnxInputDict = module.initInput();
       }
+      const { Tensor } = getOrt();
       const input: Record<string, ort.Tensor> = { ...this.onnxInputDict };
       if (module.inKeys.includes('time_step')) {
-        input.time_step = new ort.Tensor('float32', new Float32Array([this.onnxTimeStep]), [1, 1]);
+        input.time_step = new Tensor('float32', new Float32Array([this.onnxTimeStep]), [1, 1]);
       }
       for (const [key, value] of Object.entries(obs)) {
-        input[key] = new ort.Tensor('float32', value, module.inputDims(key, value.length));
+        input[key] = new Tensor('float32', value, module.inputDims(key, value.length));
       }
       for (const key of module.inKeys) {
         if (!input[key]) {
@@ -2297,18 +2636,7 @@ export class mjswanRuntime {
     }
 
     this.muscles?.update(this.mjData);
-    if (this.mujocoRoot && this.mujocoRoot.cylinders) {
-      updateTendonGeometry(
-        this.mjModel,
-        this.mjData,
-        {
-          cylinders: this.mujocoRoot.cylinders,
-          spheres: this.mujocoRoot.spheres!,
-        },
-        this.lastSimState.tendons,
-        this.muscles?.paint
-      );
-    }
+    snapshotTendons(this.mjData, this.lastSimState.tendons);
   }
 
   private applyViewerConfig(config: ViewerConfig | null): void {
@@ -2391,7 +2719,9 @@ export class mjswanRuntime {
       getQuaternion(this.mjData.xquat, Number(id), body.quaternion);
     }
     updateLightsFromData(this.mujoco, this.mjData, this.lights);
-    this.sensorCameraRenderer ??= new SensorCameraRenderer(this.renderer, this.scene);
+    this.sensorCameraRenderer ??= new SensorCameraRenderer(this.renderer, this.scene, (useShadows, draw) =>
+      this.robotThrough.asOwn(() => (this.sceneGraphics ? this.sceneGraphics.asSensor(useShadows, draw) : draw())),
+    );
     const pixels = this.sensorCameraRenderer.render(view, this.mjModel, this.mjData, this.lights);
     this.cameraFeeds.update(view.cameraId, pixels, view.width, view.height);
     return pixels;
@@ -2499,20 +2829,24 @@ export class mjswanRuntime {
       updateLightsFromData(this.mujoco, this.mjData, this.lights);
       this.cameraFeeds.pose(this.mjData);
 
-      this.muscles?.commit();
-      if (this.mujocoRoot && this.mujocoRoot.cylinders) {
+      this.muscles?.commit(this.lastSimState.tendons);
+      // Hidden under a skin: posed again from the latest snapshot once shown.
+      if (this.mujocoRoot?.cylinders?.visible) {
         updateTendonRendering(
+          this.mjModel,
           {
             cylinders: this.mujocoRoot.cylinders,
             spheres: this.mujocoRoot.spheres!,
           },
-          this.lastSimState.tendons
+          this.lastSimState.tendons,
+          this.muscles?.paint
         );
       }
     }
 
     this.interaction.frame();
     this.preview.update();
+    this.sceneGraphics?.beforeRender(this.renderer, this.camera, presenting);
     this.renderer.render(this.scene, this.camera);
   };
 
@@ -2520,7 +2854,7 @@ export class mjswanRuntime {
    * Capture the current view as a JPEG Blob. Renders one frame and immediately
    * copies it into a 2D canvas in the same synchronous turn, so it works without
    * `preserveDrawingBuffer`: the WebGL drawing buffer is still intact before the
-   * browser composites. Used by the upload preview's "Scan thumbnail" (ADR 0005).
+   * browser composites. Used by the upload preview's "Scan thumbnail".
    */
   async captureThumbnail(options: { maxDim?: number; quality?: number } = {}): Promise<Blob> {
     const { maxDim = 1280, quality = 0.85 } = options;
@@ -2565,6 +2899,7 @@ export class mjswanRuntime {
 
   async dispose(): Promise<void> {
     this.disposed = true;
+    if (this.mdpNotify !== null) clearTimeout(this.mdpNotify);
     navigator.xr?.removeEventListener('devicechange', this.onXrDeviceChange);
     // The headset would otherwise stay on a scene nothing renders any more.
     void this.xrSession?.end().catch(() => {});
@@ -2582,11 +2917,11 @@ export class mjswanRuntime {
     await this.policyGraphs.clear();
     this.modelFieldDefaults = null;
     if (this.splatMesh) {
-      disposeSplat(this.splatMesh, this.scene);
+      splatModule!.disposeSplat(this.splatMesh, this.scene);
       this.splatMesh = null;
     }
     if (this.colliderMesh) {
-      disposeCollider(this.colliderMesh, this.scene);
+      colliderModule!.disposeCollider(this.colliderMesh, this.scene);
       this.colliderMesh = null;
     }
     this.disposeSkin();
@@ -2611,6 +2946,8 @@ export class mjswanRuntime {
     this.renderer.setAnimationLoop(null);
     this.sensorCameraRenderer?.dispose();
     this.sensorCameraRenderer = null;
+    this.sceneGraphics?.dispose();
+    this.sceneGraphics = null;
     this.cameraFeeds.clear();
     this.renderer.dispose();
 

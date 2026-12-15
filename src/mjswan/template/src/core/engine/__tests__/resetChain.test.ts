@@ -1,11 +1,8 @@
 /**
- * The reset chain's ordering (ADR 0005 §8, mjlab's `_reset_idx`).
- *
- * `runtime.ts` needs the MuJoCo WASM module to instantiate, so the order it used to
- * express inline — `void eventManager.onReset(…)`, then `commandManager.resetTerms()`,
- * with `policyRunner.reset` trailing both — had no test and no way to get one. These
- * pin the extracted sequence: the ordering cases fail the moment the await is dropped
- * or the policy reset drifts back past the commands.
+ * The reset chain's ordering, mjlab's `_reset_idx`: events (awaited), the policy, the
+ * action terms (awaited), then the commands. It lives in `resetChain.ts` rather than in
+ * `runtime.ts`, which needs the MuJoCo WASM module to instantiate, so it can be pinned in
+ * Node.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -113,8 +110,8 @@ describe('applyResetTerms', () => {
   });
 
   it('waits for an async command reset before returning to the caller', async () => {
-    // A traced term's reset *is* its resample — an `ort.run()` that may write to the
-    // sim — and the caller's `mj_forward` has to publish those writes, not precede them.
+    // A traced term's reset *is* its resample (an `ort.run()` that may write to the
+    // sim), and the caller's `mj_forward` has to publish those writes, not precede them.
     const order: string[] = [];
     await applyResetTerms({
       events: null,

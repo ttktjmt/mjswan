@@ -4,7 +4,7 @@
  * ORT-Web's wasm binding keeps a *module-global* active-run slot: overlapping
  * `run()` calls throw `Session already started` / `Session mismatch`, even across
  * different sessions. The engine has several independent async ORT callers, so all
- * of them go through here. Costs nothing — the wasm backend is single-threaded.
+ * of them go through here. Costs nothing: the wasm backend is single-threaded.
  */
 let tail: Promise<unknown> = Promise.resolve();
 

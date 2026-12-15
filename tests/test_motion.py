@@ -6,9 +6,6 @@ Layer: L1 (no I/O, no external dependencies).
 from mjswan.motion import MotionConfig, MotionHandle
 
 
-# ===========================================================================
-# MotionConfig — to_dict
-# ===========================================================================
 class TestMotionConfigToDict:
     def _make_cfg(self, **kwargs) -> MotionConfig:
         defaults = dict(
@@ -71,9 +68,6 @@ class TestMotionConfigToDict:
         assert result["metadata"] == {"source_run": "abc/def/xyz"}
 
 
-# ===========================================================================
-# MotionConfig — defaults
-# ===========================================================================
 class TestMotionConfigDefaults:
     def test_defaults(self):
         cfg = MotionConfig(name="Test")
@@ -87,9 +81,6 @@ class TestMotionConfigDefaults:
         assert cfg.dataset_joint_names is None
 
 
-# ===========================================================================
-# MotionHandle
-# ===========================================================================
 class TestMotionHandle:
     def _make_handle(self, **kwargs) -> MotionHandle:
         cfg = MotionConfig(name=kwargs.pop("name", "Walk"), **kwargs)

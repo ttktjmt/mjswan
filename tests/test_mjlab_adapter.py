@@ -34,14 +34,11 @@ from mjswan.mjlab import (
     camera_groups,
     resolve_action_scales,
     resolve_actuator_delays,
-    resolve_pd_gains,
     resolve_runner_defaults,
-    warn_unrun_actuator_fields,
+    traced_actuator_cfgs,
 )
 
-# ---------------------------------------------------------------------------
-# Fake mjlab types — classes whose __module__ starts with "mjlab"
-# ---------------------------------------------------------------------------
+# Fake mjlab types: classes whose __module__ starts with "mjlab"
 
 
 def _make_mjlab_class(class_name: str, **defaults: Any) -> type:
@@ -152,11 +149,6 @@ FakeMjlabMotionCommandCfg = _make_mjlab_class(
 )
 
 
-# ===================================================================
-# Tests: Observations
-# ===================================================================
-
-
 class TestAdaptObservations:
     def test_none_passthrough(self):
         assert adapt_observations(None) is None
@@ -169,7 +161,6 @@ class TestAdaptObservations:
         assert result["policy"] is group
 
     def test_mjlab_obs_term_converted(self):
-        # `base_lin_vel` is a DSL term (ADR 0003) — adapter resolves to a callable.
         mjlab_func = _make_mjlab_obs_func("base_lin_vel")
         mjlab_term = FakeMjlabObsTermCfg(func=mjlab_func, params={"world_frame": True})
         mjlab_group = FakeMjlabObsGroupCfg(
@@ -240,9 +231,9 @@ class TestAdaptObservations:
         assert result["policy"].history_length == 4
 
     def test_mjlab_asset_cfg_kept_intact_for_tracing(self):
-        # A plain (non-Binding) func is traced to ONNX at build time (ADR 0005) via `func(env,
-        # **params)` — params must reach the tracer unchanged, including the real `asset_cfg`
-        # object mjlab's own function expects, not a flattened entity_name/joint_names stand-in.
+        # A plain (non-Binding) func is traced as `func(env, **params)`, so params must
+        # reach the tracer unchanged: the real `asset_cfg` mjlab's own function expects,
+        # not a flattened entity_name/joint_names stand-in.
         mjlab_func = _make_mjlab_obs_func("joint_pos_rel")
         asset_cfg = FakeMjlabSceneEntityCfg(
             name="robot", joint_names=("joint1", "joint2")
@@ -258,8 +249,8 @@ class TestAdaptObservations:
         assert term.params["asset_cfg"] is asset_cfg
 
     def test_any_mjlab_obs_func_passes_through_for_tracing(self):
-        # ADR 0005: there is no mjswan-side mirror to resolve by name — any mjlab function
-        # (however unfamiliar) is passed straight through and traced to ONNX at build time.
+        # There is no mjswan-side mirror to resolve by name: any mjlab function (however
+        # unfamiliar) is passed straight through and traced to ONNX at build time.
         mjlab_func = _make_mjlab_obs_func("nonexistent_function")
         mjlab_term = FakeMjlabObsTermCfg(func=mjlab_func)
         mjlab_group = FakeMjlabObsGroupCfg(terms={"x": mjlab_term})
@@ -309,7 +300,7 @@ class TestDefaultSlotTables:
 
 
 class TestObservationGroupKey:
-    """A lone group lands under the default slot, ``actor`` (ADR 0006 §5).
+    """A lone group lands under the default slot, ``actor``.
 
     The dict key is a *slot* name (what the policy's ``in_keys`` table calls the tensor
     that fills an input), and the default table is ``["actor"]``, mjlab's own name for
@@ -351,7 +342,7 @@ class TestObservationGroupKey:
         with pytest.warns(RuntimeWarning, match="critic"):
             result = adapt_observations({"policy": actor, "critic": critic})
 
-        # mjlab exports only the actor, so a critic group has no input to feed — leaving
+        # mjlab exports only the actor, so a critic group has no input to feed. Leaving
         # it in would trace it, bundle it, and evaluate it every control step for nothing.
         assert result == {"policy": actor}
 
@@ -464,7 +455,7 @@ class TestMjlabGroupDictSelection:
     def test_concatenated_groups_are_refused_not_truncated(self):
         # rsl-rl lets one network read several groups concatenated. mjswan feeds one vector
         # per input, so silently taking the first would mean a short observation and a
-        # policy fed garbage — the one case that has to be loud.
+        # policy fed garbage: the one case that has to be loud.
         with pytest.raises(ValueError, match="cannot concatenate"):
             adapt_observations(
                 {
@@ -584,11 +575,6 @@ class TestCameraGroups:
         assert camera_groups({"actor": group}, None) == frozenset()
 
 
-# ===================================================================
-# Tests: Terminations
-# ===================================================================
-
-
 class TestAdaptTerminations:
     def test_none_passthrough(self):
         assert adapt_terminations(None) is None
@@ -618,7 +604,6 @@ class TestAdaptTerminations:
         assert term.time_out is False
 
     def test_mjlab_time_out_flag(self):
-        # `time_out` is a DSL term (ADR 0003) — resolved to a callable.
         mjlab_func = _make_mjlab_term_func("time_out")
         mjlab_cfg = FakeMjlabTermTermCfg(func=mjlab_func, time_out=True)
 
@@ -651,10 +636,46 @@ class TestAdaptTerminations:
         assert result is not None
         assert result["x"].func is mjlab_func
 
+    def test_a_registered_callable_replaces_the_mjlab_function(self):
+        from mjswan.envs.mdp.terminations import _custom_registry, register_termination
 
-# ===================================================================
-# Tests: Actions
-# ===================================================================
+        def upright(env, limit_angle):
+            return None
+
+        mjlab_cfg = FakeMjlabTermTermCfg(
+            func=_make_mjlab_term_func("bad_orientation"), params={"limit_angle": 1.0}
+        )
+        register_termination("bad_orientation", upright)
+        try:
+            result = adapt_terminations({"fallen": mjlab_cfg})
+        finally:
+            del _custom_registry["bad_orientation"]
+        assert result is not None
+        assert result["fallen"].func is upright
+        assert result["fallen"].params == {"limit_angle": 1.0}
+
+
+class TestAdaptEvents:
+    def test_a_registered_callable_replaces_the_mjlab_function(self):
+        from mjswan.envs.mdp.events import _custom_registry, register_event
+
+        def push(env, env_ids, velocity_range):
+            return None
+
+        mjlab_cfg = _make_mjlab_class("EventTermCfg")(
+            func=_make_mjlab_term_func("push_robot"),
+            mode="interval",
+            params={"velocity_range": {"x": (-0.5, 0.5)}},
+            interval_range_s=(1.0, 3.0),
+        )
+        register_event("push_robot", push)
+        try:
+            result = adapt_events({"push": mjlab_cfg})
+        finally:
+            del _custom_registry["push_robot"]
+        assert result is not None
+        assert result["push"].func is push
+        assert result["push"].params == {"velocity_range": {"x": (-0.5, 0.5)}}
 
 
 def _forked_joint_position_cfg() -> type:
@@ -947,173 +968,60 @@ class TestAdaptCommands:
         assert isinstance(result["torque"], JointEffortActionCfg)
 
 
-# ===================================================================
-# Tests: PD gains from the entity's actuator configs
-# ===================================================================
+def _env_cfg_with(*actuators: Any, entity: str = "robot") -> Any:
+    entity_cfg = SimpleNamespace(articulation=SimpleNamespace(actuators=actuators))
+    return SimpleNamespace(scene=SimpleNamespace(entities={entity: entity_cfg}))
 
 
-def _fake_actuator_cls(class_name: str) -> type:
-    """An actuator cfg the adapter recognizes by the class name in its MRO."""
-
-    class Cls:
-        def __init__(self, target_names_expr, stiffness, damping):
-            self.target_names_expr = target_names_expr
-            self.stiffness = stiffness
-            self.damping = damping
-
-    Cls.__name__ = class_name
-    return Cls
-
-
-#: The browser owes the ideal-PD family's gains; the builtin position one contributes none.
-_FakeIdealPdActuatorCfg = _fake_actuator_cls("IdealPdActuatorCfg")
-_FakeBuiltinPositionActuatorCfg = _fake_actuator_cls("BuiltinPositionActuatorCfg")
-
-
-def _env_cfg_with(*actuators: Any) -> Any:
-    entity = SimpleNamespace(articulation=SimpleNamespace(actuators=actuators))
-    return SimpleNamespace(scene=SimpleNamespace(entities={"robot": entity}))
-
-
-class TestResolvePdGains:
-    """A motor actuator's PD runs in the browser, off gains mjlab keeps on the entity."""
-
-    JOINTS = [
-        "robot/left_knee_joint",
-        "robot/right_knee_joint",
-        "robot/waist_yaw_joint",
-    ]
-
-    def test_gains_expand_to_the_joints_the_patterns_match(self):
-        from mjswan.envs.mdp.actions import ReferenceJointPositionActionCfg
-
-        actions = {"joint_pos": ReferenceJointPositionActionCfg()}
-        resolve_pd_gains(
-            actions,
-            self.JOINTS,
-            _env_cfg_with(
-                _FakeIdealPdActuatorCfg((".*_knee_joint",), 99.0, 6.3),
-                _FakeIdealPdActuatorCfg(("waist_yaw_joint",), 40.0, 2.5),
-            ),
-        )
-
-        term = actions["joint_pos"]
-        assert term.stiffness == {
-            "robot/left_knee_joint": 99.0,
-            "robot/right_knee_joint": 99.0,
-            "robot/waist_yaw_joint": 40.0,
-        }
-        assert term.damping == {
-            "robot/left_knee_joint": 6.3,
-            "robot/right_knee_joint": 6.3,
-            "robot/waist_yaw_joint": 2.5,
-        }
-
-    def test_a_builtin_position_actuator_contributes_nothing(self):
-        from mjswan.envs.mdp.actions import JointPositionActionCfg
-
-        actions = {"joint_pos": JointPositionActionCfg()}
-        resolve_pd_gains(
-            actions,
-            self.JOINTS,
-            _env_cfg_with(_FakeBuiltinPositionActuatorCfg((".*",), 99.0, 6.3)),
-        )
-
-        assert actions["joint_pos"].stiffness is None
-        assert actions["joint_pos"].damping is None
-
-    def test_an_explicit_gain_wins(self):
-        from mjswan.envs.mdp.actions import JointPositionActionCfg
-
-        actions = {"joint_pos": JointPositionActionCfg(stiffness=1.0)}
-        resolve_pd_gains(
-            actions,
-            self.JOINTS,
-            _env_cfg_with(_FakeIdealPdActuatorCfg((".*",), 99.0, 6.3)),
-        )
-
-        assert actions["joint_pos"].stiffness == 1.0
-        assert actions["joint_pos"].damping is None
-
-
-@pytest.mark.mjlab
-class TestWarnUnrunActuatorFields:
-    """The browser runs an ideal-PD actuator's PD within its effort limit, and no more."""
+class TestTracedActuatorCfgs:
+    """mjlab computes an actuator's law in Python unless MuJoCo computes it."""
 
     @pytest.fixture
     def actuator(self):
         return pytest.importorskip("mjlab.actuator")
 
-    @staticmethod
-    def _two_terms_on_one_entity() -> dict:
-        from mjswan.envs.mdp.actions import JointPositionActionCfg
-
-        return {"legs": JointPositionActionCfg(), "arms": JointPositionActionCfg()}
-
-    def test_a_plain_ideal_pd_actuator_does_not_warn(self, actuator):
-        # Armature and friction loss are baked into the model the browser loads.
-        cfg = actuator.IdealPdActuatorCfg(
-            target_names_expr=(".*",),
-            stiffness=40.0,
-            damping=2.0,
-            effort_limit=30.0,
-            armature=0.01,
-            frictionloss=0.1,
+    def test_the_ideal_pd_family_is_traced_and_builtins_are_not(self, actuator):
+        pd = actuator.IdealPdActuatorCfg(
+            target_names_expr=("hip.*",), stiffness=40.0, damping=2.0
         )
-        with warnings.catch_warnings():
-            warnings.simplefilter("error")
-            warn_unrun_actuator_fields(
-                self._two_terms_on_one_entity(), _env_cfg_with(cfg)
-            )
-
-    def test_a_subclass_field_warns_once(self, actuator):
-        @dataclass(kw_only=True)
-        class FrictionPdActuatorCfg(actuator.IdealPdActuatorCfg):
-            """wbc's `UnitreeActuatorCfg` in brief: friction torques on top of the PD."""
-
-            fs: float = 0.0
-            fd: float = 0.0
-
-        cfg = FrictionPdActuatorCfg(
-            target_names_expr=(".*",), stiffness=40.0, damping=2.0, fs=2.4
-        )
-        with pytest.warns(
-            RuntimeWarning,
-            match=r"'FrictionPdActuatorCfg' on \('\.\*',\) sets fs=2\.4, which",
-        ) as record:
-            warn_unrun_actuator_fields(
-                self._two_terms_on_one_entity(), _env_cfg_with(cfg)
-            )
-        assert len(record) == 1
-
-    def test_a_dc_motor_warns_naming_its_curve(self, actuator):
-        cfg = actuator.DcMotorActuatorCfg(
-            target_names_expr=(".*",),
+        dc = actuator.DcMotorActuatorCfg(
+            target_names_expr=("knee.*",),
             stiffness=40.0,
             damping=2.0,
             effort_limit=20.0,
             saturation_effort=30.0,
-            velocity_limit=20.0,
+            velocity_limit=10.0,
         )
-        with pytest.warns(
-            RuntimeWarning,
-            match=r"sets saturation_effort=30\.0, velocity_limit=20\.0, which the "
-            r"browser does not run: it runs only the PD within the effort limit",
-        ):
-            warn_unrun_actuator_fields(
-                self._two_terms_on_one_entity(), _env_cfg_with(cfg)
-            )
+        builtin = actuator.BuiltinPositionActuatorCfg(
+            target_names_expr=("ankle.*",), stiffness=40.0, damping=2.0
+        )
+        found = traced_actuator_cfgs(_env_cfg_with(pd, builtin, dc), ["robot"])
 
-    def test_a_command_delay_does_not_warn(self, actuator):
-        # The browser runs it: resolve_actuator_delays hands it to the term.
-        cfg = actuator.IdealPdActuatorCfg(
-            target_names_expr=(".*",), stiffness=40.0, damping=2.0, delay_max_lag=3
+        assert found == (("robot", pd), ("robot", dc))
+
+    def test_only_the_entities_actions_drive(self, actuator):
+        pd = actuator.IdealPdActuatorCfg(
+            target_names_expr=(".*",), stiffness=40.0, damping=2.0
         )
-        with warnings.catch_warnings():
-            warnings.simplefilter("error")
-            warn_unrun_actuator_fields(
-                self._two_terms_on_one_entity(), _env_cfg_with(cfg)
-            )
+
+        assert traced_actuator_cfgs(_env_cfg_with(pd, entity="cart"), ["robot"]) == ()
+        assert traced_actuator_cfgs(_env_cfg_with(pd), ["robot", "robot"]) == (
+            ("robot", pd),
+        )
+        assert traced_actuator_cfgs(None, ["robot"]) == ()
+
+    def test_a_tendon_actuator_warns_and_is_left_out(self, actuator):
+        from mjlab.actuator.actuator import TransmissionType
+
+        tendon = actuator.IdealPdActuatorCfg(
+            target_names_expr=("finger",),
+            stiffness=40.0,
+            damping=2.0,
+            transmission_type=TransmissionType.TENDON,
+        )
+
+        with pytest.warns(RuntimeWarning, match="drives tendons"):
+            assert traced_actuator_cfgs(_env_cfg_with(tendon), ["robot"]) == ()
 
 
 def _delayed_actuator(patterns: tuple[str, ...], max_lag: int, **fields: Any) -> Any:
@@ -1134,7 +1042,11 @@ def _delayed_actuator(patterns: tuple[str, ...], max_lag: int, **fields: Any) ->
 class TestResolveActuatorDelays:
     """mjlab delays an actuator's command; the browser runs the delay per action term."""
 
-    JOINTS = TestResolvePdGains.JOINTS
+    JOINTS = [
+        "robot/left_knee_joint",
+        "robot/right_knee_joint",
+        "robot/waist_yaw_joint",
+    ]
 
     def test_each_distinct_setting_lists_the_joints_it_delays(self):
         from mjswan.envs.mdp.actions import JointPositionActionCfg
@@ -1241,17 +1153,12 @@ class TestUnsupportedMjlabActions:
         assert adapted == {}
 
 
-# ===================================================================
-# Tests: End-to-end serialization after adaptation
-# ===================================================================
-
-
 class TestAdaptedSerialization:
-    """Ensure adapted plain-callable terms defer to ONNX tracing (ADR 0005)."""
+    """Ensure adapted plain-callable terms defer to ONNX tracing."""
 
     def test_adapted_obs_to_dict_requires_tracing(self):
         # A plain-callable func (mjlab's own, resolved by the adapter with no mirror lookup)
-        # cannot be serialized via to_dict()/to_list() directly — it must be traced to ONNX
+        # cannot be serialized via to_dict()/to_list() directly. It must be traced to ONNX
         # against a live env at build time (mjswan.build.mdp.serialize_observation_group).
         mjlab_func = _make_mjlab_obs_func("last_action")
         mjlab_term = FakeMjlabObsTermCfg(func=mjlab_func)
@@ -1288,11 +1195,6 @@ class TestAdaptedSerialization:
         assert d["scale"] == {"hip": 0.5, "knee": 0.3}
         assert d["stiffness"] == 40.0
         assert d["damping"] == 2.5
-
-
-# ---------------------------------------------------------------------------
-# Muscle action adaptation: MyoMuscleActivationActionCfg → MuscleActivationActionCfg
-# ---------------------------------------------------------------------------
 
 
 class TestMuscleActionAdaptation:
@@ -1390,15 +1292,10 @@ class TestMuscleActionAdaptation:
         assert "muscles" in result
 
 
-# ===================================================================
-# Tests: mjlab runner config (rl_cfg) — the two fields playback needs
-# ===================================================================
-
-
 class TestResolveRunnerDefaults:
     """`obs_groups` and `clip_actions` live on the *runner* config, not the env config.
 
-    Everything else on it is training-only or already inside the exported ONNX — rsl-rl
+    Everything else on it is training-only or already inside the exported ONNX: rsl-rl
     bakes the observation normalizer into the graph ahead of the MLP, so playback does
     not have to reproduce it.
     """
@@ -1461,7 +1358,7 @@ class TestResolveRunnerDefaults:
     def test_against_a_real_mjlab_task(self):
         """Pin the shape against mjlab itself, since this reads its config directly."""
         pytest.importorskip("mjlab")
-        import mjlab.tasks  # noqa: F401 — populates the registry
+        import mjlab.tasks  # noqa: F401 (populates the registry)
 
         result = resolve_runner_defaults("Mjlab-Velocity-Flat-Unitree-G1")
         # mjlab's default is `{"actor": ("actor",), "critic": ("critic",)}`; if upstream
@@ -1469,9 +1366,7 @@ class TestResolveRunnerDefaults:
         assert result.obs_groups["actor"] == ("actor",)
 
 
-# ---------------------------------------------------------------------------
 # A non-default field the adapter would drop fails the build
-# ---------------------------------------------------------------------------
 
 
 @dataclass
@@ -1585,9 +1480,7 @@ class TestRefuseDroppedFields:
         assert adapt_observations({"actor": group}) is not None
 
 
-# ---------------------------------------------------------------------------
 # A term or group set to None is switched off, as mjlab's managers treat it
-# ---------------------------------------------------------------------------
 
 
 class TestNoneEntriesAreSkipped:

@@ -11,8 +11,8 @@ load-bearing invariants:
   - the MuJoCo/ONNX WASM is emitted as co-located files (NOT inlined as base64
     data URLs) and referenced relative to the bundle,
   - ONNX Runtime Web is pointed at the co-located copy, so a host serving `dist/`
-    from its own origin fetches nothing third-party (issue #123).
-See vite.lib.config.ts and docs/adr/0004-headless-engine-core.md.
+    from its own origin fetches nothing third-party.
+See vite.lib.config.ts.
 """
 
 from __future__ import annotations
@@ -110,7 +110,7 @@ class TestLibBuild:
         )
 
     def test_no_bare_imports(self, lib_dist: Path):
-        """No `import 'three'`-style specifiers — all resolvable from the CDN."""
+        """No `import 'three'`-style specifiers: all resolvable from the CDN."""
         offenders: list[str] = []
         for js in _library_js(lib_dist):
             code = js.read_text()
@@ -125,7 +125,7 @@ class TestLibBuild:
         `new URL('data:application/wasm…', import.meta.url)` back out into a
         flat dist/ file. It deliberately leaves ONE class inlined: Spark's
         Gaussian Splat sorter runs in a classic Blob worker whose base is
-        `self.location.href`, where `import.meta` is a syntax error — that
+        `self.location.href`, where `import.meta` is a syntax error. That
         dormant single-threaded worker keeps its base64 WASM. So forbid only
         `import.meta.url`-based (MuJoCo/ONNX main-thread) inlining.
         """
@@ -187,7 +187,7 @@ class TestLibBuild:
             TEMPLATE_DIR / "node_modules" / "onnxruntime-web" / "dist" / _ORT_WASM_FILE
         )
         assert _sha256(emitted[0]) == _sha256(installed), (
-            "the co-located ORT wasm is not the installed one — the extract plugin "
+            "the co-located ORT wasm is not the installed one: the extract plugin "
             "matched the wrong asset"
         )
 
@@ -245,7 +245,7 @@ class TestLibBuild:
 
     def test_no_bundled_react_or_mantine(self, lib_dist: Path):
         # The engine entry drops the React/Mantine chrome; the CDN bundle must
-        # not carry it (ADR 0004 §11). A cheap proxy: React's dev-warning prefix.
+        # not carry it. A cheap proxy: React's dev-warning prefix.
         code = (lib_dist / "mjswan.js").read_text()
         assert "Warning: React" not in code and "@mantine" not in code
 
@@ -257,7 +257,7 @@ class TestLibBuild:
         shipped anyway. The tags come from the sources, so a new one is covered the day
         it is written.
 
-        mjswan's own messages only — a dependency taking a reference
+        mjswan's own messages only: a dependency taking a reference
         (`console.log.bind(console)`) is not a call and cannot be dropped.
         """
         tag = re.compile(r"console\.\w+\(\s*[`'\"]?\s*(\[[A-Za-z][A-Za-z0-9_]*\])")
@@ -267,7 +267,7 @@ class TestLibBuild:
             if "__tests__" not in source.parts
             for match in tag.findall(source.read_text())
         }
-        assert len(tags) > 5, f"the scan found only {tags} — it stopped matching"
+        assert len(tags) > 5, f"the scan found only {tags}: it stopped matching"
 
         code = (lib_dist / "mjswan.js").read_text()
         assert [t for t in sorted(tags) if t in code] == []
@@ -275,14 +275,13 @@ class TestLibBuild:
     def test_no_unfolded_process_env_node_env(self, lib_dist: Path):
         """The bundle must be browser-self-contained: no unfolded `process`.
 
-        mjswan Cloud loads this bundle straight from a CDN with `@vite-ignore`,
-        so the consuming bundler never substitutes globals away. An eager,
-        unguarded `process.env.NODE_ENV` (shipped by React/Mantine dev checks)
-        therefore throws `ReferenceError: process is not defined` at mount time
-        in the browser. `vite.lib.config.ts` statically folds it to
-        "production"; this asserts none survives. The engine — not the host —
-        owns this invariant (the host must not need a `process` shim). See
-        vite.lib.config.ts `define` and mjswan-cloud ADR 0001.
+        mjswan Cloud loads this bundle straight from a CDN with `@vite-ignore`, so the
+        consuming bundler never substitutes globals away. An eager, unguarded
+        `process.env.NODE_ENV` (shipped by React/Mantine dev checks) therefore throws
+        `ReferenceError: process is not defined` at mount time in the browser.
+        `vite.lib.config.ts` statically folds it to "production" (its `define`); this
+        asserts none survives, since the engine, not the host, owns this invariant (the
+        host must not need a `process` shim).
 
         Residual `process.*` references (e.g. setimmediate's `process.nextTick`)
         are allowed only because they sit behind runtime guards and never
@@ -339,7 +338,7 @@ class TestDistDeduplication:
     def test_wasm_lives_under_assets(self, full_dist: Path):
         """`assets/` is where both builds put what only they reference.
 
-        The root of `dist/` is the addressed surface — `index.html`, `mjswan.js`,
+        The root of `dist/` is the addressed surface: `index.html`, `mjswan.js`,
         `manifest.js`, `manifest.json`. WASM is addressed by nobody: each bundle reaches it
         through its own `new URL(…, import.meta.url)`, which Vite rewrites.
         """
@@ -362,7 +361,40 @@ class TestThirdPartyLicenses:
         text = (full_dist / "THIRD_PARTY_LICENSES.md").read_text()
         assert "pixiv Inc." in text  # @pixiv/three-vrm's own LICENSE
         assert "Copyright (c) Microsoft Corporation" in text  # licenses/onnxruntime-web
+        assert "SIL OPEN FONT LICENSE Version 1.1" in text  # licenses/Inter
         assert not (full_dist / ".vite").exists()
+
+
+def _mantine_classes(component: str) -> set[str]:
+    """A Mantine component's `m_` class names, as its class map gives them."""
+    source = (
+        TEMPLATE_DIR
+        / "node_modules/@mantine/core/esm/components"
+        / component
+        / f"{component}.module.css.mjs"
+    )
+    return set(re.findall(r'"(m_[0-9a-f]+)"', source.read_text()))
+
+
+@pytest.mark.slow
+class TestMantineCss:
+    """The SPA keeps Mantine's CSS for the components it renders, and only that (vite.config.ts)."""
+
+    @staticmethod
+    def _classes_in_css(full_dist: Path) -> set[str]:
+        css = "".join(p.read_text() for p in (full_dist / "assets").glob("*.css"))
+        return set(re.findall(r"\.(m_[0-9a-f]+)", css))
+
+    def test_rendered_components_keep_their_rules(self, full_dist: Path):
+        present = self._classes_in_css(full_dist)
+        # Select draws with Combobox, Popover and Input, none of which src/ imports itself.
+        for component in ("Button", "Slider", "Tabs", "Combobox", "Popover", "Input"):
+            assert _mantine_classes(component) & present, component
+
+    def test_components_never_rendered_lose_theirs(self, full_dist: Path):
+        present = self._classes_in_css(full_dist)
+        for component in ("AppShell", "Accordion", "Stepper", "ColorPicker"):
+            assert not _mantine_classes(component) & present, component
 
 
 @pytest.fixture(scope="class")
@@ -377,7 +409,7 @@ def manifest_dist() -> Path:
 
 @pytest.mark.slow
 class TestManifestBuild:
-    """`dist/manifest.js` is a standalone, CDN-loadable parser (ADR 0004 §9/§11).
+    """`dist/manifest.js` is a standalone, CDN-loadable parser.
 
     mjswan Cloud imports it from jsDelivr alongside the engine bundle, so it must
     be self-contained (no bare imports) and export `parseManifest`.

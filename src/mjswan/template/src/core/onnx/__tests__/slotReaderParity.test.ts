@@ -6,15 +6,13 @@
  * cannot: that the semantics are *mjlab's*. The fixture is dumped from live,
  * stepped mjlab envs (`tests/dump_slot_fixture.py`) and carries both the raw
  * `mjModel`/`mjData` arrays the reader indexes and mjlab's own
- * `env.scene[entity].data.<field>` value for each one — every field
- * `READER_FIELDS` names — plus mjlab's `EntityIndexing`, the ids the reader must
- * resolve each entity to.
+ * `env.scene[entity].data.<field>` value for each one (every field `READER_FIELDS`
+ * names), plus mjlab's `EntityIndexing`, the ids the reader must resolve each entity to.
  *
- * This closes the last gap in the ADR 0005 verification chain: the Python parity
- * harness proves each traced graph reproduces mjlab's term, and this proves the
- * browser feeds that graph the same numbers mjlab would.
+ * The Python parity harness proves each traced graph reproduces mjlab's term; this
+ * proves the browser feeds that graph the same numbers mjlab would.
  *
- * Regenerate the fixture whenever a field is added to the reader — the coverage
+ * Regenerate the fixture whenever a field is added to the reader: the coverage
  * assertion at the bottom fails on a reader never compared, and every dumped field
  * must be readable.
  */
@@ -76,7 +74,7 @@ function expectClose(actual: Float32Array, expected: number[], label: string): v
   }
 }
 
-describe.each(Object.keys(TASKS))('slot reader vs mjlab — %s', taskId => {
+describe.each(Object.keys(TASKS))('slot reader vs mjlab: %s', taskId => {
   const task = TASKS[taskId];
   // The walking tasks randomize the `encoder_bias` that `joint_pos_biased` observes, so
   // the reader gets the same lookup. Merging every entity's is safe: joint names are unique.
@@ -89,7 +87,7 @@ describe.each(Object.keys(TASKS))('slot reader vs mjlab — %s', taskId => {
   const biasOf = (name: string): number => jointBias.get(name) ?? 0;
   const read = createSlotReader(() => contextFor(task), { jointBias: biasOf });
 
-  // mjlab attaches terrain with `prefix=""`, so it is not name-resolvable — asserted below.
+  // mjlab attaches terrain with `prefix=""`, so it is not name-resolvable (asserted below).
   const entities = Object.entries(task.entities).filter(([entity]) => entity !== 'terrain');
   const cases: Array<[string, string, number[]]> = [];
   for (const [entity, { fields }] of entities) {
@@ -140,7 +138,7 @@ describe.each(Object.keys(TASKS))('slot reader vs mjlab — %s', taskId => {
   );
 });
 
-describe('slot reader vs mjlab — coverage', () => {
+describe('slot reader vs mjlab: coverage', () => {
   it('compares every reader with mjlab in at least one entity', () => {
     // Guards a field added to the reader but never compared: regenerate, and it appears.
     // The tasks carry no tendons, which is what the synthetic entity is in the fixture for.

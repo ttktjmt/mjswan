@@ -1,5 +1,5 @@
 /**
- * The adjustable-range companion slider (ADR 0005 brief §3a).
+ * The adjustable-range companion slider.
  *
  * mjlab's play GUI pairs each velocity axis with a "Max <label>" slider that only
  * rescales how far the value slider drags. The property worth pinning is that it
@@ -69,8 +69,8 @@ describe('adjustable_range in the command descriptor', () => {
     expect(descriptor.adjustableRange).toBeUndefined();
   });
 
-  it('carries no id of its own — it is not a settable command', () => {
-    // `set` is keyed by command id, and the range control has none — it stays app-local.
+  it('carries no id of its own: it is not a settable command', () => {
+    // `set` is keyed by command id, and the range control has none, so it stays app-local.
     const descriptor = toDescriptor({
       id: 'velocity:lin_vel_x',
       groupName: 'velocity',

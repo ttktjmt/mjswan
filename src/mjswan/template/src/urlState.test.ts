@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { applyUrlState, pluginModuleUrl, type UrlState } from './urlState';
+import { applyUrlState, manifestOverrideUrl, pluginModuleUrl, type UrlState } from './urlState';
 
-// The URL carries ids, not display names (ADR 0006 §4).
+// The URL carries ids, not display names.
 const SELECTED: UrlState = {
   project: 'demo_two',
   scene: 'humanoid',
@@ -66,6 +66,32 @@ describe('applyUrlState', () => {
   });
 });
 
+describe('manifestOverrideUrl', () => {
+  const page = 'https://example.org/app/?scene=a';
+
+  it('names no manifest without the parameter, or with it empty', () => {
+    expect(manifestOverrideUrl('?scene=a', page)).toBeNull();
+    expect(manifestOverrideUrl('?manifest=', page)).toBeNull();
+  });
+
+  it("resolves a manifest on the page's origin against the page", () => {
+    expect(manifestOverrideUrl('?manifest=other%2Fmanifest.json', page)).toBe('https://example.org/app/other/manifest.json');
+    expect(manifestOverrideUrl('?manifest=%2Fother%2Fmanifest.json', page)).toBe('https://example.org/other/manifest.json');
+  });
+
+  // Its files would load from this page's base, under another site's names and links.
+  it.each([
+    'https://other.test/manifest.json',
+    '//other.test/manifest.json',
+    'http://example.org/app/manifest.json',
+    'https://example.org:8443/app/manifest.json',
+    'data:application/json,{}',
+  ])('refuses a manifest on another origin (%s)', (value) => {
+    const search = `?manifest=${encodeURIComponent(value)}`;
+    expect(() => manifestOverrideUrl(search, page)).toThrow('which this page does not open');
+  });
+});
+
 describe('pluginModuleUrl', () => {
   const page = 'https://example.org/app/?scene=a';
 
@@ -80,10 +106,12 @@ describe('pluginModuleUrl', () => {
     expect(pluginModuleUrl('/app/', 'assets/plugins.js', search, page)).toBeNull();
   });
 
-  // Joined as strings, base '/' and a leading slash would form a scheme-relative URL.
-  it('keeps a leading slash on the page origin', () => {
-    expect(pluginModuleUrl('/', '/other.test/p.js', '', page)).toBe('https://example.org/other.test/p.js');
-  });
+  it.each(['demo/s/assets/plugins.js', 'assets/x.js', '/other.test/p.js', 'assets/plugins.js?x', undefined])(
+    'loads no module but the one a build writes (%s)',
+    (path) => {
+      expect(pluginModuleUrl('/app/', path, '?scene=a', page)).toBeNull();
+    },
+  );
 
   it.each(['//other.test/p.js', '/\\other.test/p.js', 'https://other.test/p.js'])(
     'refuses a module on another origin (%s)',

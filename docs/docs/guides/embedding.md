@@ -45,7 +45,7 @@ After hosting your app ([Deployment](deployment.md)) or publishing it
 </iframe>
 ```
 
-That exact markup produces this — a real motion-tracking policy running in your browser,
+That exact markup produces this, a real motion-tracking policy running in your browser,
 inside this page:
 
 <iframe
@@ -75,7 +75,7 @@ embedded viewer enter VR.
     directive: "frame-ancestors 'self' …". The request has been blocked.
     ```
 
-    mjswan itself never emits that header — a plain `builder.build()` output is frameable
+    mjswan itself never emits that header. A plain `builder.build()` output is frameable
     from anywhere, and so is GitHub Pages. It comes from the host: a Cloudflare Pages
     `_headers` file, an nginx `add_header`, or a dashboard setting. Widen the directive to
     include the origin you are embedding from, or host a copy you control.
@@ -87,7 +87,7 @@ and chrome you mean rather than the first thing in the build:
 
 | Parameter | Effect |
 |---|---|
-| `project` | Select a project by id — its sanitized name, `newton_s_cradle` for `"Newton's Cradle"`. The display name works too; it is sanitized the same way. Defaults to the project marked `default=True`. |
+| `project` | Select a project by id: its sanitized name, `newton_s_cradle` for `"Newton's Cradle"`. The display name works too; it is sanitized the same way. Defaults to the project marked `default=True`. |
 | `scene` | Select a scene by id. |
 | `policy` | Select a policy by id. Defaults to the one marked `default=True`. |
 | `skin` | Select a skin by id. Defaults to the scene's first; `skin=` (empty) opens on none. |
@@ -95,7 +95,7 @@ and chrome you mean rather than the first thing in the build:
 | `panel` | `panel=0` starts with the control panel hidden. Useful in a small iframe. |
 | `debug` | `debug=0` starts with the panel's Debug Viz **Enabled** checkbox off, hiding every debug drawing (the motion-tracking ghost, velocity arrows, height-scan hits, the robot under a skin). A skin stays shown. |
 | `xray` | `xray=1` starts with Debug Viz's **Xray** switch on, drawing the robot see-through over its skin. |
-| `manifest` | Load a `manifest.json` from another URL entirely, relative to the page. |
+| `manifest` | Load another `manifest.json` on the same site, relative to the page. Its files still load from the build's base, so a manifest on another origin is refused. |
 
 `panel` and `debug` are booleans read as "off only when exactly `0`", `xray` as "on only
 when exactly `1`", and the app writes the current state back into the URL, so you can
@@ -124,8 +124,8 @@ Smooth turning is easier to aim with than snapping to fixed steps and harder on 
 stomach, which is why the rate is a modest 90° a second at full deflection.
 
 You arrive where the scene's viewer config points its desktop camera, which is beside the
-tracked body by default — not at the world origin, which on a generated terrain is the
-generator's base plane rather than a place to stand. From there the view is yours: it does
+tracked body by default (not at the world origin, which on a generated terrain is the
+generator's base plane rather than a place to stand). From there the view is yours: it does
 not follow the body around, so a robot that walks off walks off and you go after it with
 the stick. Your floor comes from a ray cast straight down at your feet, so you stand on
 the ground at your own height rather than on the headset's idea of z = 0, which is what
@@ -186,8 +186,8 @@ app = builder.build()
 app.launch(height=600)  # inline iframe in Colab; local server elsewhere
 ```
 
-If you need to control the server yourself — a different port, or serving a `dist/` you
-built earlier — the headers are the only subtle part:
+If you need to control the server yourself (a different port, or serving a `dist/` you
+built earlier), the headers are the only subtle part:
 
 ```python
 import http.server
@@ -226,21 +226,22 @@ and
 
 ## npm engine
 
-When you want your own UI — your own play button, your own sliders, your own layout — skip
+When you want your own UI (your own play button, your own sliders, your own layout), skip
 the iframe and drive the engine directly. It renders into any element and never fetches
 anything itself, so you decide where the bytes come from:
 
 ```ts
 import { createEngine } from 'mjswan';
-import { parseManifest } from 'mjswan/manifest';
+import { documentUrl, parseManifest } from 'mjswan/manifest';
 
+// documentUrl keeps every path under base.
 const base = 'https://example.com/myapp/';
 const bytes = (path: string) => async () =>
-  (await fetch(new URL(path, base))).arrayBuffer();
+  (await fetch(documentUrl(base, path))).arrayBuffer();
 
 const engine = await createEngine(document.getElementById('viewer')!);
 const catalog = parseManifest(
-  await (await fetch(new URL('manifest.json', base))).text(),
+  await (await fetch(documentUrl(base, 'manifest.json'))).text(),
   bytes,
 );
 

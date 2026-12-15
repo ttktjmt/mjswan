@@ -1,17 +1,15 @@
-"""What must *not* be in a built bundle (ADR 0005 acceptance criteria 4 and 5).
-
-Both hold by construction today, and construction is exactly what changes.
+"""What must *not* be in a built bundle.
 
 * **No training-only managers.** Reward, curriculum, metrics and recorders have no
   browser-side runtime. mjswan never reads them, and a build that *rejected* them
   could build nothing (every mjlab task carries rewards), so what is checkable is
   that the emitted artifacts mention none of them.
 * **No term source as executable text.** ONNX ships term bodies as graph bytes, so no
-  Python body may travel alongside — not as a source string, not as an eval-able payload.
+  Python body may travel alongside, as a source string or an eval-able payload.
 
-Both walk the real emitted output rather than inspecting the code that writes it,
-so a future serializer that starts attaching a `rewards` block or a `source` string
-fails here regardless of how it got there.
+Both walk the real emitted output rather than the code that writes it, so a serializer
+that starts attaching a `rewards` block or a `source` string fails here however it got
+there.
 """
 
 from __future__ import annotations
@@ -26,7 +24,7 @@ import pytest
 
 os.environ.setdefault("MUJOCO_GL", "disable")
 
-# Manager categories with no browser-side runtime (ADR 0003 §Coverage).
+# Manager categories with no browser-side runtime.
 FORBIDDEN_KEYS = (
     "reward",
     "rewards",
@@ -103,9 +101,9 @@ def built_output(tmp_path, minimal_model, minimal_onnx, monkeypatch) -> Path:
     scene = builder.add_project(name="P").add_scene(
         control_dt=0.02, name="S", model=minimal_model
     )
-    # A trace env, so the build really traces terms and emits the `.onnx` files —
-    # without them the scans below run over a bundle holding nothing at issue.
-    scene._config.mjlab_env = _TraceEnv(  # noqa: SLF001 — the builder's own seam
+    # A trace env, so the build really traces terms and emits the `.onnx` files.
+    # Without them the scans below run over a bundle holding nothing at issue.
+    scene._config.mjlab_env = _TraceEnv(  # noqa: SLF001 (the builder's own seam)
         joint_pos=torch.tensor([[0.1, 0.2]]),
         root_link_pos_w=torch.tensor([[0.0, 0.0, 0.5]]),
     )
@@ -123,7 +121,7 @@ def built_output(tmp_path, minimal_model, minimal_onnx, monkeypatch) -> Path:
         terminations={"too_low": TerminationTermCfg(func=too_low)},
     )
     out = tmp_path / "out"
-    builder._save_web(out)  # noqa: SLF001 — the writer under test
+    builder._save_web(out)  # noqa: SLF001 (the writer under test)
     return out
 
 
@@ -137,7 +135,7 @@ def test_the_fixture_really_built_traced_terms(built_output):
     """Guard the guard, part two: the scans must have term content to scan.
 
     Both absence-assertions pass just as happily over a bundle that carries no
-    observation or termination at all — which is what this fixture produced before
+    observation or termination at all, which is what this fixture produced before
     it was given a trace env. Pin that the artifacts contain the traced entries and
     their graphs, so the scans stay meaningful.
     """
@@ -166,7 +164,7 @@ def test_no_python_source_travels_in_the_artifacts(built_output):
         text = path.read_text()
         for marker in PYTHON_SOURCE_MARKERS:
             assert marker not in text, (
-                f"{path.name} contains {marker!r} — a term body must ship as ONNX "
+                f"{path.name} contains {marker!r}: a term body must ship as ONNX "
                 "graph bytes, never as source text"
             )
 

@@ -1,9 +1,11 @@
 """The manifest entries below the document header, and the write of ``manifest.json``.
 
-The one place that knows the shape of a project, scene, MDP and policy entry (ADR 0006).
+The one place that knows the shape of a project, scene, MDP and policy entry.
 Every key is ``snake_case``; a path resolves against the directory of the level that
 declares it: the scene directory for everything under a scene entry, the document root
-for the top-level ``plugins`` (manifest rules 1 and 2).
+for the top-level ``plugins``.
+
+See ``context/document.md``.
 """
 
 from __future__ import annotations
@@ -11,10 +13,14 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import json
+import math
 import warnings
 from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Set as AbstractSet
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, get_args
+
+import mujoco
 
 from .._version import __version__
 from ..document import DOCUMENT_FORMAT
@@ -23,18 +29,21 @@ from ..envs.mdp.actions import TracedActionCfg
 from ..envs.mdp.commands import TRACKING_STATE_FIELDS
 from ..mjlab.env import mdp_commands, policy_actions
 from ..mjlab.gui import record_scene_gui
-from ..viewer import ViewerConfig
+from ..viewer import ColorSpace, ViewerConfig
 from .asset import motion_key
 from .credit import LicenseNames, scene_credits, work_entry
 from .frontend import uses_custom_js
 from .mdp import (
+    FUSED_TERMINATION_KEY,
     command_widths,
     debug_vis_entry,
     serialize_actions,
+    serialize_actuators,
     serialize_command,
     serialize_events,
     serialize_observation_group,
     serialize_terminations,
+    warn_ignored_gains,
 )
 from .skin import skin_entry
 
@@ -83,8 +92,8 @@ def _strip_slot_tables(sidecar: dict, config_src: Path) -> dict:
     """Drop a sidecar's ``onnx`` block and slot tables; those are declared in Python.
 
     ``in_keys``/``out_keys``, top-level or under ``onnx.meta``, belong on ``add_policy``
-    where the build checks them against the network (ADR 0006 §5). Found here they are
-    ignored with a warning, so a stale table cannot quietly win over the code.
+    where the build checks them against the network. Found here they are ignored with a
+    warning, so a stale table cannot quietly win over the code.
     """
     onnx_block = sidecar.get("onnx")
     meta = (onnx_block.get("meta") or {}) if isinstance(onnx_block, dict) else {}
@@ -93,7 +102,7 @@ def _strip_slot_tables(sidecar: dict, config_src: Path) -> dict:
         warnings.warn(
             f"{config_src.name} carries {found}; slot tables in a config_path sidecar "
             "are ignored. Declare them on add_policy(in_keys=..., out_keys=...); a "
-            "single-input policy needs neither (ADR 0006 §5).",
+            "single-input policy needs neither.",
             category=RuntimeWarning,
             stacklevel=2,
         )
@@ -110,6 +119,7 @@ def mdp_entry(
     sidecars: dict[str, dict[str, Any]],
     env: Any,
     scene_dir: Path,
+    scene_joints: AbstractSet[str],
     on_term: Callable[[str], None],
 ) -> dict[str, Any]:
     """Trace one MDP's terms into ``<scene>/mdp/<mdp_id>/`` and return its entry.
@@ -118,6 +128,7 @@ def mdp_entry(
     per-policy context a trace needs: its action count fixes the width of a last-action
     read, its sidecar's ``actions`` block carries the authored PD gains. The rest must
     agree with it, a disagreement being a config mistake rather than a second MDP.
+    ``scene_joints`` are the joint names of the scene's model, which the browser loads.
     """
     first = owners[0]
     first_sidecar = sidecars[first.id]
@@ -146,8 +157,7 @@ def mdp_entry(
             f"MDP {mdp_id!r} on scene {scene_dir.name!r} has observation/termination "
             "terms to trace, but the scene has no trace env to trace them against. "
             "`add_scene_mjlab` supplies one; a plain `add_scene` scene needs it "
-            "explicitly: `scene.set_trace_env(build_single_entity_trace_env(spec_fn))` "
-            "(ADR 0005 §6)."
+            "explicitly: `scene.set_trace_env(build_single_entity_trace_env(spec_fn))`."
         )
 
     entry: dict = {"id": mdp_id}
@@ -203,6 +213,23 @@ def mdp_entry(
                 scope=scope,
                 on_term=on_term,
             )
+    if mdp._actuators:
+        if env is None:
+            raise ValueError(
+                f"MDP {mdp_id!r} on scene {scene_dir.name!r} has mjlab actuators whose "
+                "torque law the build traces, but the scene has no trace env to build "
+                "them on. `add_scene_mjlab` supplies one; a plain `add_scene` scene "
+                "needs `scene.set_trace_env(build_single_entity_trace_env(spec_fn))`."
+            )
+        on_term("actuators")
+        entry["actuators"] = serialize_actuators(
+            mdp._actuators,
+            scene_joints,
+            env=env,
+            out_dir=scene_dir,
+            scope=scope,
+        )
+        warn_ignored_gains(entry.get("actions") or {}, entry["actuators"])
     if mdp.events:
         events = serialize_events(
             mdp.events,
@@ -263,9 +290,9 @@ def policy_entry(
     """One policy's manifest entry: the checkpoint's own metadata plus its MDP ref.
 
     The sidecar's keys pass through except the MDP sections, which
-    :func:`mdp_entry` merges; Python-side fields win over it. ``mdp`` is the MDP's
+    ``mdp_entry`` merges; Python-side fields win over it. ``mdp`` is the MDP's
     entry, which the slot table and the motions are checked against. A table equal to
-    the runtime's default is omitted (ADR 0006 §5).
+    the runtime's default is omitted.
     """
     _check_motion_fields(policy, mdp)
     entry: dict = {
@@ -384,15 +411,18 @@ def scene_entry(
     mdps: list[dict[str, Any]],
     policies: list[dict[str, Any]],
     licenses: LicenseNames,
+    graphics: dict[str, Any],
 ) -> dict[str, Any]:
     """A scene's manifest entry; its paths resolve against the scene directory.
-    ``licenses`` names the project's license files (:func:`.credit.license_names`)."""
+    ``licenses`` names the project's license files (``credit.license_names``), and
+    ``graphics`` is ``graphics_entry``'s, read while the scene still has its model."""
     return {
         "id": scene.id,
         "name": scene.name,
         "scene": scene.scene_filename,
         **({"control_dt": _require_control_dt(scene)} if scene.policies else {}),
         "camera": (scene.viewer or ViewerConfig()).to_dict(),
+        "graphics": graphics,
         **({"terrain_data": scene.terrain_data} if scene.terrain_data else {}),
         **({"splat_section": True} if scene.splat_section and not scene.splats else {}),
         **({"splats": [splat_entry(s) for s in scene.splats]} if scene.splats else {}),
@@ -401,9 +431,136 @@ def scene_entry(
         ),
         **({"muscles": dataclasses.asdict(scene.muscles)} if scene.muscles else {}),
         **({"credits": credits} if (credits := scene_credits(scene, licenses)) else {}),
+        **(
+            {"term_defaults": term_defaults_entry(scene, mdps)}
+            if scene.term_defaults
+            else {}
+        ),
         "mdps": mdps,
         "policies": policies,
     }
+
+
+def term_defaults_entry(
+    scene: SceneConfig, mdps: list[dict[str, Any]]
+) -> dict[str, dict[str, Any]]:
+    """A scene's ``term_defaults`` (format 11), warning for a name none of its MDPs has:
+    the viewer would carry it for nothing."""
+    for kind in ("terminations", "events"):
+        known = {name for mdp in mdps for name in _term_names(mdp.get(kind))}
+        for name in scene.term_defaults.get(kind, {}):
+            if name not in known:
+                warnings.warn(
+                    f"Scene {scene.name!r} sets a default for {kind[:-1]} {name!r}, which "
+                    f"none of its MDPs has (they have {sorted(known) or 'none'}).",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
+    return scene.term_defaults
+
+
+def _term_names(terms: Any) -> list[str]:
+    if isinstance(terms, Mapping):
+        names: list[str] = []
+        for name, entry in terms.items():
+            if name == FUSED_TERMINATION_KEY:
+                names.extend(lane["name"] for lane in entry["lanes"])
+            else:
+                names.append(name)
+        return names
+    return [t["name"] for t in terms or [] if isinstance(t, Mapping) and "name" in t]
+
+
+#: MuJoCo's Filament renderer's own values for the flags the build reads, and the one it
+#: falls back to on a value it does not know (`scene_view.cc`, MuJoCo 4.0).
+_FILAMENT_TEXTS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "tone_mapping": (
+        "filament.cg.tone_mapping",
+        ("pbr_neutral", "aces", "aces_legacy", "filmic", "linear"),
+    ),
+    "output_color_space": ("filament.cg.output_color_space", get_args(ColorSpace)),
+    "base_color_type": ("filament.material.base_color_type", get_args(ColorSpace)),
+}
+
+
+def graphics_entry(
+    viewer: ViewerConfig | None, model: mujoco.MjSpec | mujoco.MjModel
+) -> dict[str, Any]:
+    """A scene's ``graphics``, complete: the viewer's settings, what it leaves unset from
+    the model's ``filament.*`` (MuJoCo's Filament renderer's flags, read under MuJoCo
+    4.0's names), then MuJoCo's defaults. Every scene gets the Filament ones, so the
+    viewer can switch a classic scene to Filament and see what MuJoCo would draw."""
+    viewer = viewer or ViewerConfig()
+    texts = {
+        field: _filament_text(model, name, known, getattr(viewer, field))
+        for field, (name, known) in _FILAMENT_TEXTS.items()
+    }
+    exposure = viewer.exposure
+    if exposure is None:
+        exposure = _custom_number(model, "filament.cg.exposure")
+        # JSON has no infinity or NaN: the browser would refuse the whole manifest.
+        if exposure is not None and not math.isfinite(exposure):
+            warnings.warn(
+                f"The model's filament.cg.exposure is {exposure}, not a finite number of "
+                "stops; the viewer draws 0.",
+                category=RuntimeWarning,
+                stacklevel=2,
+            )
+            exposure = None
+    return {
+        "color_management": viewer.color_management,
+        "tone_mapping": texts["tone_mapping"],
+        "exposure": float(exposure) if exposure is not None else 0.0,
+        "output_color_space": texts["output_color_space"],
+        "base_color_type": texts["base_color_type"],
+        # The browser takes a switch as a boolean alone, and keeps its default otherwise.
+        "enable_shadows": bool(viewer.enable_shadows),
+        "enable_reflections": bool(viewer.enable_reflections),
+        "enable_haze": bool(viewer.enable_haze),
+    }
+
+
+def _filament_text(
+    model: mujoco.MjSpec | mujoco.MjModel,
+    name: str,
+    known: tuple[str, ...],
+    value: str | None,
+) -> str:
+    """The viewer's value, else the model's flag as MuJoCo reads it, else MuJoCo's default."""
+    if value is not None:
+        return value
+    value = _custom_text(model, name)
+    if value is None:
+        return known[0]
+    if value not in known:
+        warnings.warn(
+            f"The model's {name} is {value!r}, which MuJoCo's Filament renderer does not "
+            f"know ({', '.join(known)}); it draws {known[0]!r}, and so does the viewer.",
+            category=RuntimeWarning,
+            stacklevel=3,
+        )
+        return known[0]
+    return value
+
+
+def _custom_text(model: mujoco.MjSpec | mujoco.MjModel, name: str) -> str | None:
+    """A ``<custom><text>``'s data, looked up by its full name as MuJoCo's renderer does."""
+    if isinstance(model, mujoco.MjSpec):
+        return next((t.data for t in model.texts if t.name == name), None)
+    i = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_TEXT, name)
+    if i < 0:
+        return None
+    start = model.text_adr[i]
+    return bytes(model.text_data[start : start + model.text_size[i] - 1]).decode()
+
+
+def _custom_number(model: mujoco.MjSpec | mujoco.MjModel, name: str) -> float | None:
+    """A ``<custom><numeric>``'s first value."""
+    if isinstance(model, mujoco.MjSpec):
+        data = next((list(n.data) for n in model.numerics if n.name == name), None)
+        return data[0] if data else None
+    i = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_NUMERIC, name)
+    return float(model.numeric_data[model.numeric_adr[i]]) if i >= 0 else None
 
 
 def _require_control_dt(scene: SceneConfig) -> float:
@@ -467,7 +624,7 @@ def write_manifest(
         ],
     }
     with open(output_path / "manifest.json", "w") as f:
-        json.dump(manifest, f, indent=2)
+        json.dump(manifest, f, indent=2, allow_nan=False)
 
 
 __all__ = [

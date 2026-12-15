@@ -1,6 +1,6 @@
 /**
- * Termination terms under ADR 0005: traced-ONNX bodies, the legacy native `time_out`,
- * and the manager's OR-reduce with truncation split out.
+ * Termination terms: traced-ONNX bodies, the legacy native `time_out`, and the manager's
+ * OR-reduce with truncation split out.
  *
  * The graph's math is validated Python-side by the parity harness; what matters
  * here is the native half: bool decoding, a verdict that is this step's rather than the
@@ -306,7 +306,7 @@ describe('FusedTermination', () => {
   });
 
   it('keeps the truncation split per lane', async () => {
-    // `time_out` truncates while its neighbour does not — a single OR would lose that.
+    // `time_out` truncates while its neighbour does not: a single OR would lose that.
     const session = laneSession([0, 0, 0, 1]);
     const manager = new TerminationManager({ __fused__: FUSED } as never, {}, runner, {
       onnxSessions: { get: () => session } as never,

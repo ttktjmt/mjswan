@@ -1,12 +1,13 @@
 /**
- * The handles a host can put on the preview (ADR 0011): arrows that resize it and rings that
- * turn it, along and about its own axes, and arrows that move it along the world's (x red,
+ * The handles a host can put on the preview: arrows that resize it and rings that turn
+ * it, along and about its own axes, and arrows that move it along the world's (x red,
  * y green, z blue). They are drawn a fixed size on screen and over everything else, as an
  * editor's gizmo is, and the math of a drag on them is here too, in MuJoCo's axes.
  */
 import * as THREE from 'three';
 
 import { mjcToThreeCoordinate } from './coordinate';
+import { colorAsRgba } from './graphics';
 import type { PrimitiveType } from './primitive';
 
 /** One primitive geom in MuJoCo's world axes and units: what a drag on a handle changes. */
@@ -213,13 +214,15 @@ export class PreviewHandles {
     // Its own material per mesh: one is lit at a time.
     const materials = shapes.map(
       () =>
-        new THREE.MeshBasicMaterial({
-          color: new THREE.Color().setRGB(r, g, b),
-          transparent: true,
-          opacity: REST_OPACITY,
-          depthTest: false,
-          depthWrite: false,
-        })
+        colorAsRgba(
+          new THREE.MeshBasicMaterial({
+            color: new THREE.Color().setRGB(r, g, b),
+            transparent: true,
+            opacity: REST_OPACITY,
+            depthTest: false,
+            depthWrite: false,
+          }),
+        )
     );
     shapes.forEach((shape, i) => {
       const mesh = new THREE.Mesh(shape, materials[i]);

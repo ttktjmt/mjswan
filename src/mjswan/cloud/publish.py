@@ -3,7 +3,7 @@
 This module extracts the **data files** from a local build (manifest.json plus
 scene/policy/motion/splat/skin assets, traced MDP graphs and license files; never
 HTML/JS/WASM) and publishes them as mjswan Cloud stores them: each file once, by the
-SHA-256 of its bytes, cut into pieces where :mod:`.blob` says (mjswan-cloud ADR 0017):
+SHA-256 of its bytes, cut into pieces where ``blob`` says:
 
 1. ``POST {base}/api/simulations/upload-session`` with the parsed ``manifest.json`` and
    the file map → a presigned ``PUT`` for each piece or license text the platform does
@@ -13,12 +13,9 @@ SHA-256 of its bytes, cut into pieces where :mod:`.blob` says (mjswan-cloud ADR 
    every piece's SHA-256 as it moves it into place.
 4. ``POST {base}/api/simulations/commit`` with the ``upload_id`` → the sim id.
 
-The platform renders only **declarative** builds (no author-supplied code), so
-``publish`` refuses any build whose ``manifest.json`` reports
-``uses_custom_js: true`` — a fast, local UX gate that prevents a guaranteed
-server-side rejection and the broken render it would otherwise produce. See
-mjswan ADR 0003 for the declarative/custom-TS split and the ``uses_custom_js``
-marker.
+The platform renders only **declarative** builds from the files a document carries, so
+``publish`` refuses, locally and before the server would, a build that asks for a plugins
+module or names a splat or collider by URL.
 """
 
 from __future__ import annotations
@@ -37,6 +34,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from ..document.container import (
+    DATA_SUFFIXES,
+    DocumentError,
+    is_document_file,
+    project_ids,
+)
+from ..document.manifest import MANIFEST_NAME, author_code
 from ..document.skin import read_skin_file
 from ..license import (
     LICENSE_FILE_MAX_BYTES,
@@ -48,18 +52,22 @@ from ..license import (
 )
 from ..license.vrm import VrmLicense, describe, vrm_license
 from .blob import cut, sha256
-from .transport import USER_AGENT
-
-# ── Client-side constraints (mirror the server's; fail fast and locally) ──────
-
-#: File extensions uploaded as simulation *data*. Everything else in ``dist/``
-#: (``.html`` / ``.js`` / ``.css`` / ``.wasm`` / fonts / images) is the engine
-#: shell and is never sent — the platform loads a pinned engine from its CDN.
-#: ``LICENSE`` / ``NOTICE`` files are admitted by name instead, in the project
-#: directory and the directory below it only (ADR 0007 §1).
-DATA_EXTENSIONS: frozenset[str] = frozenset(
-    {".json", ".mjz", ".onnx", ".npz", ".ply", ".spz", ".vrm", ".glb"}
+from .transport import (
+    REDIRECT_CODES,
+    USER_AGENT,
+    open_url,
+    refused_redirect,
+    require_token_safe,
 )
+
+# Client-side constraints (mirror the server's; fail fast and locally)
+#: File extensions uploaded as simulation *data*: a document's, less ``.mjb``, which
+#: loads only in the MuJoCo that wrote it. Everything else in ``dist/`` (``.html`` /
+#: ``.js`` / ``.css`` / ``.wasm`` / fonts / images) is the engine shell and is never
+#: sent: the platform loads a pinned engine from its CDN. ``LICENSE`` / ``NOTICE``
+#: files are admitted by name instead, in the project directory and the directory below
+#: it only.
+DATA_EXTENSIONS: frozenset[str] = DATA_SUFFIXES - {".mjb"}
 SKIN_EXTENSIONS: frozenset[str] = frozenset({".vrm", ".glb"})
 
 #: The most of a skin's glTF JSON mjswan Cloud reads, and of a VRM's meta it stores.
@@ -69,7 +77,7 @@ VRM_URL_MAX: int = 2048
 VRM_AUTHORS_MAX: int = 32
 
 #: Caps on what a build holds, not on what it packs to: a ``.mjz`` entry counts
-#: inflated, and a piece two files share counts once (mjswan-cloud ADR 0017 §2.5).
+#: inflated, and a piece two files share counts once.
 MAX_FILE_BYTES: int = 50 * 1024 * 1024
 MAX_TOTAL_BYTES: int = 128 * 1024 * 1024
 MAX_FILES: int = 200
@@ -93,19 +101,23 @@ _SIM_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 def resolve_api_base(api_base: str | None) -> str:
     """Resolve the Cloud API base URL.
 
-    Order: explicit ``api_base`` → ``$MJSWAN_API_BASE`` → :data:`DEFAULT_API_BASE`
+    Order: explicit ``api_base`` → ``$MJSWAN_API_BASE`` → ``DEFAULT_API_BASE``
     (the mjswan Cloud Production API). The env var lets a publish target a local
     ``wrangler dev`` (``http://localhost:8787``) or the RC API (``api-rc.mjswan.com``).
+    Anything but https, or http on a loopback host, raises ``PublishError``.
     """
-    return (api_base or os.environ.get(API_BASE_ENV_VAR) or DEFAULT_API_BASE).rstrip(
+    base = (api_base or os.environ.get(API_BASE_ENV_VAR) or DEFAULT_API_BASE).rstrip(
         "/"
+    )
+    return require_token_safe(
+        base, f"The Cloud API base URL (${API_BASE_ENV_VAR})", PublishError
     )
 
 
 def resolve_web_base(web_base: str | None = None) -> str:
     """Resolve the web app base URL (the human-facing site, not the API).
 
-    Order: explicit ``web_base`` → ``$MJSWAN_WEB_BASE`` → :data:`DEFAULT_WEB_BASE`.
+    Order: explicit ``web_base`` → ``$MJSWAN_WEB_BASE`` → ``DEFAULT_WEB_BASE``.
     Used to turn a published sim id into a viewable page URL.
     """
     return (web_base or os.environ.get(WEB_BASE_ENV_VAR) or DEFAULT_WEB_BASE).rstrip(
@@ -131,9 +143,6 @@ class PublishError(Exception):
         self.file = None if file is None else _printable(str(file))
 
 
-# ── HTTP transport (injectable so tests need no network) ──────────────────────
-
-
 @dataclass
 class HttpResponse:
     status: int
@@ -148,7 +157,7 @@ class HttpResponse:
 class HttpTransport:
     """Minimal stdlib HTTP transport. Replaceable in tests.
 
-    Returns an :class:`HttpResponse` for any status code (including 4xx/5xx)
+    Returns an ``HttpResponse`` for any status code (including 4xx/5xx)
     rather than raising, so callers can read structured error bodies.
     """
 
@@ -187,16 +196,15 @@ class HttpTransport:
     @staticmethod
     def _send(req: urllib.request.Request) -> HttpResponse:
         try:
-            with urllib.request.urlopen(req) as resp:  # noqa: S310 (trusted base URL)
+            with open_url(req) as resp:
                 return HttpResponse(status=resp.status, body=resp.read())
         except urllib.error.HTTPError as exc:
-            # 4xx/5xx — read the structured error body instead of raising.
+            if exc.code in REDIRECT_CODES:
+                raise PublishError(refused_redirect(req, exc)) from None
+            # 4xx/5xx: read the structured error body instead of raising.
             return HttpResponse(status=exc.code, body=exc.read())
         except urllib.error.URLError as exc:
             raise PublishError(f"Network error contacting mjswan Cloud: {exc.reason}")
-
-
-# ── File collection ───────────────────────────────────────────────────────────
 
 
 @dataclass
@@ -221,7 +229,7 @@ class PublishPlan:
     vrms: dict[str, VrmLicense] = field(default_factory=dict)
     #: The file map upload-session takes, and the platform keeps as ``files.json``: every
     #: file but the descriptor as its pieces, a ``.mjz`` entry by entry, and each license
-    #: file as the hash of its text (mjswan-cloud ADR 0017 §2.2).
+    #: file as the hash of its text.
     file_map: dict = field(
         default_factory=lambda: {"format": 1, "files": {}, "licenses": {}}
     )
@@ -262,38 +270,40 @@ def plan_publish(dist_dir: Path) -> PublishPlan:
     """Validate ``dist_dir`` and build the upload plan, every file read, cut and hashed,
     without any network I/O.
 
-    Raises :class:`PublishError` on any client-side constraint violation:
-    missing/invalid config, custom-TS build, a ``.mjb`` scene, too many/too-large
-    files, a path that escapes the upload root, a license file whose terms forbid
-    redistribution (ADR 0007 §3), or a skin the engine cannot draw or whose VRM license
+    Raises ``PublishError`` on any client-side constraint violation:
+    missing/invalid config, a build asking for a plugins module (custom-TS), a project
+    id no build writes, a ``.mjb`` scene, a splat or collider fetched by URL, too
+    many/too-large files, a path that escapes the upload root, a license file whose
+    terms forbid redistribution, or a skin the engine cannot draw or whose VRM license
     forbids redistribution.
     """
     dist_dir = Path(dist_dir).expanduser().resolve()
     if not dist_dir.is_dir():
         raise PublishError(f"Not a directory: {dist_dir}")
 
-    from ..document import DocumentError, read_manifest
+    from ..document import read_manifest
 
     _find_config(dist_dir)
     try:
         config = read_manifest(dist_dir)
+        projects = project_ids(config)
     except json.JSONDecodeError as exc:
         raise PublishError(f"Invalid manifest.json: {exc}")
     except DocumentError as exc:
         raise PublishError(str(exc), file="manifest.json") from None
 
-    if config.get("uses_custom_js") is True:
+    if author_code(config):
         raise PublishError(
-            "This build uses custom-TS MDP terms (uses_custom_js: true) and "
-            "cannot be published to mjswan Cloud, which renders only declarative "
-            "builds. Re-author the custom terms declaratively, or request the "
-            "missing capability as an engine built-in. See mjswan ADR 0003.",
+            "This build asks for a plugins module, as custom-TS MDP terms do "
+            "(uses_custom_js), and cannot be published to mjswan Cloud, which renders "
+            "only declarative builds. Re-author the custom terms declaratively, or "
+            "request the missing capability as an engine built-in.",
             file="manifest.json",
         )
 
-    # An .mjb is not uploaded (DATA_EXTENSIONS), so the scene would publish without it.
     for project in config.get("projects", []):
         for scene in project.get("scenes", []):
+            # An .mjb is not uploaded (DATA_EXTENSIONS): the scene would publish without it.
             if scene.get("scene", "").endswith(".mjb"):
                 raise PublishError(
                     f"Scene {scene.get('name')!r} was built with add_scene(model=...), "
@@ -301,17 +311,26 @@ def plan_publish(dist_dir: Path) -> PublishPlan:
                     "Build it with add_scene(spec=...) to publish it.",
                     file=f"{project['id']}/{scene['id']}/{scene['scene']}",
                 )
+            for splat in scene.get("splats", []):
+                url = _fetched_elsewhere(splat)
+                if url is not None:
+                    raise PublishError(
+                        f"Splat {splat.get('name')!r} of scene {scene.get('name')!r} "
+                        f"is fetched from {url}, and mjswan Cloud serves only the files "
+                        "a document carries. Bundle the splat with add_splat(source=...) "
+                        "and give its collider as a path in the build to publish it.",
+                        file=MANIFEST_NAME,
+                    )
 
     plan = PublishPlan(dist_dir=dist_dir, config=config)
 
-    # `manifest.json` already sits at the root, where every path under a scene entry
-    # resolves against `<project-id>/<scene-id>/`; nothing to hoist (ADR 0006 §8).
     for path in sorted(dist_dir.rglob("*")):
         if not path.is_file():
             continue
-        if path.parent == dist_dir / "assets":
-            continue  # the SPA's own directory: bundle metadata, not the document
         rel = path.relative_to(dist_dir).as_posix()
+        # Not the engine's files (index.html, assets/), nor strays under a project.
+        if rel != MANIFEST_NAME and not is_document_file(rel, projects):
+            continue
         # A build writes regular files only; a link would upload whatever it names.
         if path.is_symlink():
             raise PublishError(f"Symbolic links are not published: {rel}", file=rel)
@@ -348,6 +367,20 @@ def plan_publish(dist_dir: Path) -> PublishPlan:
     _validate_plan(plan)
     _map_files(plan)
     return plan
+
+
+#: A scheme (``https:``, ``data:``) or a leading slash: a reference out of the document.
+_ELSEWHERE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:|[/\\]")
+
+
+def _fetched_elsewhere(splat: dict) -> str | None:
+    """The URL a splat entry has the viewer fetch from outside the document, if any."""
+    if splat.get("url") is not None:
+        return str(splat["url"])
+    collider = splat.get("collider_url")
+    if isinstance(collider, str) and _ELSEWHERE.match(collider):
+        return collider
+    return None
 
 
 def _check_skin(plan: PublishPlan, rel: str, path: Path) -> None:
@@ -508,9 +541,6 @@ def _check_size(label: str, size: int) -> None:
         )
 
 
-# ── Token resolution ───────────────────────────────────────────────────────────
-
-
 def resolve_token(token: str | None) -> str:
     """Resolve the Supabase access token (GitHub OAuth).
 
@@ -539,9 +569,6 @@ def resolve_token(token: str | None) -> str:
         f"the {TOKEN_ENV_VAR} environment variable to a Supabase access token "
         "(GitHub OAuth), or pass token=... explicitly."
     )
-
-
-# ── The publish flow ───────────────────────────────────────────────────────────
 
 
 @dataclass
@@ -580,15 +607,15 @@ def publish_dist(
         on_progress: Optional callback invoked with human-readable status lines,
             among them one per license file the build declares.
         on_warning: Optional callback for the warning a restricted license or a
-            VRM only for non-commercial use earns (ADR 0007 §3); defaults to
-            :func:`warnings.warn`. The publish proceeds.
+            non-commercial VRM earns; defaults to ``warnings.warn``. The publish
+            proceeds.
         attest: Asked, for each VRM only its author or someone they licensed may use
             as an avatar, whether the publisher is one of them. The VRM is published
             only on ``True``, and the page shows that it was on their word. ``None``
             refuses every such VRM.
 
     Returns:
-        :class:`PublishResult` with the published simulation id.
+        ``PublishResult`` with the published simulation id.
 
     Raises:
         PublishError: on any client-side validation failure or server rejection.
@@ -609,9 +636,9 @@ def publish_dist(
     def warn(msg: str) -> None:
         caution(_printable(msg))
 
-    # A document uploads exactly the file set its directory would, so the server never
-    # needs to know it existed (ADR 0006 §8). The upload runs inside the context: a
-    # document's tree is a temporary directory, and `plan.files` point into it.
+    # A `.swn` uploads exactly the file set its directory would, so the server never
+    # sees the container. The upload runs inside the context: a document's tree is a
+    # temporary directory, and `plan.files` point into it.
     try:
         with as_directory(Path(dist_dir)) as tree:
             plan = plan_publish(tree)
@@ -692,7 +719,7 @@ def publish_dist(
             send(session.get("uploads", []))
             commit_resp = commit_upload()
             # A piece another simulation's takedown released since upload-session goes
-            # again, once (mjswan-cloud ADR 0017 §2.3).
+            # again, once.
             released = _released(commit_resp)
             if released is not None:
                 send(released)
@@ -804,7 +831,7 @@ def _check_presigned_url(url: str, path: str) -> None:
     if parsed.scheme not in ("http", "https") or not host or "undefined" in url:
         raise PublishError(
             f"Server returned an invalid upload URL for {path} ({url!r}). "
-            "This is a server-side misconfiguration — the mjswan Cloud API could "
+            "This is a server-side misconfiguration: the mjswan Cloud API could "
             "not sign an R2 upload URL (its R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / "
             "R2_SECRET_ACCESS_KEY are likely unset). No client change can fix this.",
             file=path,
@@ -834,8 +861,8 @@ def _parse_json(resp: HttpResponse, step: str) -> dict:
     """Parse a successful response body as JSON, or raise an actionable error.
 
     A 2xx whose body is *not* JSON usually means the request was intercepted
-    before it reached the API — most often an access proxy's login/redirect page
-    (e.g. Cloudflare Access), or ``$MJSWAN_API_BASE`` pointing at the wrong host.
+    before it reached the API: most often an access proxy's login page (e.g.
+    Cloudflare Access), or ``$MJSWAN_API_BASE`` pointing at the wrong host.
     Surface that instead of a raw ``JSONDecodeError``.
     """
     try:
@@ -844,8 +871,8 @@ def _parse_json(resp: HttpResponse, step: str) -> dict:
         snippet = resp.body[:160].decode("utf-8", "replace").strip().replace("\n", " ")
         raise PublishError(
             f"{step}: expected a JSON response but got non-JSON (HTTP "
-            f"{resp.status}). The request was likely intercepted — e.g. a "
-            "login/redirect page from an access proxy (Cloudflare Access), or "
+            f"{resp.status}). The request likely never reached the API: an access "
+            "proxy's login page (Cloudflare Access) answered it, or "
             "$MJSWAN_API_BASE points somewhere that isn't the mjswan Cloud API. "
             f"First bytes: {snippet!r}"
         )

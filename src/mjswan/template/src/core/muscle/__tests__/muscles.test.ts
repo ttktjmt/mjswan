@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { TENDON_RGB } from '../../scene/tendons';
+import { createTendonState, snapshotTendons, TENDON_RGB } from '../../scene/tendons';
 import { DEFAULT_MUSCLE_VIEW, hexToMuscleRgb, mergeMuscleView, muscleRgbToHex, Muscles } from '../muscles';
 import { MUSCLE_ACTIVE, MUSCLE_RELAXED, MUSCLE_UNIFORM, PATH_ACTIVE, PATH_RELAXED } from '../tubes';
 import fixture from './fixtures/tubes.json';
@@ -78,9 +78,11 @@ describe('Muscles', () => {
     const root = new THREE.Group();
     const muscles = Muscles.create(mujoco, model, root)!;
     const tendons = fixture.actuators.map((a) => model.actuator_trnid[2 * a]);
+    const snapshot = createTendonState();
     const vertices = () => {
       muscles.update(data);
-      muscles.commit();
+      snapshotTendons(data, snapshot);
+      muscles.commit(snapshot);
       const mesh = root.getObjectByProperty('type', 'Mesh') as THREE.Mesh;
       return mesh.geometry.getAttribute('position');
     };
@@ -95,6 +97,12 @@ describe('Muscles', () => {
 
     muscles.setView({ ...DEFAULT_MUSCLE_VIEW, detail: 'light' });
     expect(vertices().count).toBe(6 * (32 * 6 + 2));
+
+    // A skin that hides the tendons hides the tubes with them.
+    muscles.setDrawn(false);
+    expect(root.children.every((child) => !child.visible)).toBe(true);
+    muscles.setDrawn(true);
+    expect(root.children.some((child) => child.visible)).toBe(true);
 
     muscles.setView(null);
     expect(root.children.every((child) => !child.visible)).toBe(true);
@@ -112,7 +120,9 @@ describe('Muscles', () => {
     muscles.setView({ ...DEFAULT_MUSCLE_VIEW, color: 'activation' });
     for (const a of fixture.actuators) data.act[model.actuator_actadr[a]] = 0.5;
     muscles.update(data);
-    muscles.commit();
+    const snapshot = createTendonState();
+    snapshotTendons(data, snapshot);
+    muscles.commit(snapshot);
     const colour = () => {
       const mesh = root.getObjectByProperty('type', 'Mesh') as THREE.Mesh;
       const attr = mesh.geometry.getAttribute('color');
@@ -166,8 +176,9 @@ describe('mergeMuscleView', () => {
 });
 
 describe('muscle colour hex', () => {
-  it('reads and writes sRGB hex for a view whose colour is linear RGB', () => {
+  it('reads and writes the colour as written, as an rgba is drawn', () => {
     expect(hexToMuscleRgb('#ff0000')).toEqual([1, 0, 0]);
+    expect(muscleRgbToHex(MUSCLE_UNIFORM)).toBe('#6b1c1a');
     expect(hexToMuscleRgb('not a colour')).toBeNull();
     expect(hexToMuscleRgb('#f00')).toBeNull();
     for (const rgb of [[0.42, 0.11, 0.1], [0, 0, 0], [1, 1, 1], [0.1, 0.4, 0.9]]) {

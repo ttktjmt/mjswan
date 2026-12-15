@@ -13,7 +13,11 @@ if TYPE_CHECKING:
 
 @dataclass
 class MotionConfig:
-    """Configuration for a bundled reference motion asset."""
+    """Configuration for a bundled reference motion asset.
+
+    [PolicyHandle.add_motion][], [PolicyHandle.add_motion_wandb][] and
+    [PolicyHandle.add_motion_hf][] build one and return a [MotionHandle][] onto it.
+    """
 
     name: str
     """Display name shown in the viewer motion selector."""
@@ -31,10 +35,14 @@ class MotionConfig:
     """Joint ordering present in the motion dataset."""
 
     fps: float = 50.0
-    """Playback frame rate (Hz). Used as ``sampleHz`` in ``TrackingCommand``."""
+    """Playback frame rate, in Hz.
+
+    Used as ``sampleHz`` in ``TrackingCommand``."""
 
     data: bytes | None = None
-    """Optional in-memory ``.npz`` payload, used for downloaded W&B artifacts."""
+    """In-memory ``.npz`` payload, in place of ``source``.
+
+    Set for a clip downloaded from W&B or the Hugging Face Hub."""
 
     default: bool = False
     """Whether this motion should be selected by default for the policy."""
@@ -43,20 +51,28 @@ class MotionConfig:
     """Whether the motion restarts from the beginning when it reaches the last frame."""
 
     clip_format: Literal["body_world", "qpos"] = "body_world"
-    """NPZ layout: ``body_world`` (pre-computed frames) or ``qpos`` (browser derives via ``mj_forward``)."""
+    """Layout of the ``.npz``.
+
+    ``body_world`` holds pre-computed frames; from ``qpos`` the browser derives them
+    with ``mj_forward``."""
 
     time_source: Literal["wall", "sim"] = "wall"
-    """Frame index source: ``wall`` uses render-loop ``dt``; ``sim`` uses ``mjData.time`` for pause/slow-motion accuracy."""
+    """Clock the frame index follows.
+
+    ``wall`` uses the render loop's ``dt``; ``sim`` uses ``mjData.time``, so the clip
+    stays in step when the simulation is paused or slowed."""
 
     frame_fields: tuple[str, ...] = ()
-    """Extra ``.npz`` arrays, each ``[frames, ...]``, that the tracking command serves
-    row by row at the current reference frame, as ``{command, field}`` graph slots."""
+    """Extra ``.npz`` arrays, each ``[frames, ...]``, served row by row.
+
+    The tracking command serves each at the current reference frame, as
+    ``{command, field}`` graph slots; see [PolicyHandle.add_motion][]."""
 
     group: str | None = None
     """Heading the viewer's motion selector lists this motion under."""
 
     metadata: dict[str, Any] = field(default_factory=dict)
-    """Additional metadata for future extensions."""
+    """Additional metadata, written to the motion's entry in ``manifest.json``."""
 
     def to_dict(self, path: str) -> dict[str, Any]:
         """Serialize the motion for its policy's ``manifest.json`` entry."""
@@ -87,7 +103,15 @@ class MotionConfig:
 
 
 class MotionHandle:
-    """Handle for configuring a motion after it has been added to a policy."""
+    """Handle for configuring a motion after it has been added to a policy.
+
+    Returned by [PolicyHandle.add_motion][], [PolicyHandle.add_motion_wandb][] and
+    [PolicyHandle.add_motion_hf][].
+
+    Args:
+        motion_config: The motion's configuration.
+        policy: The policy the motion was added to.
+    """
 
     def __init__(
         self, motion_config: MotionConfig, policy: PolicyHandle | None
@@ -97,11 +121,19 @@ class MotionHandle:
 
     @property
     def name(self) -> str:
-        """Display name for the motion."""
+        """Display name of the motion."""
         return self._config.name
 
     def set_metadata(self, key: str, value: Any) -> MotionHandle:
-        """Set metadata for this motion."""
+        """Set a metadata entry for this motion.
+
+        Args:
+            key: Metadata key.
+            value: Metadata value.
+
+        Returns:
+            Self for method chaining.
+        """
         self._config.metadata[key] = value
         return self
 

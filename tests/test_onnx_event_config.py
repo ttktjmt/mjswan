@@ -564,7 +564,7 @@ class TestManualEvents:
         assert entry["disabled_when"] == "throw_ball"
 
     def test_a_gate_that_names_no_interval_term_is_refused(self):
-        """A dead gate greys the button out forever, or never — and says nothing."""
+        """A dead gate greys the button out forever, or never, and says nothing."""
         from mjswan.build.mdp.event import _check_disabled_when
         from mjswan.managers.event_manager import EventTermCfg
 
@@ -703,7 +703,7 @@ class TestFlatPatchSpawnTraces:
 
     It was a `ts_src` class drawing from `Math.random()`, so it could neither replay
     from the seeded stream nor be checked numerically. As a traced body the patch table
-    bakes in and the two draws become the graph's `rand` input — which is only worth
+    bakes in and the two draws become the graph's `rand` input, which is only worth
     anything if the draw actually reaches the Gather, hence the runtime assertions.
     """
 
@@ -720,7 +720,7 @@ class TestFlatPatchSpawnTraces:
 
         class _Data:
             def __init__(self):
-                # (N, 13): pos, quat, lin/ang vel — standing height 0.8, identity yaw.
+                # (N, 13): pos, quat, lin/ang vel. Standing height 0.8, identity yaw.
                 self.default_root_state = torch.tensor(
                     [[0.0, 0.0, 0.8, 1.0, 0.0, 0.0, 0.0] + [0.0] * 6]
                 )
@@ -777,7 +777,7 @@ class TestFlatPatchSpawnTraces:
         return sess.run(None, feeds)[0].reshape(-1)
 
     def test_the_draw_reaches_the_gather(self):
-        """A baked index would spawn on the same patch forever — the silent failure."""
+        """A baked index would spawn on the same patch forever: the silent failure."""
         export = self._trace(self.PATCHES)
         picked = [tuple(self._run(export, r)[:2].round(4)) for r in (0.0, 0.5, 0.99)]
         assert len(set(picked)) == 3

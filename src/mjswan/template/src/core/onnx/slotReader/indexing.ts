@@ -2,12 +2,12 @@
  * What an entity's elements are in the compiled model: mjlab's `EntityIndexing`
  * (`entity.py: _compute_indexing`), resolved once per `(mjModel, entity)`.
  *
- * mjlab indexes by the entity's own `MjSpec` — `spec.bodies[1:]`, `spec.geoms`, … — in
+ * mjlab indexes by the entity's own `MjSpec` (`spec.bodies[1:]`, `spec.geoms`, …) in
  * spec order, which is ascending compiled id. The browser has only the compiled model,
  * so membership is recovered from what `attach` left behind: every named element carries
  * the `name/` prefix, and an unnamed geom or site (common for visual meshes) belongs to
  * whichever entity owns its body. One an entity declared on its own worldbody (a floor
- * plane in a robot's MJCF) lands on body 0, where only the prefix says whose it is — so
+ * plane in a robot's MJCF) lands on body 0, where only the prefix says whose it is, so
  * an unnamed one there is attributed to the entity only when it is the sole prefixed
  * entity in the model, as it is for every `add_scene` trace env. A plain-MJCF model has
  * no prefix and is single-entity, so the whole model is the entity.

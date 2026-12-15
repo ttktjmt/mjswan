@@ -1,6 +1,6 @@
 /**
  * The hand that runs without a headset: the bone table, the MJCF the loader injects, the
- * rotation that aims a capsule, and — against the real WASM — carrying a load rather
+ * rotation that aims a capsule, and (against the real WASM) carrying a load rather
  * than only shoving it.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -48,7 +48,7 @@ describe('HAND_SEGMENTS', () => {
     expect(new Set(ends).size).toBe(ends.length);
   });
 
-  // `*-finger-metacarpal` is the base of the metacarpal, by the wrist — aiming the palm
+  // `*-finger-metacarpal` is the base of the metacarpal, by the wrist. Aiming the palm
   // at it read the direction off a 15 mm span and hung 40 mm of capsule behind the wrist.
   it('spans the palm from the wrist to the knuckles', () => {
     for (const palm of HAND_SEGMENTS.filter((s) => s.from === 'wrist')) {

@@ -5,14 +5,56 @@ from __future__ import annotations
 import enum
 import math
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, get_args
+
+ColorManagement = Literal["classic", "filament"]
+
+ToneMapping = Literal[
+    # three.js's operators
+    "none",
+    "linear",
+    "reinhard",
+    "cineon",
+    "aces_filmic",
+    "agx",
+    "neutral",
+    # MuJoCo Filament's, as it means them: `pbr_neutral` is `neutral`, `aces_legacy` is
+    # `aces_filmic`, `aces` is `aces_filmic` at 0.6 of the exposure, `filmic` Narkowicz's
+    "pbr_neutral",
+    "aces_legacy",
+    "aces",
+    "filmic",
+]
+
+ColorSpace = Literal["srgb", "linear"]
+
+#: The settings only the Filament renderer reads.
+_FILAMENT_FIELDS = ("tone_mapping", "exposure", "output_color_space", "base_color_type")
 
 
 @dataclass
 class ViewerConfig:
-    """Viewer configuration for a scene.
+    """Viewer configuration for a scene: the camera, and how the scene is drawn.
 
-    Matches the API of ``mjlab.viewer.ViewerConfig``.
+    Applied to a scene with [SceneHandle.set_viewer][]. Matches the API of
+    ``mjlab.viewer.ViewerConfig``, plus the graphics settings mjlab's viewer does not
+    have (``color_management`` onwards).
+
+    The four Filament settings (``tone_mapping``, ``exposure``, ``output_color_space``
+    and ``base_color_type``) raise ``ValueError`` with ``color_management="classic"``,
+    which would ignore them. Left unset, the build reads each from the model's
+    ``<custom>`` flag under MuJoCo 4.0's name, then takes MuJoCo's default; a flag
+    value MuJoCo does not know warns and takes the default. Every scene gets them, so
+    the viewer can switch a classic one to Filament.
+
+    Camera sensors are drawn as mujoco_warp draws them, whatever the settings: ``rgba``
+    as written, textures as stored, no reflection or haze, shadows by the sensor's
+    ``use_shadows``.
+
+    Raises:
+        ValueError: If a setting is not one of its choices, ``exposure`` is not a
+            finite number, or a Filament setting is set with
+            ``color_management="classic"``.
     """
 
     lookat: tuple[float, float, float] = (0.0, 0.0, 0.0)
@@ -22,7 +64,7 @@ class ViewerConfig:
     """Distance from the look-at point to the viewer."""
 
     fovy: float | None = None
-    """Vertical field of view in degrees. Defaults to 45."""
+    """Vertical field of view in degrees. Unset, 45."""
 
     elevation: float = -30.0
     """Viewer elevation in degrees (negative = viewer above the look-at point)."""
@@ -39,30 +81,33 @@ class ViewerConfig:
         WORLD = enum.auto()
         """Free viewer at the configured lookat point."""
         ASSET_ROOT = enum.auto()
-        """Track the root body of the asset defined by entity_name."""
+        """Track the root body of the asset defined by ``entity_name``."""
         ASSET_BODY = enum.auto()
-        """Track the body defined by body_name in the asset defined by entity_name."""
+        """Track the body defined by ``body_name`` in the asset defined by
+        ``entity_name``."""
 
     origin_type: OriginType = OriginType.AUTO
-    """How the viewer origin is determined."""
+    """How the camera tracks the scene: one of [ViewerConfig.OriginType][]."""
 
     entity_name: str | None = None
     """Name of the asset/entity (unused in single-entity scenes)."""
 
     body_name: str | None = None
-    """Body to track when origin_type is ASSET_BODY."""
+    """Body to track when ``origin_type`` is ``ASSET_BODY``."""
 
     env_idx: int = 0
     """Environment index to follow."""
 
     max_extra_envs: int = 2
-    """Number of neighboring environments to render around env_idx."""
+    """Number of neighboring environments to render around ``env_idx``."""
 
     enable_reflections: bool = True
-    """Whether to enable reflections."""
+    """Reflections, as MuJoCo's ``mjRND_REFLECTION``: the first opaque plane or box top
+    with a material ``reflectance`` mirrors the model's geoms, scaled by it."""
 
     enable_shadows: bool = True
-    """Whether to enable shadows."""
+    """Shadows, as MuJoCo's ``mjRND_SHADOW``: cast from each directional or spot light
+    with ``castshadow``."""
 
     height: int = 240
     """Viewer canvas height in pixels."""
@@ -70,16 +115,68 @@ class ViewerConfig:
     width: int = 320
     """Viewer canvas width in pixels."""
 
+    color_management: ColorManagement = "classic"
+    """How colours become pixels; three.js draws both. ``"classic"`` as MuJoCo's classic
+    renderer: ``rgba`` as written, an sRGB 2D texture decoded and the output not
+    encoded, so darker than the file, a cube or skybox as stored, and no tone mapping.
+    ``"filament"`` as its Filament renderer: colour managed, tone mapped and exposed."""
+
+    tone_mapping: ToneMapping | None = None
+    """Filament only. Every operator three.js has (``"none"``, ``"linear"``,
+    ``"reinhard"``, ``"cineon"``, ``"aces_filmic"``, ``"agx"``, ``"neutral"``) and
+    MuJoCo's names with their meaning: ``"pbr_neutral"`` is ``"neutral"``,
+    ``"aces_legacy"`` is ``"aces_filmic"``, ``"aces"`` is ``"aces_filmic"`` at 0.6 of
+    the exposure, ``"filmic"`` Narkowicz's curve. Unset, the model's
+    ``filament.cg.tone_mapping``, else ``"pbr_neutral"``."""
+
+    exposure: float | None = None
+    """Filament only, in stops, before tone mapping. Unset, the model's
+    ``filament.cg.exposure``, else 0."""
+
+    output_color_space: ColorSpace | None = None
+    """Filament only: ``"srgb"`` encodes the output, ``"linear"`` leaves it. Unset, the
+    model's ``filament.cg.output_color_space``, else ``"srgb"``."""
+
+    base_color_type: ColorSpace | None = None
+    """Filament only: how an ``rgba`` is read. ``"srgb"`` decodes it (and a
+    [SolidShading][] colour, and the viewer's own: tendons, muscles, debug drawings,
+    frustums), ``"linear"`` takes it as written. Unset, the model's
+    ``filament.material.base_color_type``, else ``"srgb"``."""
+
+    enable_haze: bool = True
+    """Haze where the first infinite plane meets the skybox, as MuJoCo's ``mjRND_HAZE``:
+    the model's ``<visual>`` ``haze`` and its colour, drawn only with a skybox."""
+
+    def __post_init__(self) -> None:
+        _check_choice("color_management", self.color_management, ColorManagement)
+        _check_choice("tone_mapping", self.tone_mapping, ToneMapping)
+        _check_choice("output_color_space", self.output_color_space, ColorSpace)
+        _check_choice("base_color_type", self.base_color_type, ColorSpace)
+        # JSON has no infinity: the browser would refuse the whole document.
+        if self.exposure is not None and not math.isfinite(self.exposure):
+            raise ValueError(
+                f"ViewerConfig exposure={self.exposure!r} is not a finite number of stops."
+            )
+        if self.color_management == "classic":
+            set_here = [
+                name for name in _FILAMENT_FIELDS if getattr(self, name) is not None
+            ]
+            if set_here:
+                raise ValueError(
+                    f"ViewerConfig sets {', '.join(set_here)} with "
+                    "color_management='classic', which draws as MuJoCo's classic renderer "
+                    "does, with no tone mapping. Pass color_management='filament' to use "
+                    "them."
+                )
+
     def to_dict(self) -> dict[str, Any]:
-        """Serialize to the manifest's ``camera`` entry (snake_case, ADR 0006)."""
+        """Serialize to the manifest's ``camera`` entry (snake_case)."""
         d: dict[str, Any] = {
             "lookat": list(self.lookat),
             "distance": self.distance,
             "elevation": self.elevation,
             "azimuth": self.azimuth,
             "origin_type": self.origin_type.name,
-            "enable_reflections": self.enable_reflections,
-            "enable_shadows": self.enable_shadows,
             "height": self.height,
             "width": self.width,
             # None means "45" to Python; the document says what it means.
@@ -102,15 +199,19 @@ class ViewerConfig:
     ) -> "ViewerConfig":
         """Create a ViewerConfig from an explicit viewer position and look-at target.
 
-        Computes lookat, distance, elevation, and azimuth from MuJoCo-coordinate
-        position/target vectors.
+        Computes ``lookat``, ``distance``, ``elevation`` and ``azimuth`` from
+        MuJoCo-coordinate position and target vectors.
 
         Args:
             position: Viewer position in MuJoCo coordinates (x forward, y left, z up).
             target: Look-at point in MuJoCo coordinates.
             fovy: Vertical field of view in degrees.
-            origin_type: Tracking mode (defaults to ASSET_BODY if body_name given, else WORLD).
+            origin_type: Tracking mode. Unset, ``ASSET_BODY`` when ``body_name`` is
+                given, else ``WORLD``.
             body_name: Body to track.
+
+        Returns:
+            ViewerConfig looking at ``target`` from ``position``.
         """
         dx = position[0] - target[0]
         dy = position[1] - target[1]
@@ -137,11 +238,16 @@ class ViewerConfig:
 
 @dataclass(frozen=True)
 class MuscleConfig:
-    """How a scene draws its muscles until the viewer changes it, named after MyoSuite's
-    ``RenderConfig`` (ADR 0012).
+    """How a scene draws its muscles until the viewer changes it.
 
-    The muscles are those MyoSuite draws: muscle actuators on a spatial tendon that starts
-    at a site. They are drawn only, never simulated.
+    Applied to a scene with [SceneHandle.set_muscles][]. The fields take the names of
+    MyoSuite's ``RenderConfig``, plus mjswan's own ``rgb`` and ``detail``. The muscles
+    are those MyoSuite draws: muscle actuators on a spatial tendon that starts at a site.
+    They are drawn only, never simulated.
+
+    Raises:
+        ValueError: If a field is not one of its choices, ``scale`` is not a positive
+            finite number, or ``rgb`` is not three channels in [0, 1].
     """
 
     style: Literal["volumetric", "paths"] = "volumetric"
@@ -152,8 +258,8 @@ class MuscleConfig:
     """MyoSuite's ``muscle_color``: by activation, or one colour, whatever the style."""
 
     rgb: tuple[float, float, float] = (0.42, 0.11, 0.1)
-    """The uniform colour, linear RGB in [0, 1], when ``color`` is not ``activation``.
-    MyoSuite's anatomical red by default."""
+    """The uniform colour in [0, 1], read as a geom's ``rgba`` is, when ``color`` is not
+    ``activation``. MyoSuite's anatomical red by default."""
 
     scale: float = 1.0
     """MyoSuite's ``muscle_scale``: multiplies every tube's radius."""
@@ -179,8 +285,21 @@ class MuscleConfig:
             for c in self.rgb
         ):
             raise ValueError(
-                f"MuscleConfig.rgb must be three linear RGB channels in [0, 1], not {self.rgb!r}"
+                f"MuscleConfig.rgb must be three channels in [0, 1], not {self.rgb!r}"
             )
 
 
-__all__ = ["MuscleConfig", "ViewerConfig"]
+def _check_choice(name: str, value: Any, choices: Any) -> None:
+    if value is not None and value not in get_args(choices):
+        raise ValueError(
+            f"ViewerConfig {name}={value!r} is not one of {', '.join(get_args(choices))}."
+        )
+
+
+__all__ = [
+    "ColorManagement",
+    "ColorSpace",
+    "MuscleConfig",
+    "ToneMapping",
+    "ViewerConfig",
+]

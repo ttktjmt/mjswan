@@ -18,7 +18,7 @@ mjswan --help
 | [`mjswan demo`](#mjswan-demo) | List the built-in demos, or run one |
 | [`mjswan info`](#mjswan-info) | Show a tree of projects / scenes / MDPs / policies and asset sizes, for a `dist/` or a `.swn` |
 | [`mjswan publish`](#mjswan-publish) | Upload a built `dist/` or a `.swn` to mjswan Cloud |
-| [`mjswan skin map`](#mjswan-skin-map) | Draft a skin's bone maps against a robot, as a `SkinConfig` to check |
+| [`mjswan skin map`](#mjswan-skin-map) | Draft a skin's bone maps against a robot, as a `SkinConfig` (or a `ModelledSkinConfig`) to check |
 | [`mjswan login`](#mjswan-login-whoami-logout) | Sign in to mjswan Cloud via GitHub |
 | [`mjswan whoami`](#mjswan-login-whoami-logout) | Show the signed-in account |
 | [`mjswan logout`](#mjswan-login-whoami-logout) | Remove the stored session |
@@ -34,7 +34,7 @@ Build a temporary app around the supplied MuJoCo XML/MJCF file and launch a loca
 
 | Option | Default | Description |
 |---|---|---|
-| `<model>` | — | Path to a MuJoCo XML / MJCF file. |
+| `<model>` | required | Path to a MuJoCo XML / MJCF file. |
 | `--name` | `Scene` | Display name shown in the viewer. |
 | `--port` | `8080` | HTTP server port. |
 | `--host` | `localhost` | HTTP bind address. |
@@ -48,16 +48,25 @@ The build is written to a temporary directory and discarded when the server exit
 mjswan serve <dist-dir | document.swn> [--port 8080] [--host localhost] [--no-open] [--height 600]
 ```
 
-Serve a pre-built `dist/` directory with the COOP/COEP headers set. Use this to re-launch an app you previously built with `builder.build()`.
+Serve a pre-built `dist/` directory with the COOP/COEP headers set. Use this to re-launch an app you previously built with `builder.build()`. A directory with no `manifest.json` is refused.
+
+Bound to a loopback host (the default), the server answers only requests addressed to
+`localhost`, `127.0.0.1` or `[::1]`, on any port, so a forwarded port works. A page elsewhere
+on the web cannot read the files by pointing its own domain at your machine (DNS rebinding).
+Bound to another address, such as `--host 0.0.0.0`, it answers any request.
 
 A `.swn` works too. A document holds the simulation but no engine, so mjswan expands it into a
 temporary directory, lays the packaged engine over it and serves that; the directory goes away when
 the command exits. A document built with custom-TS MDP terms is refused, since their runtime module
-ships with the engine rather than in the document — serve its built directory instead.
+ships with the engine rather than in the document. Serve its built directory instead.
+
+A document carries data, never code: one holding anything but the manifest and the data and
+license files under its projects, or naming a plugins module, is refused before anything is
+unpacked.
 
 | Option | Default | Description |
 |---|---|---|
-| `<dist-dir \| document.swn>` | — | A built mjswan `dist/` directory, or a `.swn` document. |
+| `<dist-dir \| document.swn>` | required | A built mjswan `dist/` directory, or a `.swn` document. |
 | `--port` | `8080` | HTTP server port. |
 | `--host` | `localhost` | HTTP bind address. |
 | `--no-open` | `false` | Do not open the browser automatically. |
@@ -138,18 +147,18 @@ mjswan publish <dist-dir | document.swn> [--title TITLE] [--description TEXT] [-
 
 Upload a built `dist/` directory's data files, or a `.swn` document, to
 [mjswan Cloud](../guides/publishing.md) and print the resulting simulation URL. Only the
-simulation document travels — `manifest.json`, the scene/policy/motion/splat assets and
-traced graphs — never the compiled JavaScript, since Cloud renders them with its own copy
+simulation document travels (`manifest.json`, the scene/policy/motion/splat assets and
+traced graphs), never the compiled JavaScript, since Cloud renders them with its own copy
 of the engine. A `.swn` uploads exactly the file set its directory would.
 
 | Option | Default | Description |
 |---|---|---|
-| `<dist-dir>` | — | A built mjswan `dist/` directory, or a `.swn` written by `app.save_document()`. |
+| `<dist-dir>` | required | A built mjswan `dist/` directory, or a `.swn` written by `app.save_document()`. |
 | `--title` | first project's name | Simulation title. |
-| `--description` | — | Optional description. |
-| `--tag` | — | Tag to attach. Repeatable. |
+| `--description` | none | Optional description. |
+| `--tag` | none | Tag to attach. Repeatable. |
 | `--token` | `$MJSWAN_TOKEN` | Access token, for CI. Skips the interactive login. |
-| `--api-base` | `$MJSWAN_API_BASE`, then `https://api.mjswan.com` | Cloud API base URL. |
+| `--api-base` | `$MJSWAN_API_BASE`, then `https://api.mjswan.com` | Cloud API base URL: https, or http on a loopback host for a local server. |
 
 If you are not signed in and no token is supplied, the browser login runs first
 automatically. Builds that use custom-TS MDP terms are rejected: Cloud cannot
@@ -163,7 +172,7 @@ use as an avatar is sent only once you answer that you are; see
 mjswan skin map <file.vrm | file.glb> [--robot <model.xml | model.mjb | mjlab task id>] [-o draft.py]
 ```
 
-Draft the maps a [`SkinConfig`](../api/core.md#skinconfig) needs, for you to check line by
+Draft the maps a [`SkinConfig`][mjswan.SkinConfig] needs, for you to check line by
 line. For a `.glb`, `humanoid` is read from the skeleton's shape: the hips are the joint
 two mirrored chains reaching the floor hang from, the spine its chain toward the head,
 and the arms the mirrored pair reaching farthest to the side (a four-legged animal's
@@ -178,6 +187,12 @@ joint with its axis, offers a four-legged robot's first keyframe, and writes the
 of the robots checked by hand (mjlab's Unitree G1). `-o` writes the draft as a script
 defining `SKIN`.
 
+With `--robot`, a `.glb` modelled on the robot itself, more than half its joints resting
+on the robot's bodies at the zero pose as `MatchByPosition` finds them, is drafted as a
+[`ModelledSkinConfig`][mjswan.ModelledSkinConfig] instead. The command prints how
+many joints matched, how far the file stands off the robot, the joints on no body, and
+the meshes with no material or normals, for which the draft adds `SolidShading`.
+
 ## `mjswan login` / `whoami` / `logout`
 
 ```bash
@@ -186,7 +201,7 @@ mjswan whoami              # print the signed-in account
 mjswan logout              # remove the stored session
 ```
 
-`--no-open` prints the authorization URL instead of opening a browser — useful over SSH.
+`--no-open` prints the authorization URL instead of opening a browser (useful over SSH).
 The session is stored locally; `mjswan whoami` exits non-zero when there is none, or when
 one exists locally but is no longer valid server-side.
 

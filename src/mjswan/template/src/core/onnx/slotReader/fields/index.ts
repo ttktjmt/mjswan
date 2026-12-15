@@ -1,5 +1,5 @@
 /**
- * Every `EntityData` property the browser reads natively, keyed as mjlab names it — one
+ * Every `EntityData` property the browser reads natively, keyed as mjlab names it, with one
  * file per section of `mjlab/entity/data.py`, so a mjlab bump maps to a file. The one
  * property with no reader is `joint_torques`, which raises in mjlab too.
  *

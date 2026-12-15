@@ -3,7 +3,7 @@
 // from 'three'` resolves to the engine bundle's single three instance (exposed
 // on globalThis by src/engine/index.ts). One shared instance across the engine
 // and the separately-loaded plugin ESM makes instanceof / shared scene objects
-// / raycasting work — a bundled duplicate would silently break them.
+// / raycasting work. A bundled duplicate would silently break them.
 const THREE = globalThis.__mjswanThree;
 if (!THREE) {
   throw new Error(

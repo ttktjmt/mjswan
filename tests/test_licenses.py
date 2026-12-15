@@ -1,8 +1,8 @@
-"""License files in the build (ADR 0007).
+"""License files in the build.
 
-L1 — the naming rule, identifier and tier table, detection beside a model on disk, the
-author API, and the files ``_save_web`` writes. No network; the Node build and the SPA
-copy are mocked by ``build_manifest``.
+Layer: L1. The naming rule, identifier and tier table, detection beside a model on disk,
+the author API, and the files ``_save_web`` writes. No network; the Node build and the
+SPA copy are mocked by ``build_manifest``.
 """
 
 from __future__ import annotations
@@ -42,8 +42,6 @@ from mjswan.license import (
     spec_asset_directories,
     tier_of,
 )
-
-# ── The naming rule ───────────────────────────────────────────────────────────
 
 
 class TestNamingRule:
@@ -90,9 +88,6 @@ class TestNamingRule:
         assert component_id("ANYmal C (v2)") == "ANYmal_C_v2"
         assert component_id("...") == "component"
         assert len(component_id("x" * 100)) == 64
-
-
-# ── Identification and tiers ──────────────────────────────────────────────────
 
 
 class TestIdentification:
@@ -216,9 +211,6 @@ class TestIdentification:
         assert declare("LICENSE", b"the engine's") is None
 
 
-# ── Generation ────────────────────────────────────────────────────────────────
-
-
 class TestGeneration:
     def test_a_generated_text_is_tagged_and_carries_the_holder(self):
         text = generate_license_text("BSD-3-Clause", "2026 Example Lab")
@@ -268,9 +260,6 @@ class TestGeneration:
         )
 
 
-# ── Known assets ──────────────────────────────────────────────────────────────
-
-
 class TestKnownAssets:
     def test_matches_menagerie_directories_model_names_and_task_ids(self):
         assert known_asset("unitree_g1").component == "unitree_g1"
@@ -301,8 +290,6 @@ class TestKnownAssets:
         assert attribution.origin.startswith("known asset")
         assert attribution.files() == {"LICENSE.unitree_g1": attribution.license}
 
-
-# ── Detection beside a model ──────────────────────────────────────────────────
 
 _BSD = license_template("BSD-3-Clause").encode()
 _APACHE = license_template("Apache-2.0").encode()
@@ -393,6 +380,15 @@ class TestDetection:
             a.license for a in detect_attributions(spec_asset_directories(spec))
         ] == [_APACHE]
 
+    def test_a_tilde_is_a_folder_name_as_it_is_to_mujoco(self, tmp_path):
+        xml = _write_model(tmp_path / "robot", meshdir="~/meshes")
+        spec = mujoco.MjSpec.from_file(str(xml))
+
+        directories = spec_asset_directories(spec)
+
+        assert tmp_path / "robot" / "~" / "meshes" in directories
+        assert Path.home() / "meshes" not in directories
+
     def test_the_nearest_level_wins_and_content_is_de_duplicated(self, tmp_path):
         model_dir = tmp_path / "robot"
         xml = _write_model(model_dir, meshdir="assets")
@@ -431,9 +427,6 @@ class TestDetection:
         spec = mujoco.MjSpec.from_file(str(xml))
         found = detect_attributions(spec_asset_directories(spec))
         assert [a.component for a in found] == ["m" * 64, "m" * 62 + "_2"]
-
-
-# ── The build ─────────────────────────────────────────────────────────────────
 
 
 def _project_with_scene(builder: Builder, minimal_model, name="Demo"):

@@ -1,6 +1,6 @@
-"""The third-party components a scene carries, and how a build declares them (ADR 0007
-§2): files detected beside a model, a table of models that ship without one, and what
-``publish`` and ``info`` read back from a built tree."""
+"""The third-party components a scene carries, and how a build declares them: files
+detected beside a model, a table of models that ship without one, and what ``publish``
+and ``info`` read back from a built tree."""
 
 from __future__ import annotations
 
@@ -148,13 +148,14 @@ def _matching(directory: Path, names: re.Pattern[str]) -> list[Path]:
 
 def _absolute(path: str) -> Path:
     """``path`` made absolute with its symlinks kept: the Hub cache links each file
-    into ``blobs/``, away from the license beside the link."""
-    return Path(os.path.abspath(os.path.expanduser(path)))
+    into ``blobs/``, away from the license beside the link. A ``~`` is a folder name,
+    as it is to MuJoCo."""
+    return Path(os.path.abspath(path))
 
 
 def spec_asset_directories(spec: Any) -> list[Path]:
     """The model's own directory, then those its meshes, textures, heightfields and
-    skins resolve to (as :func:`mjswan.build.mjz.collect_spec_assets` resolves them).
+    skins resolve to (as ``mjswan.build.mjz.collect_spec_assets`` resolves them).
 
     Empty for a spec parsed from a string: resolving its asset paths against the
     working directory would find whatever happens to be there.

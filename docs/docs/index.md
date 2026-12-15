@@ -13,15 +13,15 @@ icon: octicons/home-16
 ## What is mjswan?
 
 mjswan turns a MuJoCo model and a trained policy into an interactive web app that runs
-entirely in the browser — no server, no backend, no install for whoever you send it to.
+entirely in the browser: no server, no backend, no install for whoever you send it to.
 Physics comes from [mujoco wasm](https://github.com/google-deepmind/mujoco/tree/main/wasm){:target="_blank" rel="noopener noreferrer"},
 inference from [ONNX Runtime Web](https://github.com/microsoft/onnxruntime){:target="_blank" rel="noopener noreferrer"},
 and rendering from [three.js](https://github.com/mrdoob/three.js){:target="_blank" rel="noopener noreferrer"}.
 The output is a static site, so GitHub Pages is enough to host it.
 
-What makes it more than a model viewer is that the *whole environment* comes along. The
+What makes it more than a model viewer is that the *whole environment* comes along: the
 observations your policy reads, the action term it drives, the terminations that end an
-episode, the events that randomize a reset — mjswan compiles those from
+episode, the events that randomize a reset. mjswan compiles those from
 [mjlab](guides/mjlab.md)'s own Python functions to ONNX at build time and runs them beside
 the policy, so the browser reproduces the environment the policy was trained in.
 
@@ -36,7 +36,7 @@ the policy, so the browser reproduces the environment the policy was trained in.
 </iframe>
 
 /// caption
-The live demo, embedded with a single `<iframe>` — see [Embedding](guides/embedding.md).
+The live demo, embedded with a single `<iframe>` (see [Embedding](guides/embedding.md)).
 Drag to orbit, drag the robot to push it, and use the control panel to steer the policy.
 ///
 
@@ -60,7 +60,7 @@ Drag to orbit, drag the robot to push it, and use the control panel to steer the
 
     ---
 
-    All computation runs in the browser - no server required for simulation
+    All computation runs in the browser, with no server required for simulation
 
 -   :material-share-variant:{ .lg .middle } __Easy Sharing__
 
@@ -133,7 +133,7 @@ mjswan is perfect for:
     ```python
     import mjswan
 
-    # Scene, policies, observations, actions, commands, terminations —
+    # Scene, policies, observations, actions, commands, terminations:
     # all from the task and its W&B checkpoints.
     app = mjswan.Builder.from_mjlab(
         "Mjlab-Velocity-Flat-Unitree-G1",
@@ -177,7 +177,7 @@ mjswan is perfect for:
 - [GitHub Repository](https://github.com/ttktjmt/mjswan){:target="_blank" rel="noopener noreferrer"}
 - [PyPI Package](https://pypi.org/project/mjswan){:target="_blank" rel="noopener noreferrer"}
 - [npm Package](https://www.npmjs.com/package/mjswan){:target="_blank" rel="noopener noreferrer"}
-- [mjswan - MyoConference 2026 Presentation](https://youtu.be/0B4Ky0hf2Gg){:target="_blank" rel="noopener noreferrer"}
+- [mjswan: MyoConference 2026 Presentation](https://youtu.be/0B4Ky0hf2Gg){:target="_blank" rel="noopener noreferrer"}
 
 ## License
 

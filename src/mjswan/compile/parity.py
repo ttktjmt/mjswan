@@ -18,9 +18,9 @@ from ..envs.mdp.events import EventBinding
 from ..envs.mdp.events import _custom_registry as _event_registry
 from ..envs.mdp.observations import ObservationBinding
 from ..envs.mdp.observations import _custom_registry as _observation_registry
-from ..envs.mdp.registry import resolve
 from ..envs.mdp.terminations import TerminationBinding
 from ..envs.mdp.terminations import _custom_registry as _termination_registry
+from ..managers.registry import Registry, resolve
 from .action import UntraceableAction, trace_action_term
 from .event import (
     _env_ids,
@@ -34,7 +34,7 @@ from .slot import read_slot, slot_label, traced_action_state
 from .term import ConstantTerm, TermExport, trace_term
 
 #: Where an author's override of each kind of term is registered, and its TS binding.
-_REGISTRIES: dict[str, tuple[dict[str, Any], type]] = {
+_REGISTRIES: dict[str, tuple[Registry[Any], type]] = {
     "observation": (_observation_registry, ObservationBinding),
     "termination": (_termination_registry, TerminationBinding),
 }
@@ -156,9 +156,9 @@ def _iter_event_terms(
 
 
 def _trace_action_terms(env: Any) -> tuple[list[TermReport], dict[str, list[str]]]:
-    """Trace each action term the build traces (ADR 0009), which checks both graphs
-    against the term's own bodies. Returns the reports, and each term's state for the
-    observations that read it."""
+    """Trace each action term the build traces, which checks both graphs against the
+    term's own bodies. Returns the reports, and each term's state for the observations
+    that read it."""
     reports: list[TermReport] = []
     state: dict[str, list[str]] = {}
     manager = env.action_manager
@@ -199,12 +199,12 @@ def run_parity(
 
     ``env`` must be a freshly constructed mjlab env; this function resets it.
     Observation and termination terms are checked every step; ``reset``-mode Event
-    terms are checked by replaying ``n_event_draws`` fresh recorded RNG draws (§2b). As
+    terms are checked by replaying ``n_event_draws`` fresh recorded RNG draws. As
     in the build, a registered override is traced in place of its term and checked
     against mjlab's own, a TS binding goes unchecked, and a task's own action term is
     traced, its state served to the observations that read it.
 
-    ``reader_fields`` is passed to :func:`trace_term`; an empty set traces every
+    ``reader_fields`` is passed to ``trace_term``; an empty set traces every
     ``EntityData`` property through to raw sim slots, putting mjlab's own property math
     under this harness.
     """
@@ -216,7 +216,7 @@ def run_parity(
     action_reports, action_state = _trace_action_terms(env)
     report.terms.extend(action_reports)
 
-    # --- Trace observation and termination terms; classify the rest. -----
+    # Trace observation and termination terms; classify the rest.
     checks: list[
         tuple[TermReport, TermExport, Any, Callable[..., torch.Tensor], dict[str, Any]]
     ] = []
@@ -272,7 +272,7 @@ def run_parity(
 
     action_dim = env.action_manager.total_action_dim
 
-    # --- Step and compare every term every step. ------------------------
+    # Step and compare every term every step.
     for _ in range(n_steps):
         action = torch.rand((env.num_envs, action_dim)) * 2.0 - 1.0
         env.step(action)
@@ -292,7 +292,7 @@ def run_parity(
             if not np.allclose(onnx_out, live_out, atol=atol, rtol=rtol):
                 tr.passed = False
 
-    # --- Event terms: trace once, then replay fresh recorded RNG draws. -----
+    # Event terms: trace once, then replay fresh recorded RNG draws.
     for mode in event_modes:
         for term_name, func, params, is_global_time in _iter_event_terms(env, mode):
             tr = TermReport(name=term_name, kind="event", representation="onnx")
@@ -311,7 +311,7 @@ def run_parity(
                     mode=mode,
                     is_global_time=is_global_time,
                 )
-            except Exception as exc:  # noqa: BLE001 — untraceable term → native fallback
+            except Exception as exc:  # noqa: BLE001 (untraceable term → native fallback)
                 tr.representation = "native"
                 tr.note = f"{type(exc).__name__}: {str(exc).splitlines()[0][:80]}"
                 # As the build, which fails on any other untraceable event.
@@ -362,7 +362,7 @@ def run_command_parity(
     atol: float = 1e-5,
     rtol: float = 1e-4,
 ) -> TermReport:
-    """Trace a stateful CommandTerm and check live-vs-ONNX parity (brief §3).
+    """Trace a stateful CommandTerm and check live-vs-ONNX parity.
 
     Traces ``_resample_command``+``_update_command`` once, then for ``n_draws`` random
     draws runs a resample step through ONNX Runtime and through the live term, chaining

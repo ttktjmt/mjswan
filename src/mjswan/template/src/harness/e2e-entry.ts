@@ -1,5 +1,5 @@
 /**
- * Browser glue for the Playwright engine E2E (issue #76 step 1i, runtime tier).
+ * Browser glue for the Playwright engine E2E (runtime tier).
  *
  * React-free: imports ONLY `createEngine`, loads a fixture scene by bytes (`?scene=`, with
  * `?format=mjb` for a compiled model, `?loads=` times), lets the physics + render loops
@@ -17,7 +17,7 @@ export interface HarnessOutcome {
   /** True if the captured frame has luminance spread (not a flat/blank canvas). */
   nonBlank?: boolean;
   luminanceRange?: [number, number];
-  /** The seed the engine reports back, for the ADR 0005 §2 replay path. */
+  /** The seed the engine reports back, for the replay path. */
   termSeed?: number;
 }
 

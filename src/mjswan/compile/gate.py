@@ -2,7 +2,7 @@
 
 mjlab narrows a write to the envs a draw selected (``env_ids[mask]``,
 ``mask.nonzero()``) and skips an empty set (``if len(ids) > 0``), but a trace would
-freeze the set its example took. Under :class:`GatedIndexing` such a set keeps every
+freeze the set its example took. Under ``GatedIndexing`` such a set keeps every
 env and carries the mask: a read through it reads every env, a write through it is
 ``where(mask, new, old)``, and an entity write through it carries the mask to the
 browser as its gate. Its ``len`` is the env count, so an emptiness guard always takes
@@ -21,7 +21,7 @@ from .proxy import _SHAPE_QUERIES
 
 
 class GatedIds(torch.Tensor):
-    """Every env id, and the mask of those the body selected (see :func:`gated`)."""
+    """Every env id, and the mask of those the body selected (see ``gated``)."""
 
     gate: torch.Tensor
     column: bool
@@ -76,7 +76,7 @@ def _is_ids(tensor: torch.Tensor) -> bool:
 
 
 def _split(index: Any) -> tuple[Any, torch.Tensor | None]:
-    """*index* with a :class:`GatedIds` on the env axis made plain, and its gate."""
+    """*index* with a ``GatedIds`` on the env axis made plain, and its gate."""
     first = index[0] if isinstance(index, tuple) and index else index
     rest = index[1:] if isinstance(index, tuple) else ()
     if any(isinstance(i, GatedIds) for i in rest):
@@ -104,7 +104,7 @@ _FLATTENS = frozenset({"flatten", "squeeze", "view", "reshape"})
 
 
 class GatedIndexing(TorchFunctionMode):
-    """Turns draw-selected env sets into :class:`GatedIds` for the ``with`` block."""
+    """Turns draw-selected env sets into ``GatedIds`` for the ``with`` block."""
 
     def __torch_function__(
         self,

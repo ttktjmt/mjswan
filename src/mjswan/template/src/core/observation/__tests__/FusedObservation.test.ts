@@ -1,11 +1,11 @@
 /**
- * `FusedObservation`: one graph per observation group (ADR 0005 §4, brief §4b).
+ * `FusedObservation`: one graph per observation group.
  *
  * The graph's math is validated Python-side against
- * `ObservationManager.compute_group`. What matters here is the native half — that
- * declared slots and native inputs both reach the feeds under the names the build
- * chose, that the output is served as the group vector, and that an unreadable
- * slot holds the last vector rather than handing the policy a partly-zero input.
+ * `ObservationManager.compute_group`. What matters here is the native half: declared
+ * slots and native inputs both reach the feeds under the names the build chose, the
+ * output is served as the group vector, and an unreadable slot holds the last vector
+ * rather than handing the policy a partly-zero input.
  */
 import { describe, expect, it, vi } from 'vitest';
 
@@ -86,7 +86,7 @@ describe('FusedObservation', () => {
 
     const out = await term.compute({} as never);
     expect(Array.from(out)).toEqual([1, 2, 3, 4, 5, 6]);
-    // One run for the whole group — the point of fusing.
+    // One run for the whole group: the point of fusing.
     expect(session.calls.length).toBe(1);
     expect(Object.keys(session.calls[0]).sort()).toEqual([
       'native__actions',
@@ -167,7 +167,7 @@ describe('FusedObservation', () => {
 
   it('refuses to build when a native command input names no command term', () => {
     // A fused group's output *is* the policy's input vector, so an unbound command input
-    // is a zero block at a known offset — as silent as the missing graph this throws for.
+    // is a zero block at a known offset, as silent as the missing graph this throws for.
     const session = new FakeSession(() => new Float32Array(6));
     const config: FusedObservationConfig = {
       ...CFG,

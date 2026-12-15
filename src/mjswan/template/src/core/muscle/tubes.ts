@@ -2,7 +2,7 @@
 // MyoSuite Authors, Apache-2.0; modified for mjswan. See NOTICE.
 import type { MainModule, MjModel } from 'mujoco';
 
-/** MyoSuite's muscle colours, linear RGB. */
+/** MyoSuite's muscle colours, as its `rgba`. */
 export const MUSCLE_RELAXED = [0.5, 0.16, 0.15] as const;
 export const MUSCLE_ACTIVE = [0.62, 0.012, 0.02] as const;
 export const MUSCLE_UNIFORM = [0.42, 0.11, 0.1] as const;

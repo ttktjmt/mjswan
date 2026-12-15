@@ -1,11 +1,11 @@
 /**
- * `CommandManager`: `OnnxCommand` registration (ADR 0005 §3).
+ * `CommandManager`: `OnnxCommand` registration.
  *
  * `OnnxCommand` bypasses the class registry the same way `OnnxEvent` bypasses
- * `EventManager`'s — it needs a session + rng the registry's
- * `new Term(name, config, context)` shape has no room for. These tests pin
- * that bypass and its failure mode (missing session/rng warns and skips
- * rather than throwing and taking down every other command).
+ * `EventManager`'s: it needs a session and rng the registry's
+ * `new Term(name, config, context)` shape has no room for. These tests pin that bypass
+ * and its failure mode (missing session/rng warns and skips rather than throwing and
+ * taking down every other command).
  */
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
@@ -177,7 +177,7 @@ describe('CommandManager: OnnxCommand registration', () => {
 /**
  * A `UiCommand`'s value as a traced graph's slot. A term that merely forwards a
  * command is native, but one that does arithmetic on it is a traced body whose
- * `{command, field: 'command'}` slot has to resolve against the UI command itself —
+ * `{command, field: 'command'}` slot has to resolve against the UI command itself:
  * this command has no Python side to read it from.
  */
 describe('CommandManager: UiCommand state field', () => {
@@ -222,7 +222,7 @@ describe('CommandManager: UiCommand state field', () => {
 
 /**
  * Button commands: a press has to reach the term, and the values it moved have to reach
- * back — mjlab's `Zero` sets its own sliders and the panel reads them off the mirror.
+ * back: mjlab's `Zero` sets its own sliders and the panel reads them off the mirror.
  */
 describe('CommandManager: button commands', () => {
   const context = {

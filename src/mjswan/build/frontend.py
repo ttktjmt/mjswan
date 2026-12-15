@@ -1,6 +1,8 @@
 """The Python side of ``template/``: its nodeenv Node.js, the SPA build, ``plugins.js``.
 
 ``template/`` sits in the package root, where npm, Vite, CI and hatch expect it.
+
+See ``context/build.md``.
 """
 
 from __future__ import annotations
@@ -29,11 +31,18 @@ TEMPLATE_DIR = Path(__file__).parents[1] / "template"
 _SPA_EXCLUDES = frozenset({"fixtures", ".mjswan-build-meta.json"})
 
 
+def _is_frontend_test(relative: Path) -> bool:
+    """A test or its fixture, which the wheel leaves out (pyproject.toml)."""
+    return "__tests__" in relative.parts or relative.name.endswith(
+        (".test.ts", ".test.tsx")
+    )
+
+
 def install_spa(dest: Path, template_dir: Path | None = None) -> bool:
     """Copy the built SPA, the engine, into ``dest``; False when none is built yet.
 
-    An app is the engine plus an expanded document (ADR 0006 §8); this lays down the
-    engine half, for both the builder and ``MjswanApp.from_document``.
+    An app is the engine plus an expanded document; this lays down the engine half, for
+    both the builder and ``MjswanApp.from_document``.
     """
     root = template_dir or TEMPLATE_DIR
     built = root / "dist"
@@ -58,7 +67,7 @@ def uses_custom_js() -> bool:
     """Whether the current build embeds author-supplied TypeScript.
 
     Surfaced at the top of ``manifest.json`` so a consumer can enforce a
-    declarative-only policy without inspecting the bundled engine (ADR 0003).
+    declarative-only policy without inspecting the bundled engine.
     """
     from mjswan.envs.mdp.events import _custom_registry as _event_registry
     from mjswan.envs.mdp.observations import _custom_registry as _obs_registry
@@ -92,6 +101,18 @@ class ClientBuilder:
             return self.nodeenv_dir / "Scripts" / "npm.cmd"
         else:
             return self.nodeenv_dir / "bin" / "npm"
+
+    def _node_env(self, extra: dict[str, str] | None = None) -> dict[str, str]:
+        """The environment Node tools run in: the nodeenv first on ``PATH``.
+
+        npm and esbuild start through ``env node``, as do the scripts npm runs, so
+        without it they run on whatever Node the machine has (Cloudflare Pages' 22).
+        """
+        env = {**os.environ, **(extra or {})}
+        env["PATH"] = os.pathsep.join(
+            filter(None, (str(self._get_node_bin().parent), env.get("PATH")))
+        )
+        return env
 
     def _ensure_nodeenv_installed(self) -> None:
         try:
@@ -163,7 +184,9 @@ class ClientBuilder:
                 shutil.rmtree(node_modules)
 
         print("Installing npm dependencies (npm install)...")
-        subprocess.check_call([str(npm_bin), "install"], cwd=self.project_dir)
+        subprocess.check_call(
+            [str(npm_bin), "install"], cwd=self.project_dir, env=self._node_env()
+        )
 
     def sync_version_from_python(self) -> None:
         """Sync package.json version with Python package __version__."""
@@ -205,13 +228,10 @@ class ClientBuilder:
                 f"Available scripts: {list(package_data.get('scripts', {}).keys())}"
             )
         print(f"Running npm script: {script_name}")
-        build_env = os.environ.copy()
-        if env:
-            build_env.update(env)
         subprocess.check_call(
             [str(npm_bin), "run", script_name],
             cwd=self.project_dir,
-            env=build_env,
+            env=self._node_env(env),
         )
 
     def _plugin_alias_args(self) -> list[str]:
@@ -275,8 +295,8 @@ class ClientBuilder:
 
         Uses esbuild to inline the terms plus their engine base classes into one
         self-contained module (no bare imports), exporting term constructors
-        grouped by kind (``events``/``observations``/``terminations``/``commands``)
-        — the ``EnginePlugins`` shape the app hands to ``createEngine`` at load.
+        grouped by kind (``events``/``observations``/``terminations``/``commands``),
+        the ``EnginePlugins`` shape the app hands to ``createEngine`` at load.
         The engine bundle is never rebuilt. Returns False when there are no
         custom terms. Needs Node (esbuild), unlike declarative builds.
         """
@@ -289,7 +309,7 @@ class ClientBuilder:
         for names in terms.values():
             for ts_name, src in names.items():
                 by_src.setdefault(src, []).append(ts_name)
-        lines = ["// Auto-generated plugin entry — do not edit."]
+        lines = ["// Auto-generated plugin entry. Do not edit."]
         for src, names in by_src.items():
             lines.append(
                 f"import {{ {', '.join(sorted(set(names)))} }} from {json.dumps(str(src))};"
@@ -319,6 +339,7 @@ class ClientBuilder:
                     *self._plugin_alias_args(),
                 ],
                 cwd=self.project_dir,
+                env=self._node_env(),
             )
         finally:
             entry.unlink(missing_ok=True)
@@ -329,9 +350,9 @@ class ClientBuilder:
     ) -> dict[str, object]:
         """Cache key for a built SPA: version + build opts + a source fingerprint.
 
-        The SPA is project-independent (custom terms load at runtime via
-        plugins.js, ADR 0004 §10), so any build with a matching key is reusable.
-        The fingerprint rebuilds the SPA whenever the app codebase changes.
+        The SPA is project-independent (custom terms load at runtime via plugins.js), so
+        any build with a matching key is reusable. The fingerprint rebuilds the SPA
+        whenever the app codebase changes.
         """
         from mjswan._version import __version__
 
@@ -348,9 +369,10 @@ class ClientBuilder:
         """SHA-256 over the frontend build inputs (app source + config + declared deps).
 
         Invalidates the cache whenever the app codebase changes. Excludes derived
-        outputs (node_modules / dist / .nodeenv) and package-lock.json (npm may
-        rewrite it); package.json's ``version`` is normalized out since it is
-        already a separate part of the key.
+        outputs (node_modules / dist / .nodeenv), package-lock.json (npm may
+        rewrite it) and the tests the wheel leaves out, so an installed template
+        hashes as the tree its dist/ was marked on. package.json's ``version`` is
+        normalized out since it is already a separate part of the key.
         """
         inputs: list[Path] = []
         for top in (
@@ -369,7 +391,11 @@ class ClientBuilder:
         for root in ("src", "public"):
             base = self.project_dir / root
             if base.exists():
-                inputs.extend(p for p in base.rglob("*") if p.is_file())
+                inputs.extend(
+                    p
+                    for p in base.rglob("*")
+                    if p.is_file() and not _is_frontend_test(p.relative_to(base))
+                )
 
         digest = hashlib.sha256()
         for path in sorted(

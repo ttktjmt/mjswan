@@ -44,9 +44,28 @@ export function applyUrlState(search: string, state: UrlState): string {
 }
 
 /**
+ * The manifest a `?manifest=` link names, resolved against the page, or null without one.
+ * One on another origin is refused: the document's files load from the page's own base
+ * wherever its manifest is, so another site's could only put its text on this one's files.
+ */
+export function manifestOverrideUrl(search: string, page: string): string | null {
+  const value = new URLSearchParams(search).get(MANIFEST_PARAM);
+  if (!value) return null;
+  const url = new URL(value, page);
+  const origin = new URL(page).origin;
+  if (url.origin !== origin) {
+    throw new Error(`?manifest= names a manifest outside ${origin}, which this page does not open.`);
+  }
+  return url.href;
+}
+
+/** Where a build writes the custom-TS plugins module, beside the engine. */
+export const PLUGINS_PATH = 'assets/plugins.js';
+
+/**
  * Where the build's plugins module loads from, or null when it must not load. A manifest
  * named by `?manifest=` belongs to whoever wrote the link, so its plugins never run, and
- * the module must stay on the page's origin: a build only writes `assets/plugins.js`.
+ * the module must be the one a build writes, on the page's origin: `assets/plugins.js`.
  */
 export function pluginModuleUrl(
   base: string,
@@ -54,7 +73,7 @@ export function pluginModuleUrl(
   search: string,
   page: string,
 ): string | null {
-  if (!pluginsPath || new URLSearchParams(search).has(MANIFEST_PARAM)) return null;
+  if (pluginsPath !== PLUGINS_PATH || new URLSearchParams(search).has(MANIFEST_PARAM)) return null;
   const url = new URL(pluginsPath, new URL(base, page));
   return url.origin === new URL(page).origin ? url.href : null;
 }

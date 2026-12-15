@@ -1,10 +1,6 @@
 /**
- * Native Event-mode dispatch (ADR 0005 §5).
- *
- * `EventManager` previously only had `onReset()`; interval/startup dispatch is
- * genuinely new functionality (Velocity uses `mode="interval"` for `push_robot`
- * and `mode="startup"` for domain randomization). These tests pin the trigger
- * *semantics* ported from mjlab, expressed as scalars per ADR §5 — not tensors.
+ * Native Event-mode dispatch: the interval, reset and startup trigger *semantics* ported
+ * from mjlab, expressed as scalars, not tensors.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -23,7 +19,7 @@ describe('IntervalTrigger', () => {
     const t = new IntervalTrigger({ intervalRangeS: [1.0, 1.0] }, new SeededRng(1));
     let fired = 0;
     // dt=0.25 is exact in binary, so 3.0s against a 1.0s interval fires exactly 3 times.
-    // dt=0.1 would accumulate ~1e-16 and land a tick later — see the drift test below.
+    // dt=0.1 would accumulate ~1e-16 and land a tick later (see the drift test below).
     for (let i = 0; i < 12; i++) if (t.tick(0.25)) fired++;
     expect(fired).toBe(3);
   });

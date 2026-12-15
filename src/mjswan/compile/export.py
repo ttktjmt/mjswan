@@ -151,7 +151,7 @@ def _narrow_inputs(
     dynamic: dict[SlotKey, torch.Tensor], sims: Sequence[_RecordingSimData]
 ) -> SimRows:
     """Narrow each sim example input to the rows the reads touched (see
-    :func:`_merge_narrowing`); returns what was narrowed, for the module and export."""
+    ``_merge_narrowing``); returns what was narrowed, for the module and export."""
     sim_rows = _merge_narrowing(sims)
     for key, (rows, _size) in sim_rows.items():
         dynamic[key] = dynamic[key][:, rows]
@@ -228,11 +228,11 @@ _EXPORT_FILTERS_INSTALLED = False
 
 
 def _prepare_single_env_export(num_envs: int) -> None:
-    """Refuse a batched trace, and silence the three warnings a single-env one raises.
+    """Refuse a batched trace, and silence the warnings a single-env one raises.
 
-    All three are safe here: the `index_put_` mutation is read back as a graph output,
+    All are safe here: the `index_put_` mutation is read back as a graph output,
     `len(env_ids)` bakes the row count this guard pins to 1, and the `torch.tensor`
-    constants are config that cannot vary.
+    and `torch.as_tensor` constants are config that cannot vary.
     """
     if num_envs != 1:
         raise ValueError(
@@ -252,6 +252,9 @@ def _prepare_single_env_export(num_envs: int) -> None:
     warnings.filterwarnings("ignore", message="Using len to get tensor shape")
     warnings.filterwarnings(
         "ignore", message="torch.tensor results are registered as constants"
+    )
+    warnings.filterwarnings(
+        "ignore", message=r"torch\.as_tensor results are registered as constants"
     )
     _EXPORT_FILTERS_INSTALLED = True
 
@@ -329,10 +332,11 @@ _RANDOM_OPS = frozenset(
 )
 
 #: Tracer warnings a single-env trace raises on sound code (see
-#: :func:`_prepare_single_env_export`), left out of a disagreement's hints.
+#: ``_prepare_single_env_export``), left out of a disagreement's hints.
 _SOUND_TRACER_WARNINGS = (
     "Using len to get tensor shape",
     "torch.tensor results are registered as constants",
+    "torch.as_tensor results are registered as constants",
 )
 
 

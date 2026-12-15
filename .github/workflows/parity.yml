@@ -1,10 +1,9 @@
 name: onnx parity
 
-# ADR 0005 §Consequences makes the numeric-parity check mandatory: every traced
-# term must reproduce its live mjlab output, every step. The default `test` job
-# cannot carry it — it installs only the `dev` extra and runs `-m "not slow"`, so
-# every parity test is skipped there. This job installs the `examples` extras
-# (mjlab / torch / onnxruntime) and compiles warp's CPU kernels once.
+# The numeric-parity check is mandatory: every traced term must reproduce its live
+# mjlab output, every step. The default `test` job installs only the `dev` extra and
+# runs `-m "not slow"`, so every parity test is skipped there. This job installs the
+# `examples` extras (mjlab / torch / onnxruntime) and compiles warp's CPU kernels once.
 #
 # On a PR that touches the tracer, the serializers or the resolved dependencies,
 # since those are what can silently change a traced term's numbers. Weekly on top
@@ -37,6 +36,8 @@ jobs:
       - name: Set up uv and Python
         uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
+          version: "0.13.9"
+          checksum: a7fbaff2b9a271d85c1bdb540941090fd1ce011797b4abeb48e4dcd39c2471d5
           python-version: "3.12"
           activate-environment: true
 

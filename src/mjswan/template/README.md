@@ -30,25 +30,29 @@ See [Custom MDP terms](#custom-mdp-terms) below for why).
 
 The package ships a self-contained library build (`dist/mjswan.js`) that renders an mjswan
 simulation into any element. It bundles every dependency and co-locates its WASM, runs
-single-threaded by default (no COOP/COEP headers needed), and works cross-origin — so it
+single-threaded by default (no COOP/COEP headers needed), and works cross-origin, so it
 can be loaded straight from a CDN. Two layers, deliberately separate: `createEngine` is
 **bytes in, snapshot out** and never fetches; `mjswan/manifest` turns a build's
-`manifest.json` — the simulation document's one descriptor — into a lazy catalog of
+`manifest.json` (the simulation document's one descriptor) into a lazy catalog of
 loadable things, and the page owns the fetching.
 
 ```js
 const { createEngine } = await import('https://cdn.jsdelivr.net/npm/mjswan/dist/mjswan.js');
-const { parseManifest } = await import('https://cdn.jsdelivr.net/npm/mjswan/dist/manifest.js');
+const { parseManifest, documentUrl } = await import('https://cdn.jsdelivr.net/npm/mjswan/dist/manifest.js');
 
 // Every other asset (scene.mjz, mdp/…/*.onnx, policy/*.onnx, assets/*.npz) resolves
-// against the manifest's directory.
+// against the manifest's directory; documentUrl keeps each under it.
 const base = 'https://example.com/myapp/';
-const bytes = (path) => async () => (await fetch(new URL(path, base))).arrayBuffer();
+const bytes = (path) => async () => (await fetch(documentUrl(base, path))).arrayBuffer();
 
 const engine = await createEngine(container);
-const catalog = parseManifest(await (await fetch(new URL('manifest.json', base))).text(), bytes);
+const catalog = parseManifest(await (await fetch(documentUrl(base, 'manifest.json'))).text(), bytes);
 await engine.loadScene(await catalog.projects[0].scenes[0].buildScene());
 ```
+
+A splat named by URL (`add_splat(url=...)`) is fetched only through a `remote` you pass,
+where you trust the document's author to pick hosts:
+`parseManifest(text, bytes, { remote: (url) => async () => (await fetch(url)).arrayBuffer() })`.
 
 Or as a normal bundled import:
 
@@ -57,7 +61,7 @@ import { createEngine } from 'mjswan';
 import { parseManifest } from 'mjswan/manifest';
 ```
 
-The catalog's `buildScene({ policy, splat })` takes ids — `name2id` of the display names,
+The catalog's `buildScene({ policy, splat })` takes ids: `name2id` of the display names,
 the same values the bundled app's `?scene=` / `?policy=` parameters use. A `.swn` document
 (the same tree as a ZIP) renders the same way once unpacked into an in-memory resolver. See
 the [Engine API](https://mjswan.readthedocs.io/en/latest/api/engine/) for `setPolicy`,
@@ -85,21 +89,21 @@ export class MyObservation extends ObservationBase {
 }
 ```
 
-The build step bundles your source into the engine. See
+The build compiles your source into `plugins.js`, a module of its own that the app hands
+to the engine. See
 [How the Build Works](https://mjswan.readthedocs.io/en/latest/guides/how-it-works/#a-term-cannot-be-traced)
 for when a term needs one, and how a binding's `ts_src` names the file.
 
 > Subpath exports point at TypeScript source (not compiled `.d.ts`), so consumers need a
 > bundler that handles TypeScript. Vite does; plain `tsc` does not. This keeps full IDE
-> IntelliSense without a separate types package — see
-> [ADR 0001](https://github.com/ttktjmt/mjswan/blob/main/docs/adr/0001-npm-self-reference-for-custom-mdp-imports.md).
+> IntelliSense without a separate types package.
 
 ### Available subpaths
 
 | Import | Provides |
 |---|---|
 | `mjswan` | `createEngine`, `policyGraphRefs` (the runtime library build) |
-| `mjswan/manifest` | `parseManifest`, `sanitizeName`, the `Manifest` types (the catalog parser) |
+| `mjswan/manifest` | `parseManifest`, `documentUrl`, `sanitizeName`, `isReleaseVersion`, `compareVersions`, `engineUrl`, the `Manifest` types (the catalog parser) |
 | `mjswan/observation` | `ObservationBase`, `ObservationConfig` |
 | `mjswan/command` | `CommandManager`, command types and helpers |
 | `mjswan/event` | `EventBase`, event config and context types |

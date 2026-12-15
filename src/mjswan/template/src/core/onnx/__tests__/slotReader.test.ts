@@ -1,5 +1,5 @@
 /**
- * What a traced graph's declared inputs resolve to against a live `mjModel`/`mjData` —
+ * What a traced graph's declared inputs resolve to against a live `mjModel`/`mjData`:
  * the browser-side half of the Python parity harness, which proves the graph matches
  * mjlab but not the numbers fed into it.
  *
@@ -8,6 +8,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
+import { CameraSensorSet } from '../camera';
 import { createSlotReader, isReadableEntityField, type SlotReaderContext } from '../slotReader';
 import { FIELD_READERS } from '../slotReader/fields';
 import { slotDims } from '../session';
@@ -68,7 +69,7 @@ function fakeScene() {
     name_tendonadr,
     name_actuatoradr,
     name_sensoradr,
-    // pelvis, arm, cube/body — the unnamed geom 1 sits on robot/arm.
+    // pelvis, arm, cube/body. The unnamed geom 1 sits on robot/arm.
     geom_bodyid: [1, 2, 3],
     site_bodyid: [1, 2, 3],
     body_iquat,
@@ -177,11 +178,11 @@ function close(actual: Float32Array | null, expected: number[], tol = 1e-6): voi
   }
 }
 
-describe('createSlotReader — entity data fields', () => {
+describe('createSlotReader: entity data fields', () => {
   const read = createSlotReader(() => context());
 
   it('joint_pos skips the free joint and follows spec order', () => {
-    // ball (4) + hinge + hinge = 6 values, from qpos 7..12 — never qpos[0..].
+    // ball (4) + hinge + hinge = 6 values, from qpos 7..12, never qpos[0..].
     close(read({ entity: 'robot', field: 'joint_pos' }), [0.5, 0.5, 0.5, 0.5, 1.25, -0.75]);
   });
 
@@ -240,7 +241,7 @@ describe('createSlotReader — entity data fields', () => {
   it('heading_w is a single value: the yaw of the body x-axis', () => {
     const heading = read({ entity: 'robot', field: 'heading_w' });
     close(heading, [Math.PI / 2]);
-    // Rank matters — mjlab's heading_w is (num_envs,), not (num_envs, 1).
+    // Rank matters: mjlab's heading_w is (num_envs,), not (num_envs, 1).
     expect(slotDims({ shape: [1], input: 'robot__heading_w' }, heading!.length)).toEqual([1]);
   });
 
@@ -326,7 +327,7 @@ describe('createSlotReader — entity data fields', () => {
   });
 });
 
-describe('createSlotReader — the rest of EntityData', () => {
+describe('createSlotReader: the rest of EntityData', () => {
   const read = createSlotReader(() => context());
   const s = Math.SQRT1_2;
 
@@ -408,7 +409,7 @@ describe('createSlotReader — the rest of EntityData', () => {
   });
 });
 
-describe('createSlotReader — sensor slots', () => {
+describe('createSlotReader: sensor slots', () => {
   const read = createSlotReader(() => context());
 
   it('serves a sensor’s own window of sensordata', () => {
@@ -444,7 +445,7 @@ describe('createSlotReader — sensor slots', () => {
   });
 });
 
-describe('createSlotReader — command state slots', () => {
+describe('createSlotReader: command state slots', () => {
   it('reads a live command term’s state field', () => {
     const term = { getStateField: (f: string) => (f === 'target_pos' ? new Float32Array([1, 2, 3]) : null) };
     const read = createSlotReader(() => ({
@@ -492,7 +493,7 @@ describe('createSlotReader — command state slots', () => {
   });
 });
 
-describe('createSlotReader — sim slots', () => {
+describe('createSlotReader: sim slots', () => {
   it('serves a whole raw mjData array as float32', () => {
     const { mjModel, mjData } = fakeScene();
     mjData.act = Float64Array.from([0.25, 0.5, 0.75]);
@@ -597,7 +598,7 @@ describe('createSlotReader: model slots', () => {
 
 describe('slotDims', () => {
   it('rebuilds the traced rank with batch pinned to 1', () => {
-    // site_pos_w is (batch, num_sites, 3) — feeding (1, 6) would be rejected.
+    // site_pos_w is (batch, num_sites, 3), so feeding (1, 6) would be rejected.
     expect(slotDims({ shape: [1, 2, 3], input: 'robot__site_pos_w' }, 6)).toEqual([1, 2, 3]);
     expect(slotDims({ shape: [1], input: 'robot__heading_w' }, 1)).toEqual([1]);
     expect(slotDims({ shape: [1, 12], input: 'robot__joint_pos' }, 12)).toEqual([1, 12]);
@@ -613,7 +614,7 @@ describe('slotDims', () => {
   });
 });
 
-describe('createSlotReader — structured sensor fields', () => {
+describe('createSlotReader: structured sensor fields', () => {
   const SCAN = {
     sensor: 'terrain_scan',
     field: 'distances',
@@ -665,6 +666,44 @@ describe('createSlotReader — structured sensor fields', () => {
 
     scene = { ...modelWith('robot/trunk'), descriptor: scan('robot/trunk') };
     close(read(slot), [1, 2, 3]);
+  });
+
+  it('reads a sensor only by a name, as the policy load charged it', () => {
+    const render = vi.fn(() => new Uint8Array(4));
+    const camera = { kind: 'camera' as const, camera: 'cam', width: 1, height: 1, enabled_geom_groups: [0], use_shadows: false };
+    const mjModel = { names: new TextEncoder().encode('cam\0').buffer, ncam: 1, name_camadr: [0] } as never;
+    const read = createSlotReader(() => ({ mujoco: {} as never, mjModel, mjData: {} as never }), {
+      cameraSensors: () => new CameraSensorSet({ cam: camera }, render),
+      raycastSensors: () => ({ '7': {} as never }),
+    });
+    expect(read({ sensor: 'cam', field: 'rgb', input: 'x' })).not.toBeNull();
+    render.mockClear();
+    expect(read({ sensor: ['cam'] as never, field: 'rgb', input: 'x' })).toBeNull();
+    expect(render).not.toHaveBeenCalled();
+    expect(read({ sensor: 7 as never, field: 'distances', input: 'x' })).toBeNull();
+  });
+
+  it("casts with the current policy's descriptor, not an earlier one of the same name", () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const scan = (body: string) => ({
+      frames: [{ type: 'body' as const, name: body }],
+      local_offsets: [[0, 0, 0]],
+      local_directions: [[0, 0, -1]],
+      ray_alignment: 'yaw' as const,
+      max_distance: 5,
+    });
+    const names = new TextEncoder().encode('world\0robot/pelvis\0robot/trunk\0');
+    const mjModel = { names: names.buffer, nbody: 3, name_bodyadr: [0, 6, 19] } as never;
+    const mjData = { xpos: new Float64Array([0, 0, 0, 1, 2, 3, 4, 5, 6]), xmat: new Float64Array(27) } as never;
+    let sensors: Record<string, never> = { terrain_scan: scan('robot/pelvis') as never };
+    const read = createSlotReader(() => ({ mujoco: {} as never, mjModel, mjData }), { raycastSensors: () => sensors });
+    const slot = { sensor: 'terrain_scan', field: 'frame_pos_w', input: 'x' };
+    close(read(slot), [1, 2, 3]);
+    sensors = { terrain_scan: scan('robot/trunk') as never };
+    close(read(slot), [4, 5, 6]);
+    sensors = {};
+    expect(read(slot)).toBeNull();
+    warn.mockRestore();
   });
 
   it('still serves a builtin sensor, which carries no field', () => {

@@ -63,7 +63,7 @@ for name, term in (adapt_actions(cfg.actions) or {}).items():
 PY
 ```
 
-A task's own action class, one mjswan has no class of its own for, is traced (ADR 0009): `adapt_actions` returns a `TracedActionCfg` for it, and the build traces its `process_actions` and `reset` against the trace env and checks both graphs against the term's own code. Its `apply_actions` runs natively in the browser. A class that inherits it from mjlab's position, relative, velocity or effort action needs nothing more; one that overrides it is refused until the port names what it does, reading the options off the task's cfg rather than restating them:
+A task's own action class, one mjswan has no class of its own for, is traced: `adapt_actions` returns a `TracedActionCfg` for it, and the build traces its `process_actions` and `reset` against the trace env and checks both graphs against the term's own code. Its `apply_actions` runs natively in the browser. A class that inherits it from mjlab's position, relative, velocity or effort action needs nothing more; one that overrides it is refused until the port names what it does, reading the options off the task's cfg rather than restating them:
 
 ```python
 mjswan.register_action(
@@ -76,7 +76,9 @@ mjswan.register_action(
 
 `ActionBinding` covers a position, relative, velocity or torque target, a ramp across the substeps (`interpolate`) and a hold of the measured pose after a reset (`hold_s`). An apply outside that, a trace the build refuses (its message names the cause, such as a Python counter or a sim write), or a term with a non-`None` `unsupported_reason` makes the task unportable as configured. A refused body can sometimes port through `ActionBinding(trace_override=...)`, which swaps a trace-friendly body onto the built term; otherwise report the reason verbatim, then go to step 8, which decides whether mjswan should learn it. Never hardcode which action classes those are; the build's messages and the `unsupported_reason` field are the source of truth.
 
-A warning that a term **sets** fields mjswan's class does not have, or that an actuator sets what the browser does not run (anything past PD within the effort limit and the command delay: a torque-speed curve, friction), names settings the browser drops while the term itself ports. Each is a behaviour gap: report it verbatim beside the skipped terms. A generic one goes to step 8 like a skipped term; one the model can carry instead, such as an actuator's friction as the joint's `frictionloss`, moves there. A lag an event sets through `Actuator.set_lags` (older mjlab's `sync_actuator_delays`) does not trace: drop the event, and give the actuator cfg the lag range itself when the delay matters.
+A warning that a term **sets** fields mjswan's class does not have names settings the browser drops while the term itself ports. Each is a behaviour gap: report it verbatim beside the skipped terms, and a generic one goes to step 8 like a skipped term.
+
+An actuator whose control mjlab computes in Python (an ideal PD, a DC motor, a task's own subclass with friction) needs nothing: the build traces its `compute` and the browser runs it, curve and friction included. The build refuses one it cannot trace or that keeps state between calls, such as a learned actuator network. Where the law is elementwise math written in a way the trace cannot follow, `mjswan.register_actuator(cfg_name, compute)` traces a rewrite in its place; otherwise report the refusal verbatim and go to step 8. A lag an event sets through `Actuator.set_lags` (older mjlab's `sync_actuator_delays`) does not trace: drop the event, and give the actuator cfg the lag range itself when the delay matters.
 
 One shape still ports by hand: a term that takes no column of the policy's output (`action_dim == 0`) and writes joint targets of its own, such as an arm-motion generator beside a locomotion policy. Drop it, and the terms that read it, from the env config. Then pass a `CommandJointPositionActionCfg` for its joints, and the command it reads, to `add_policy(actions=..., commands=...)`, never to the env config, whose terms mjlab builds itself. The command can be a `ui_command` of sliders, or a traced command that reproduces the dropped term's motion.
 
@@ -87,7 +89,7 @@ One shape still ports by hand: a term that takes no column of the policy's outpu
 - **Local `model_*.pt`** → copy `export_policy.py` (next to this file) into `<repo>/mjswan_app/` and run it. It writes one `<stem>.onnx` per checkpoint plus `policy_meta.json`.
 - **Pre-exported `.onnx` on disk** → usable directly, but plain `add_policy` reads nothing out of the file; see below.
 
-`policy_meta.json` carries `policy_joint_names`, `default_joint_pos` and `encoder_bias`, which `add_policy` needs to resolve action scales and the browser's external PD gains. **A port that omits them builds fine and moves wrongly.** An mjlab export does carry the first two in its `metadata_props`, rounded to three decimals, but only `add_policy_hf` reads that block, and `encoder_bias` is never in the file. So always pass all three on the local path, and say so explicitly if a pre-exported `.onnx` left you without them.
+`policy_meta.json` carries `policy_joint_names`, `default_joint_pos` and `encoder_bias`, which `add_policy` needs to resolve action scales and the joints each actuator law drives. **A port that omits them builds fine and moves wrongly.** An mjlab export does carry the first two in its `metadata_props`, rounded to three decimals, but only `add_policy_hf` reads that block, and `encoder_bias` is never in the file. So always pass all three on the local path, and say so explicitly if a pre-exported `.onnx` left you without them.
 
 ## 5. Generate the port
 
@@ -175,7 +177,7 @@ The build fails loudly by design and names the ways out. For each failure: read 
   mjswan.register_observation("mjlab_func_name", my_traceable_func)
   ```
 
-  Resolution goes by the mjlab function's `__name__` first, then the term's dict key, so a closure can only be reached by its key. The annotations on `register_event` / `register_termination` say `*Binding`, but the adapter accepts a plain traceable callable, which is what you want here; a `*Binding` means TypeScript and is out of scope.
+  Resolution goes by the mjlab function's `__name__` first, then the term's dict key, so a closure can only be reached by its key. Each also takes a `*Binding`, which means TypeScript and is out of scope.
 - **Unbound command cfg class**: `mjswan.register_command("CfgClassName", CommandBinding(...))`, keyed by the *class* name, not a function name. Read `managers/command_manager.py` in the installed package for which shape applies (traced `state_fields` / `command_field`, versus native `ts_name` + `serializer`). mjswan binds only the classes mjlab's task families share (`UniformVelocityCommandCfg`, `MotionCommandCfg`); a class only one task uses is the port's to register, as `examples/demo/main.py` does for `LiftingCommandCfg`.
 - **Missing asset or credential**: stop and hand the user the exact command (`wandb login`, `hf auth login`, a licence to accept, an env var to set).
 
@@ -249,7 +251,7 @@ A feature that makes the author restate what mjlab already declares is the wrong
 
 ### Where the change goes
 
-Find the neighbouring case in the mjswan tree first: each already carries a worked example of the thing being added. An action apply `ActionBinding` cannot name is the one exception to the no-TypeScript rule at the top of this file, because apply runs natively every physics substep (ADR 0009) and needs an engine-side branch in `applyAction.ts` as well as a binding field or cfg class; that prohibition covers per-port `ts_src`, not mjswan's own engine.
+Find the neighbouring case in the mjswan tree first: each already carries a worked example of the thing being added. An action apply `ActionBinding` cannot name is the one exception to the no-TypeScript rule at the top of this file, because apply runs natively every physics substep and needs an engine-side branch in `applyAction.ts` as well as a binding field or cfg class; that prohibition covers per-port `ts_src`, not mjswan's own engine.
 
 ### Change discipline
 

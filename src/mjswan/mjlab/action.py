@@ -1,10 +1,9 @@
 """mjlab action terms as mjswan's.
 
 mjlab's own action classes run natively in the browser, matched by class name; a task's
-own class is traced at build time (ADR 0009). The regex scale/offset patterns, and the
-PD gains and command delays mjlab keeps on the actuator config, are resolved against the
-policy's joint names, or a command term's own, since the browser looks joints up by
-exact name.
+own class is traced at build time. The regex scale/offset patterns, and the PD gains and
+command delays mjlab keeps on the actuator config, are resolved against the policy's
+joint names, or a command term's own, since the browser looks joints up by exact name.
 """
 
 from __future__ import annotations
@@ -21,11 +20,7 @@ from ..envs.mdp import actions as _actions_module
 from ..envs.mdp.actions import is_traced, native_class
 from ..envs.mdp.actions.actions import (
     BaseActionCfg,
-    CommandJointPositionActionCfg,
-    JointPositionActionCfg,
     JointVelocityActionCfg,
-    ReferenceJointPositionActionCfg,
-    RelativeJointPositionActionCfg,
     TracedActionCfg,
 )
 from ..managers.action_manager import ActionTermCfg as MjswanActionTermCfg
@@ -66,7 +61,7 @@ def _prefixed(entity_name: str | None, names: Any) -> Any:
 
 
 def _traced_action_cfg(term: Any) -> TracedActionCfg:
-    """A task's own action class, to be traced at build time (ADR 0009)."""
+    """A task's own action class, to be traced at build time."""
     entity_name = getattr(term, "entity_name", "robot")
     return TracedActionCfg(
         entity_name=entity_name,
@@ -190,109 +185,9 @@ def _expand_patterns(value: Any, joint_names: list[str]) -> Any:
     return resolved if resolved else value
 
 
-#: This family computes its PD in torch; builtin position actuators bake the gains
-#: into the model and need nothing here.
-_PYTHON_PD_ACTUATOR = "IdealPdActuatorCfg"
-
-
 def _entity_cfg(env_cfg: Any | None, term: MjswanActionTermCfg) -> Any | None:
     entities = getattr(getattr(env_cfg, "scene", None), "entities", None) or {}
     return entities.get(getattr(term, "entity_name", "robot"))
-
-
-def _pd_actuators(env_cfg: Any | None, term: MjswanActionTermCfg) -> list[Any]:
-    entity = _entity_cfg(env_cfg, term)
-    return [
-        cfg
-        for cfg in getattr(getattr(entity, "articulation", None), "actuators", ())
-        if any(base.__name__ == _PYTHON_PD_ACTUATOR for base in type(cfg).__mro__)
-    ]
-
-
-def resolve_pd_gains(
-    actions: Mapping[str, MjswanActionTermCfg] | None,
-    joint_names: list[str],
-    env_cfg: Any | None,
-) -> None:
-    """Fill a term's ``stiffness``/``damping`` from the entity's actuators, in place.
-
-    The browser runs the PD for a ``biastype=none`` actuator itself and reads the gains
-    off the *action* term, where mjlab keeps them on the *actuator* config. A velocity
-    term takes ``damping`` only, and a term that sets either gain is left alone.
-    """
-    if not actions or not joint_names:
-        return
-
-    for term in actions.values():
-        velocity = isinstance(term, JointVelocityActionCfg)
-        if not velocity and not isinstance(
-            term,
-            (
-                JointPositionActionCfg,
-                ReferenceJointPositionActionCfg,
-                CommandJointPositionActionCfg,
-                RelativeJointPositionActionCfg,
-                # Whatever it applies: a position term reads both gains, a velocity
-                # term only the damping.
-                TracedActionCfg,
-            ),
-        ):
-            continue
-        if getattr(term, "stiffness", None) is not None or term.damping is not None:
-            continue
-        actuators = _pd_actuators(env_cfg, term)
-        gains = {
-            field: _expand_patterns(
-                {
-                    pattern: float(getattr(cfg, field))
-                    for cfg in actuators
-                    for pattern in cfg.target_names_expr
-                },
-                joint_names,
-            )
-            for field in ("stiffness", "damping")
-        }
-        if not gains["stiffness"]:
-            continue
-        if not velocity:
-            term.stiffness = gains["stiffness"]
-        term.damping = gains["damping"]
-
-
-def _unrun_fields(cfg: Any) -> dict[str, Any]:
-    """What an ideal-PD-family *cfg* sets beyond that PD and its command delay, which the
-    browser runs: a subclass's own fields (a torque-speed curve, friction)."""
-    pd_fields = {
-        f.name
-        for base in type(cfg).__mro__
-        if base.__name__ == _PYTHON_PD_ACTUATOR and dataclasses.is_dataclass(base)
-        for f in dataclasses.fields(base)
-    }
-    return {
-        name: value for name, value in _set_fields(cfg).items() if name not in pd_fields
-    }
-
-
-def warn_unrun_actuator_fields(
-    actions: Mapping[str, MjswanActionTermCfg] | None, env_cfg: Any | None
-) -> None:
-    """Warn once per ideal-PD actuator config of the entities *actions* drive that does
-    more than its PD within the effort limit, which is all the browser runs."""
-    actuators = {
-        id(cfg): cfg
-        for term in (actions or {}).values()
-        for cfg in _pd_actuators(env_cfg, term)
-    }
-    for cfg in actuators.values():
-        if unrun := _unrun_fields(cfg):
-            warnings.warn(
-                f"mjlab actuator '{type(cfg).__name__}' on "
-                f"{reprlib.repr(cfg.target_names_expr)} sets {_listing(unrun)}, which "
-                "the browser does not run: it runs only the PD within the effort limit "
-                "and the command delay.",
-                category=RuntimeWarning,
-                stacklevel=2,
-            )
 
 
 #: mjlab's ``ActuatorCfg.delay_*`` fields, by the name the manifest gives each.
@@ -437,7 +332,5 @@ __all__ = [
     "resolve_action_scales",
     "resolve_actuator_delays",
     "resolve_default_joint_vel",
-    "resolve_pd_gains",
     "warn_split_delays",
-    "warn_unrun_actuator_fields",
 ]

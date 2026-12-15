@@ -137,7 +137,7 @@ describe('EventManager: mode="reset" ONNX terms', () => {
   });
 });
 
-describe('EventManager: mode="interval" — genuinely new dispatch', () => {
+describe('EventManager: mode="interval" (genuinely new dispatch)', () => {
   it('does not call ort.run() on a quiet frame (fusion changes graph count, not call frequency)', async () => {
     const runFn = vi.fn(() => ({}));
     const deps = await depsWithSession('event/push_robot.onnx', fakeSession(runFn));
@@ -185,7 +185,7 @@ describe('EventManager: mode="interval" — genuinely new dispatch', () => {
   });
 });
 
-describe('EventManager: mode="manual" — the operator is the schedule', () => {
+describe('EventManager: mode="manual" (the operator is the schedule)', () => {
   /** One manual term and one interval term over the same graph path. */
   async function bothKinds(runFn: () => Record<string, never>) {
     const deps = await depsWithSession('event/throw.onnx', fakeSession(runFn));
@@ -212,7 +212,7 @@ describe('EventManager: mode="manual" — the operator is the schedule', () => {
     );
   }
 
-  it('never fires on its own — not on startup, reset or a tick', async () => {
+  it('never fires on its own: not on startup, reset or a tick', async () => {
     const runFn = vi.fn(() => ({}));
     const deps = await depsWithSession('event/throw.onnx', fakeSession(runFn));
     const mgr = new EventManager(
@@ -280,7 +280,7 @@ describe('EventManager: mode="manual" — the operator is the schedule', () => {
     await mgr.fire('throw_overhead', NO_MODEL);
     expect(runFn).toHaveBeenCalledTimes(1);
 
-    // Re-armed, it runs again — after a fresh interval, not the moment it comes back.
+    // Re-armed, it runs again: after a fresh interval, not the moment it comes back.
     expect(mgr.setArmed('throw_ball', true)).toBe(true);
     await mgr.tick(0.25, NO_MODEL);
     await settle();
@@ -347,18 +347,16 @@ describe('EventManager: mode="startup"', () => {
       deps,
     );
     await mgr.startup(NO_MODEL);
-    await mgr.startup(NO_MODEL); // idempotent — StartupTrigger fires once
+    await mgr.startup(NO_MODEL); // idempotent: StartupTrigger fires once
     await mgr.onReset(NO_MODEL);
     mgr.tick(10, NO_MODEL);
     expect(runFn).toHaveBeenCalledTimes(1);
   });
 });
 
-// ---------------------------------------------------------------------------
 // Ordering. mjlab loops a mode's terms in config order and every write is an
 // assignment, so two terms touching one element resolve last-writer-wins by config
-// order — not by whichever graph resolved first.
-// ---------------------------------------------------------------------------
+// order, not by whichever graph resolved first.
 
 describe('EventManager: dispatch order matches mjlab', () => {
   /** Two reset terms whose sessions resolve out of config order. */
@@ -418,7 +416,7 @@ describe('EventManager: dispatch order matches mjlab', () => {
   });
 
   it('fires interval terms in config order too', async () => {
-    // mjlab runs one loop — decrement, fire, next — so config order decides an overlap.
+    // mjlab runs one loop (decrement, fire, next), so config order decides an overlap.
     const applied: string[] = [];
     const manager = new EventManager(
       [

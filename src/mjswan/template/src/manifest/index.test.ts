@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { MAX_DOCUMENT_FORMAT, parseManifest, sanitizeName, type Manifest, type ByteSource } from './index';
 import NAME2ID_CASES from './name2id_cases.json';
+import { DEFAULT_GRAPHICS } from '../core/scene/graphicsSettings';
 
 /** Records every requested path; returns tagged bytes for each. */
 function fakeSource(): { source: ByteSource; requested: string[] } {
@@ -189,6 +190,49 @@ describe('parseManifest', () => {
     expect(input.viewer).toEqual({ distance: 5, originType: 'ASSET_BODY', bodyName: 'torso' });
   });
 
+  it('draws a scene as its graphics say, and one without as MuJoCo would by default', async () => {
+    const graphics = {
+      color_management: 'filament',
+      tone_mapping: 'pbr_neutral',
+      exposure: 0.5,
+      output_color_space: 'srgb',
+      base_color_type: 'linear',
+      enable_shadows: false,
+      enable_reflections: true,
+      enable_haze: true,
+    } as const;
+    const withGraphics = { ...MANIFEST.projects[0].scenes[0], graphics };
+    const manifest = { ...MANIFEST, format: 9, projects: [{ ...MANIFEST.projects[0], scenes: [withGraphics] }] };
+    const [scene] = parseManifest(manifest, fakeSource().source).projects[0].scenes;
+    // MuJoCo's name for three.js's operator is the operator.
+    const expected = { colorManagement: 'filament', toneMapping: 'neutral', exposure: 0.5, outputColorSpace: 'srgb', baseColorType: 'linear', shadows: false, reflections: true, haze: true };
+    expect(scene.graphics).toEqual(expected);
+    expect((await scene.buildScene()).graphics).toEqual(expected);
+
+    // Format 8 and below carry the switch in the camera, unread.
+    const older = { ...MANIFEST.projects[0].scenes[0], camera: { enable_shadows: false } as never };
+    const [old] = parseManifest({ ...MANIFEST, projects: [{ ...MANIFEST.projects[0], scenes: [older] }] }, fakeSource().source)
+      .projects[0].scenes;
+    expect(old.graphics).toEqual(DEFAULT_GRAPHICS);
+    expect(old.camera).toEqual({});
+  });
+
+  it("hands a scene's term_defaults to the engine as overrides, and none without them", async () => {
+    const term_defaults = {
+      terminations: { bad_orientation: { enabled: true, on_fire: { delay: 0.2 } }, illegal_contact: { enabled: true, on_fire: 'freeze' } },
+      events: { push_robot: { enabled: false } },
+    };
+    const withDefaults = { ...MANIFEST.projects[0].scenes[0], term_defaults };
+    const manifest = { ...MANIFEST, format: 10, projects: [{ ...MANIFEST.projects[0], scenes: [withDefaults] }] };
+    const [scene] = parseManifest(manifest, fakeSource().source).projects[0].scenes;
+    expect((await scene.buildScene()).termDefaults).toEqual({
+      terminations: { bad_orientation: { enabled: true, onFire: { delay: 0.2 } }, illegal_contact: { enabled: true, onFire: 'freeze' } },
+      events: { push_robot: { enabled: false } },
+    });
+    const [plain] = parseManifest(MANIFEST, fakeSource().source).projects[0].scenes;
+    expect((await plain.buildScene()).termDefaults).toBeUndefined();
+  });
+
   it('turns an azimuth from before format 3, which pointed at the camera, to keep its view', () => {
     const azimuthIn = (format: number) => {
       const scene = { ...MANIFEST.projects[0].scenes[0], camera: { azimuth: 90 } };
@@ -254,8 +298,8 @@ describe('parseManifest', () => {
   });
 
   it('hands events to the engine inside the policy config, never on the scene', async () => {
-    // Events belong to the MDP (ADR 0006 §3): switching policy switches them, so the
-    // scene input carries none and the policy config carries its MDP's.
+    // Events belong to the MDP: switching policy switches them, so the scene input
+    // carries none and the policy config carries its MDP's.
     const catalog = parseManifest(MANIFEST, fakeSource().source);
     const asWalk = await catalog.projects[0].scenes[0].buildScene({ policy: 'walk' });
     expect(asWalk).not.toHaveProperty('events');
@@ -275,7 +319,7 @@ describe('parseManifest', () => {
   it('exposes all projects, the default first, and throws on an empty catalog', () => {
     const multi: Manifest = {
       format: 1,
-      version: '0',
+      version: '0.0.0',
       projects: [
         { id: 'extra', name: 'Extra', scenes: [] },
         { id: 'main', name: 'Main', default: true, scenes: [] },
@@ -284,13 +328,15 @@ describe('parseManifest', () => {
     const catalog = parseManifest(multi, fakeSource().source);
     expect(catalog.projects.map((p) => p.name)).toEqual(['Main', 'Extra']);
     expect(catalog.projects.map((p) => p.default)).toEqual([true, false]);
-    expect(() => parseManifest({ format: 1, version: '0', projects: [] }, fakeSource().source)).toThrow();
+    expect(() => parseManifest({ format: 1, version: '0.0.0', projects: [] }, fakeSource().source)).toThrow(
+      /no projects/,
+    );
   });
 
   it('with no default flagged, the first project in document order is the default', () => {
     const multi: Manifest = {
       format: 1,
-      version: '0',
+      version: '0.0.0',
       projects: [
         { id: 'first', name: 'First', scenes: [] },
         { id: 'second', name: 'Second', scenes: [] },
@@ -303,11 +349,162 @@ describe('parseManifest', () => {
     ]);
   });
 
-  it('surfaces the runtime plugin module path when present', () => {
-    const withPlugins = { ...MANIFEST, plugins: 'assets/plugins.js' };
+  it("surfaces a custom-TS build's plugin module path, and no other", () => {
+    const withPlugins = { ...MANIFEST, uses_custom_js: true, plugins: 'assets/plugins.js' };
     expect(parseManifest(withPlugins, fakeSource().source).pluginsPath).toBe('assets/plugins.js');
     expect(parseManifest(MANIFEST, fakeSource().source).pluginsPath).toBeUndefined();
+    // A build writes `plugins` only beside `uses_custom_js: true`.
+    for (const flag of [false, undefined]) {
+      const named = { ...MANIFEST, uses_custom_js: flag, plugins: 'assets/plugins.js' };
+      expect(parseManifest(named, fakeSource().source).pluginsPath).toBeUndefined();
+    }
   });
+});
+
+/** MANIFEST with one change made to a copy of it. */
+function edited(edit: (m: Manifest) => void): Manifest {
+  const copy: Manifest = JSON.parse(JSON.stringify(MANIFEST));
+  edit(copy);
+  return copy;
+}
+
+const scene0 = (m: Manifest) => m.projects[0].scenes[0];
+
+/** Paths that a URL parser would take out of the document, or that are not paths at all. */
+const OUTSIDE = [
+  '/x',
+  '//evil.test/x',
+  '\\evil.test/x',
+  '%2e%2e/x',
+  'a\\..\\..\\x',
+  '.\t./x',
+  'x?y',
+  'x#y',
+  'https://evil.test/x',
+  '../../../x',
+  'a//b',
+  './x',
+  '',
+];
+
+/** Each field naming a document file: how deep below the root it resolves, and how to set it. */
+const PATH_FIELDS: Array<[string, number, (m: Manifest, path: string) => void]> = [
+  ['scene', 2, (m, path) => (scene0(m).scene = path)],
+  ['policy onnx', 2, (m, path) => (scene0(m).policies[0].onnx = path)],
+  ['motion', 2, (m, path) => (scene0(m).policies[0].motions![0].path = path)],
+  ['splat', 2, (m, path) => (scene0(m).splats![0].path = path)],
+  ['collider', 2, (m, path) => (scene0(m).splats![0].collider_url = path)],
+  ['skin', 2, (m, path) => (scene0(m).skins![0].path = path)],
+  ['credit license', 2, (m, path) => (scene0(m).credits = [{ component: 'c', license: path }])],
+  ['credit notice', 2, (m, path) => (scene0(m).credits = [{ component: 'c', notice: path }])],
+  ['work', 1, (m, path) => (m.projects[0].work = { license: path })],
+  ['plugins', 0, (m, path) => Object.assign(m, { uses_custom_js: true, plugins: path })],
+  [
+    'term graph',
+    2,
+    (m, path) =>
+      ((scene0(m).mdps[0].observations as { actor: Array<{ onnx?: string }> }).actor[0].onnx = path),
+  ],
+  ['fused graph', 2, (m, path) => (scene0(m).mdps[0].observations = { actor: { fused: path } as never })],
+  ['action graph', 2, (m, path) => (scene0(m).mdps[0].actions = { joint_pos: { process: { onnx: path } } })],
+];
+
+describe('what a document may name', () => {
+  it.each(['\\evil.test', 'http:evil.test', '%2e%2e', '..', '.', 'a/b', '', 'a b'])(
+    'refuses a project or scene id that is not a name a build writes (%j)',
+    (id) => {
+      for (const set of [(m: Manifest) => (m.projects[0].id = id), (m: Manifest) => (scene0(m).id = id)]) {
+        const { source, requested } = fakeSource();
+        expect(() => parseManifest(edited(set), source)).toThrow(/is not a name a build writes/);
+        expect(requested).toEqual([]);
+      }
+    },
+  );
+
+  describe.each(PATH_FIELDS)('the %s path', (field, depth, set) => {
+    // A collider may also be a URL, fetched through `remote` alone (below).
+    it.each(OUTSIDE.filter((path) => !(field === 'collider' && path.startsWith('https:'))))(
+      'refuses %j before anything is fetched',
+      (path) => {
+        const { source, requested } = fakeSource();
+        expect(() => parseManifest(edited((m) => set(m, path)), source)).toThrow(/mjswan\/manifest/);
+        expect(requested).toEqual([]);
+      },
+    );
+
+    it('takes a path inside the document, up to its root and no further', () => {
+      const parse = (path: string) => () => parseManifest(edited((m) => set(m, path)), fakeSource().source);
+      expect(parse('assets/x-1.y_z')).not.toThrow();
+      expect(parse(`${'../'.repeat(depth)}x`)).not.toThrow();
+      expect(parse(`${'../'.repeat(depth + 1)}x`)).toThrow(/climbs out of the document/);
+    });
+  });
+
+  it('asks the source for every file by its path in the document', async () => {
+    const { source, requested } = fakeSource();
+    const manifest = edited((m) => (scene0(m).splats![0].collider_url = '../shared/room.glb'));
+    const scene = parseManifest(manifest, source).projects[0].scenes[0];
+    await scene.buildScene({ policy: 'walk', splat: 'room', skin: 'fox' });
+    expect(requested).toEqual([
+      'demo/humanoid/scene.mjz',
+      'demo/humanoid/assets/walk_clip.npz',
+      'demo/humanoid/policy/walk.onnx',
+      'demo/humanoid/mdp/mdp_0/command/twist.onnx',
+      'demo/humanoid/mdp/mdp_0/event/push_robot.onnx',
+      'demo/humanoid/mdp/mdp_0/obs/joint_pos.onnx',
+      'demo/humanoid/mdp/mdp_0/term/fell_over.onnx',
+      'demo/humanoid/assets/room.spz',
+      'demo/shared/room.glb',
+      'demo/humanoid/assets/fox.glb',
+    ]);
+  });
+});
+
+describe('a URL the document names outside itself', () => {
+  const urlSplat = (m: Manifest) =>
+    (scene0(m).splats = [
+      { id: 'room', name: 'Room', path: 'assets/room.spz', collider_url: 'https://cdn.test/room.glb' },
+      { id: 'park', name: 'Park', url: 'https://cdn.test/park.spz' },
+    ]);
+
+  it('is fetched by no one without remote: its splat is left out, its collider dropped', async () => {
+    const { source, requested } = fakeSource();
+    const scene = parseManifest(edited(urlSplat), source).projects[0].scenes[0];
+    expect(scene.splats.map((s) => s.id)).toEqual(['room']);
+    const splat = await scene.splats[0].build();
+    expect(splat.collider).toBeUndefined();
+    expect((await scene.buildScene({ splat: 'park' })).splat).toBeNull();
+    expect(requested.every((path) => !path.includes('cdn.test'))).toBe(true);
+  });
+
+  it('is handed to remote as a URL, when the host passes one', async () => {
+    const asked: string[] = [];
+    const remote = (url: URL) => {
+      asked.push(url.href);
+      return async () => new ArrayBuffer(0);
+    };
+    const scene = parseManifest(edited(urlSplat), fakeSource().source, { remote }).projects[0].scenes[0];
+    expect(scene.splats.map((s) => s.id)).toEqual(['room', 'park']);
+    await scene.splats[0].build();
+    await scene.splats[1].build();
+    expect(asked).toEqual(['https://cdn.test/room.glb', 'https://cdn.test/park.spz']);
+  });
+
+  it.each(['javascript:alert(1)', 'data:text/plain,x', 'file:///etc/passwd', 'blob:https://a.test/x', 'cdn.test/x'])(
+    'must be http(s), with or without remote (%s)',
+    (url) => {
+      const remote = () => async () => new ArrayBuffer(0);
+      for (const options of [{}, { remote }]) {
+        const splat = edited((m) => (scene0(m).splats = [{ id: 'park', name: 'Park', url }]));
+        expect(() => parseManifest(splat, fakeSource().source, options)).toThrow(/not an http\(s\) URL/);
+        // A collider without a scheme is a path in the document instead.
+        const collider = edited((m) => (scene0(m).splats![0].collider_url = url));
+        const parse = () => parseManifest(collider, fakeSource().source, options);
+        if (url.includes(':')) expect(parse).toThrow(/not an http\(s\) URL/);
+        else expect(parse).not.toThrow();
+      }
+    },
+  );
 });
 
 describe('document format', () => {
@@ -334,6 +531,15 @@ describe('document format', () => {
   it('does not gate on version: an unknown version with a known format parses', () => {
     expect(() => parseManifest({ ...MANIFEST, format: 1, version: '99.0.0' }, fakeSource().source)).not.toThrow();
   });
+
+  // A host picks an engine by `version`, and the newer-format error quotes it.
+  it.each(['0', '../../evil/x', 'latest', '1.2.3/../../x', 'v1.2.3', undefined, 13])(
+    'refuses a version no release has (%j)',
+    (version) => {
+      const manifest = { ...MANIFEST, format: 99, version } as unknown as Manifest;
+      expect(() => parseManifest(manifest, fakeSource().source)).toThrow(/not one a release has/);
+    },
+  );
 });
 
 describe('sanitizeName', () => {

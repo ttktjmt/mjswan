@@ -14,7 +14,7 @@ to configure and no `base_path` to get right.
 
 ## What gets uploaded
 
-Only data files travel — the compiled JavaScript never does. Cloud renders your
+Only data files travel, never the compiled JavaScript. Cloud renders your
 simulation with its own pinned copy of the engine, loaded from a CDN.
 
 | Uploaded | Not uploaded |
@@ -75,17 +75,21 @@ A skin is uploaded as it was bundled, and checked the way Cloud checks it at com
   stops before any upload. The page then shows that the uploader confirmed they are.
 - A VRM for non-commercial use only earns a warning, and its page says so.
 
-A `.glb` carries its license as any other component does: `SkinConfig.license` and
+A `.glb` carries its license as any other component does: its config's `license` and
 `notice` become `LICENSE.skin-<id>` and `NOTICE.skin-<id>` in the project's `licenses/`,
 checked like the files above. From Python, `publish_dist(..., attest=...)` is asked the same question,
 once per such VRM, with the file and its terms.
 
 !!! warning "Custom-TS builds are rejected"
-    A build whose `manifest.json` carries `uses_custom_js: true` — one using a
-    `*Binding` with `ts_src`, i.e. an author-written TypeScript term class — cannot be
-    published. Cloud will not execute author-supplied code in its own origin. Traced ONNX
-    terms are fine; they are inert data run by a fixed runtime. This is checked locally
-    before any upload starts.
+    A build whose `manifest.json` carries `uses_custom_js: true` or names a `plugins`
+    module (one using a `*Binding` with `ts_src`, i.e. an author-written TypeScript term
+    class) cannot be published. Cloud will not execute author-supplied code in its own
+    origin. Traced ONNX terms are fine; they are inert data run by a fixed runtime. This is
+    checked locally before any upload starts.
+
+!!! warning "Splats are published from the build"
+    Cloud serves only the files a document carries, so a build with `add_splat(url=...)`
+    or a URL `collider_url` is refused: bundle the splat with `add_splat(source=...)`.
 
 ## From the CLI
 
@@ -111,8 +115,8 @@ mjswan logout
 
 ## From Python
 
-`Builder.build()` returns an `MjswanApp`, which publishes directly — no intermediate
-`dist/` path to pass around:
+`Builder.build()` returns an `MjswanApp`, which publishes directly, with no
+intermediate `dist/` path to pass around:
 
 ```python
 app = builder.build()
@@ -138,7 +142,7 @@ flow is skipped:
 | Variable | Effect |
 |---|---|
 | `MJSWAN_TOKEN` | Access token. Equivalent to `--token`; skips the interactive login. |
-| `MJSWAN_API_BASE` | Cloud API base URL. Defaults to `https://api.mjswan.com`. |
+| `MJSWAN_API_BASE` | Cloud API base URL. Defaults to `https://api.mjswan.com`. Requests to it carry your token, so it must be https, or http on `localhost`, `127.0.0.1` or `::1` for a local server; a redirect is refused rather than followed. |
 | `MJSWAN_WEB_BASE` | Web app base used to build the printed page URL. Defaults to `https://mjswan.com`. |
 
 ## Embedding a published simulation

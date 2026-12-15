@@ -19,7 +19,7 @@ npm install mjswan
 ```
 
 !!! note "Two layers, deliberately separate"
-    `createEngine` is **bytes in, snapshot out** — it knows nothing about `manifest.json`
+    `createEngine` is **bytes in, snapshot out**: it knows nothing about `manifest.json`
     and never fetches anything. `mjswan/manifest` parses a build's `manifest.json` into a
     catalog of loadable things. Keeping them apart is what lets the same engine serve the
     bundled React app, mjswan Cloud, and your own page.
@@ -51,11 +51,11 @@ coexist; each owns its own MuJoCo module, scene graph, and RNG state.
 |---|---|---|---|
 | `multithreaded` | `boolean` | `false` | Load the `mujoco/mt` build. Uses `SharedArrayBuffer`, so it requires [COOP/COEP headers](../guides/deployment.md#cross-origin-isolation-headers-for-multi-threading). |
 | `termSeed` | `number` | built-in default | Seed for the single PRNG every traced term's `rand` input comes from. Pass back the value read from `MjswanEngineState.termSeed` to re-run a recorded session. |
-| `archive` | `{ maxEntries, maxInflatedBytes, extensions }` | none | For a host that renders `.mjz` archives it did not build. An archive is refused before MuJoCo compiles it when it holds more than `maxEntries` files, inflates to more than `maxInflatedBytes` (counted as it inflates, not read from its directory), or holds a file whose name, the one it is written under, is not a path inside the archive ending in one of `extensions` (lowercase, with the dot). |
+| `archive` | `{ maxEntries, maxInflatedBytes, extensions }` | none | For a host that renders `.mjz` archives it did not build. An archive is refused before MuJoCo compiles it when it holds more than `maxEntries` files, inflates to more than `maxInflatedBytes` (counted as it inflates, not read from its directory), or holds a file whose name, the one it is written under, is not a path inside the archive ending in one of `extensions` (lowercase, with the dot). With `archive` set, `loadScene` also refuses a `.mjb` scene, which MuJoCo's binary loader would read unchecked, and leaves the current scene running. |
 | `handTracking` | `boolean` | `false` | Starting state of the hand-tracking switch ([`xr.setHandTracking`](#webxr)). When on, a headset's tracked hands enter the simulation as mocap-driven capsules, so a viewer can push and grasp what they see ([details](../guides/embedding.md#hand-tracking-in-vr)). |
 
 !!! note "The one thing the engine does fetch"
-    `dist/mjswan.js` resolves its own WebAssembly — MuJoCo's and ORT's — relative to itself
+    `dist/mjswan.js` resolves its own WebAssembly (MuJoCo's and ORT's) relative to itself
     via `import.meta.url`, so serving the published `dist/` from your own origin is enough:
     no CDN, and `script-src 'self'` covers it.
 
@@ -89,11 +89,13 @@ that renders documents of different authors gives each document its own engine.
 | `calibrateSplat` | `(transform: SplatTransform) => void` | Live splat placement, for a calibration UI. |
 | `play` / `pause` / `reset` | `() => void` | Playback. `reset` runs at the next step boundary, as mjlab's viewer calls `env.reset()` (at once while paused): keyframe 0, the reset events, and every manager's reset, terminations included. |
 | `camera` | `CameraControls` | `set(partial)`, `get()`, `frame()`, and `setTracking(enabled)`, mjlab's **Track camera** (follow the tracked body). A `CameraView`'s `azimuth` and `elevation` are MuJoCo's: the direction the camera looks. |
+| `graphics` | `GraphicsControls` | `set(partial)` and `reset()`: how the scene is drawn, live. See [Graphics](#graphics). |
 | `commands` | `CommandControls` | `set(id, value)`, `trigger(id)`. |
 | `debugVis` | `DebugVisControls` | `set(id, enabled)` for one drawing, `setEnabled(enabled)` for mjlab's Debug Viz **Enabled** over all of them. See [Debug Viz](#debug-viz). |
 | `cameraFeeds` | `CameraFeedControls` | `attach(id, canvas)` draws a camera sensor's images into a canvas and returns the detach; `setFrustum(id, shown)` is mjlab's **Frustum** switch. See [Camera feeds](#camera-feeds). |
 | `muscles` | `MuscleControls` | `set(partial)` changes how muscles are drawn, `set(null)` draws them as every other tendon, `reset()` returns to the scene's own view. See [Muscles](#muscles). |
-| `events` | `EventControls` | `fire(name)` for a `manual` term, `setArmed(name, armed)` for an `interval` one. |
+| `events` | `EventControls` | `fire(name)` for a `manual` term, `setArmed(name, armed)` for an `interval` one. `setArmed` is that term's `mdp.events` switch, so it is kept by name across policy loads. |
+| `mdp` | `MdpControls` | `terminations.set(name, patch)`, `events.set(name, patch)`, `events.trigger(name)` and `clear()`: the viewer's overrides of the running MDP's terminations and events. See [Operating the MDP](#operating-the-mdp). |
 | `interaction` | `InteractionControls` | `setMode(id)`, `getMode()`, `setParam(mode, name, value)`, `getParams(mode)`, `cancel()`. See [Pointer interaction](#pointer-interaction). |
 | `xr` | `XrControls` | `enter(id)`, `exit()`, `setHandTracking(enabled)`. See [WebXR](#webxr). |
 | `pick` | `(clientX, clientY) => PickHit \| null` | The surface under a point of the canvas, and the geom it belongs to. See [Placing a geom](#placing-a-geom). |
@@ -105,7 +107,7 @@ that renders documents of different authors gives each document its own engine.
 
 ### `MjswanEngineState`
 
-The immutable snapshot pushed to every `subscribe` listener — build your UI off this.
+The immutable snapshot pushed to every `subscribe` listener. Build your UI off this.
 
 ```ts
 interface MjswanEngineState {
@@ -123,10 +125,16 @@ interface MjswanEngineState {
   cameraFeeds: ReadonlyArray<CameraFeedDescriptor>;
   /** `camera.setTracking`'s switch, and the vertical FOV in degrees. */
   camera: { tracking: boolean; fovy: number };
+  /** The graphics settings drawn now, every one resolved. */
+  graphics: GraphicsSettings;
+  /** Which of the shadow, reflection and haze switches change anything in the loaded model. */
+  graphicsAvailable: { shadows: boolean; reflections: boolean; haze: boolean };
   /** How muscles are drawn (null: as every tendon), and how many the model has to draw. */
   muscles: { view: MuscleView | null; count: number };
   /** Event terms the operator can drive; empty when the scene has none. */
   events: ReadonlyArray<EventDescriptor>;
+  /** The loaded MDP's terminations and events, their overrides, and what they did. */
+  mdp: MdpState;
   /** Every pointer mode, with whether this scene can run it. */
   interactions: ReadonlyArray<InteractionModeDescriptor>;
   interactionMode: InteractionModeId;
@@ -142,10 +150,54 @@ interface MjswanEngineState {
 ```
 
 `commands` is the generic description of the policy's UI: each `CommandDescriptor` carries
-an `id` (`"group:name"`), a `type` of `'slider' | 'checkbox' | 'button'`, a `label`, and —
-for a slider — `min` / `max` / `step`, an optional `enabledWhen` naming a gating checkbox,
+an `id` (`"group:name"`), a `type` of `'slider' | 'checkbox' | 'button'`, a `label`, and
+(for a slider) `min` / `max` / `step`, an optional `enabledWhen` naming a gating checkbox,
 and an optional `adjustableRange` companion. Render them however you like and drive them
 through `engine.commands`.
+
+### Graphics
+
+How a scene is drawn: the manifest's `graphics`, which `buildScene` passes as `SceneInput.graphics`.
+
+```ts
+interface GraphicsSettings {
+  colorManagement: 'classic' | 'filament';
+  toneMapping: ToneMapping;            // Filament only
+  exposure: number;                    // Filament only, in stops
+  outputColorSpace: 'srgb' | 'linear'; // Filament only
+  baseColorType: 'srgb' | 'linear';    // Filament only: how an rgba is read
+  shadows: boolean;
+  reflections: boolean;
+  haze: boolean;                       // drawn only with a skybox
+}
+```
+
+Both are drawn by three.js. `classic` handles colour as MuJoCo's classic renderer: `rgba`
+as written, an sRGB 2D texture decoded and the output not encoded, a cube or skybox as
+stored, no tone mapping. `filament` as its Filament renderer: colour managed, tone mapped
+and exposed.
+`ToneMapping` is every operator three.js has
+(`none`, `linear`, `reinhard`, `cineon`, `aces_filmic`, `agx`, `neutral`) and MuJoCo's
+`aces` (three's `aces_filmic` at 0.6 of the exposure) and `filmic` (Narkowicz's curve);
+`graphics.set` also takes MuJoCo's `pbr_neutral` and `aces_legacy`, which the state reports
+as `neutral` and `aces_filmic`. Shadows, reflections and haze are MuJoCo's `mjRND_SHADOW`,
+`mjRND_REFLECTION` and `mjRND_HAZE`, on by default. `state.graphicsAvailable` says which
+of them the loaded model can draw: shadows need a light that casts them, a reflection the
+first opaque plane or box with a `reflectance`, haze an infinite plane and a skybox.
+
+`graphics.set(partial)` changes some settings, ignoring with a warning a value the engine
+cannot draw; `graphics.reset()` returns to the scene's own. A change lasts until the next
+`loadScene`. A scene loaded with no `graphics` (format 8 and below, or a hand-written
+manifest) is drawn with MuJoCo's defaults, `DEFAULT_GRAPHICS`; `TONE_MAPPINGS` lists the
+operators for a host's menu. Camera sensors are drawn as mujoco_warp draws them, whatever
+the settings: `rgba` as written, textures as stored, no reflection or haze, shadows by the
+sensor's `use_shadows`, and the robot a skin hides included. A splat is drawn as captured,
+so exposure does not change it.
+
+The bundled app's panel has a **Graphics** section, below Camera Feeds and collapsed at
+first: the colour management, tone mapping and exposure under Filament, the three switches,
+**Reset**, and **Copy as Python**, which copies the `set_viewer` call for the settings
+changed there.
 
 ### Debug Viz
 
@@ -175,7 +227,7 @@ A `MuscleView` takes the names of MyoSuite's `RenderConfig`:
 |---|---|---|
 | `style` | `muscles` | `volumetric` (default): a tube along the tendon path, a fusiform belly with thin tendons. `paths`: the path itself, coloured. |
 | `color` | `muscle_color` | `activation` (default): a tube goes from pale to deep red with the activation, a path from dark grey to red with its fourth root. `uniform`: the view's own `rgb`, whatever the style. |
-| `rgb` | (none) | The uniform colour, linear RGB in [0, 1]. Default MyoSuite's anatomical red, `[0.42, 0.11, 0.1]`. `muscleRgbToHex` / `hexToMuscleRgb` convert for a host's sRGB colour input. |
+| `rgb` | (none) | The uniform colour in [0, 1], read as a geom's `rgba` is. Default MyoSuite's anatomical red, `[0.42, 0.11, 0.1]`. `muscleRgbToHex` / `hexToMuscleRgb` convert for a host's colour input. |
 | `scale` | `muscle_scale` | Multiplies every tube's radius. Default 1. |
 | `detail` | (none) | Points per tube ring: `full` (default) 12, as MyoSuite; `light` 6, half the vertices, for a slower device. |
 
@@ -192,7 +244,8 @@ over pulleys gets a tube per branch, the belly on the first, as MyoSuite draws i
 `muscles.set(partial)` changes the fields it names and keeps the rest; on a scene
 drawing none, it starts from the scene's view or MyoSuite's defaults. The scene's view
 (`SceneInput.muscles`) holds until then and comes back with `reset()` or the next
-`loadScene`. Muscles are drawn only, never simulated.
+`loadScene`. A skin that hides the tendons hides the tubes too. Muscles are drawn only,
+never simulated.
 
 ### Camera feeds
 
@@ -213,6 +266,78 @@ policy reads into it, the last one held while paused; enlarge it in CSS with
 `image-rendering: pixelated`. It is the observation's own render, so the image on show is
 exactly what the policy got. A canvas stays attached across a policy load while the new
 policy reads a sensor of that name; call the returned detach when it goes.
+
+### Operating the MDP
+
+A browser episode ends on the step a termination fires, as mjlab's does, so a fall resets
+before anyone sees why. `engine.mdp` lets whoever watches change that: switch a termination
+or event term off, choose what follows a termination's firing, or trigger an event by hand.
+The bundled app's panel draws it in its MDP section. A scene's `term_defaults`
+(`SceneHandle.set_term_defaults`, which `buildScene` passes as `SceneInput.termDefaults`)
+are where every term starts instead of mjlab's.
+
+```ts
+engine.mdp.terminations.set('bad_orientation', { onFire: { delay: 2 } });  // keep the fall on screen
+engine.mdp.terminations.set('time_out', { enabled: false });               // never time out
+engine.mdp.terminations.set('illegal_contact', { onFire: 'freeze' });      // hold the frame it fires on
+engine.mdp.terminations.set('illegal_contact', { onFire: { freeze: 3 } }); // hold it 3 s, then go on
+engine.mdp.events.set('push_robot', { enabled: false });                   // stop an interval push
+engine.mdp.events.trigger('reset_base');                                   // re-randomize now
+engine.mdp.clear();                                                        // back to the MDP as built
+```
+
+| Term | Off (`enabled: false`) | What follows a firing (`onFire`) | `events.trigger(name)` |
+|---|---|---|---|
+| termination | Still evaluated and reported; never ends the episode. | `'reset'` (the default): at once, as mjlab's. `{ delay: d }`: the reset lands `d` seconds of episode time after the condition turned true, whatever it does meanwhile; `d` is clamped to 0 to 60, and 0 is `'reset'`. `'freeze'`: the simulation pauses on the step it fired, until a reset ends it and plays: `play`, `reset()`, or switching the term to `'reset'` or a delay (or `clear()`), each landing the reset it owes. `{ freeze: d }`: the same, ended by the engine's own `reset()` after `d` seconds of wall time, clamped as a delay is. | |
+| reset event | No write at the reset. | | The write lands mid-episode: at once while paused, else at the end of the control step. |
+| interval event | The schedule stops: the same switch as `events.setArmed`. | | As a reset event's; the timer is left alone. |
+| manual event | No switch. | | The same as `events.fire`. |
+
+Startup events are not listed: they have run before anyone could reach them.
+
+- `onFire` is one value, so a delay and a freeze never combine. A held reset is latched
+  when the term fires: its condition clearing does not cancel it, switching the term off
+  does, and a new delay re-times it from the firing. A freeze pauses only on the step a term
+  fires: switching a held term to a freeze or `'reset'` lands its reset on the next step. A
+  timed freeze counts wall time, since episode time stands still while paused; a new length
+  is counted from when it froze, and `pause()` cancels it. Off and a freeze do combine: the
+  simulation pauses where the term fires and plays on without a reset.
+- While the simulation runs, a trigger lands at the end of the control step, where an
+  interval event writes, so it never meets the reset chain's own writes.
+- Every time is episode time, `episode_length_buf × timestep × decimation`. It stands still
+  while paused, so a delay is the same simulated span on any machine.
+- An override is kept by kind and term name for the engine's life, across resets, policy
+  loads and scene loads, and a name the loaded MDP lacks applies to the next one that has
+  it. `clear()` drops them all. Nothing reaches the document, the URL or the manifest; with
+  no override, every termination and event behaves as mjlab's.
+- Overrides change the trajectory, and an event switched off draws nothing from the term
+  PRNG, so a recorded `termSeed` replays a session only with the same overrides.
+
+`state.mdp` reports what the terms did:
+
+```ts
+interface MdpState {
+  episode: number;                                        // resets since the engine started
+  time: number;                                           // episode time, in seconds
+  terminations: ReadonlyArray<TerminationTermDescriptor>; // config order; empty without a policy
+  events: ReadonlyArray<EventTermDescriptor>;             // reset, interval and manual terms
+  pendingReset: { term: string; at: number } | null;      // the soonest reset a delay holds
+  frozenBy: { term: string; at: number; resumesAt: number | null } | null; // the freeze in force
+  activity: ReadonlyArray<MdpActivity>;                   // the latest 32, oldest first
+}
+```
+
+| Type | Fields |
+|---|---|
+| `TerminationTermDescriptor` | `name`; `timeOut` (mjlab's `time_out`, a truncation rather than a failure); `enabled` and `onFire`, in force; `changed`, whether the operator moved them off the build's default; `active`, its condition at the last control step; `firedAt`, when it last turned true this episode; `resetAt`, when the reset it holds lands. |
+| `EventTermDescriptor` | `name`, `label`, `mode` (`'reset'`, `'interval'` or `'manual'`), `enabled`, `changed` (as a termination's), and `firedAt`, when its write last landed this episode. |
+| `MdpActivity` | `kind` (`'termination'` or `'event'`), `name`, `what` (`'fired'`, `'frozen'` or `'reset'`), `time`, `off` (a termination that was off, so no reset followed), `byHand` (an event triggered by hand), `episode`, and `seq`, which rises across the engine's life for a host to key on. |
+
+The engine notifies at most every 100 ms and never inside a step, and keeps notifying while
+a reset is held, so a countdown to `pendingReset.at` moves. While frozen it sends nothing,
+so a host fills a timed freeze's countdown from `frozenBy.resumesAt` (`Date.now()`
+milliseconds; null for one that waits for a reset). `frozenBy` clears with the reset that
+ends the freeze.
 
 ### Pointer interaction
 
@@ -261,7 +386,10 @@ force.
 `available` is false when the loaded scene cannot run a mode, and `reason` says why. Grab
 needs a weld the viewer injects into the scene MJCF, so a scene loaded as a compiled `.mjb`
 lacks it, and it is withheld from a policy scene whose model does not namespace its
-elements, where one more body would widen a traced graph's input.
+elements, where one more body would widen a traced graph's input. While the simulation is
+paused (by `pause()` or a termination's freeze), every mode but View is unavailable too: each
+acts through the physics step, so a press would draw and move nothing. The mode stays
+selected, its presses go to the camera, and it acts again once the simulation plays.
 
 ### WebXR
 
@@ -295,8 +423,7 @@ for. The switch stays as set, and applies again on a scene that can take the han
 
 ### Placing a geom
 
-For a host that adds geoms by pointing at the scene, as mjswan Cloud's Studio does
-([ADR 0011](https://github.com/ttktjmt/mjswan/blob/main/docs/adr/0011-pick-and-preview.md)).
+For a host that adds geoms by pointing at the scene, as mjswan Cloud's Studio does.
 
 `pick(clientX, clientY)` takes a pointer's client CSS pixels as a `PointerEvent` gives them,
 and casts MuJoCo's own ray (`mj_ray`) from the camera through that point. It returns the
@@ -312,7 +439,7 @@ interface PickHit {
   name: string;                      // '' for an unnamed geom
   type: GeomType;                    // a primitive's, or 'hfield', 'mesh', 'sdf'
   size: [number, number, number];
-  rgba: [number, number, number, number];  // as drawn: its material's when it has one
+  rgba: [number, number, number, number];  // as drawn; alpha 0 is a geom not drawn
   pos: [number, number, number];     // where the geom is now
   quat: [number, number, number, number];  // (w, x, y, z)
 }
@@ -342,8 +469,7 @@ keeps a fallback.
 ### Editing a geom
 
 The preview can carry handles that the pointer drags, so a host resizes, turns and moves a
-geom before anything is written to the model
-([ADR 0011](https://github.com/ttktjmt/mjswan/blob/main/docs/adr/0011-pick-and-preview.md)).
+geom before anything is written to the model.
 
 - `handles: 'size'`: an arrow per spatial `size` entry, along the geom's own axes (x red,
   y green, z blue). Dragging one moves the face under it with the pointer; the opposite face
@@ -373,7 +499,7 @@ An engine before this release has no `hit` or `onChange`, and ignores `handles` 
 
 ### Inputs
 
-The engine never fetches. Every asset arrives as `Bytes` — an `ArrayBuffer`, or a
+The engine never fetches. Every asset arrives as `Bytes`: an `ArrayBuffer`, or a
 `() => Promise<ArrayBuffer>` thunk if you want it loaded on demand.
 
 === "SceneInput"
@@ -387,6 +513,7 @@ The engine never fetches. Every asset arrives as `Bytes` — an `ArrayBuffer`, o
       skin?: SkinInput | null;             // a skin posed from the robot; one that fails to load is skipped
       muscles?: Partial<MuscleView> | null; // how muscles are drawn until engine.muscles changes it
       viewer?: ViewerConfig;
+      graphics?: GraphicsInput;            // how it is drawn; absent, classic with MuJoCo's defaults
       terrainData?: TerrainData;           // spawn patches the policies' events may draw from
       controlDt?: number;                  // mjlab's timestep * decimation
       plugins?: EnginePlugins;             // scene-scoped custom terms
@@ -424,7 +551,7 @@ The engine never fetches. Every asset arrives as `Bytes` — an `ArrayBuffer`, o
     }
     ```
 
-`graphs` is keyed by the path the config refers to a graph by — the scene-relative
+`graphs` is keyed by the path the config refers to a graph by: the scene-relative
 `mdp/<mdp-id>/{obs,term,command,event}/` layout the
 [build emits](../guides/how-it-works.md#artifact-layout). Events travel with the policy:
 they are part of its MDP, so `setPolicy` swaps them along with everything else. A missing
@@ -438,27 +565,37 @@ import { parseManifest, type Catalog } from 'mjswan/manifest';
 ```
 
 ```ts
-function parseManifest(manifest: Manifest | string, source: ByteSource): Catalog
+function parseManifest(manifest: Manifest | string, source: ByteSource, options?: ParseOptions): Catalog
 type ByteSource = (relPath: string) => Bytes
+interface ParseOptions { remote?: (url: URL) => Bytes }
+function documentUrl(base: string | URL, path: string): string
 ```
 
 Turns a build's `manifest.json` plus a byte source into a typed catalog. `source` maps a
-build-relative path (`my_robots/g1/scene.mjz`) to bytes — usually a `fetch` wrapper over
-the deployment's base URL, but an in-memory resolver works too, which is how a page can
-render locally-selected files, or an unpacked `.swn`, without an upload round-trip.
+build-relative path (`my_robots/g1/scene.mjz`) to bytes. It is usually a `fetch` wrapper
+over the deployment's base URL, but an in-memory resolver works too, which is how a page
+can render locally-selected files, or an unpacked `.swn`, without an upload round-trip.
+`documentUrl(base, path)` is that URL: `path` under `base`, read as a directory.
 
 The parser refuses a manifest whose `format` is newer than it understands, naming both
 values and the document's `version`, and never gates on `version` itself: that is the
-release that wrote the document, for a host to pick a matching engine by.
+release that wrote the document, for a host to pick a matching engine by. It must have a
+release's form (`X.Y.Z` or `X.Y.Z-<prerelease>`), or the manifest is refused.
+
+It also refuses, before fetching, a document whose ids or paths leave it: each segment
+must be `..` (never above the root) or a name a build writes (letters, digits, `_`, `-`,
+then `.`). A splat `url` or a URL `collider_url` must be `http(s)` and is fetched only
+through `remote`, which you pass only where the document's author may choose the hosts
+your page fetches from; without it, such a splat is left out and such a collider dropped.
 
 The catalog is lazy: nothing is fetched until you call a `build()`.
 
 ```ts
 const base = 'https://example.com/myapp/';
 const bytes = (path: string) => async () =>
-  (await fetch(new URL(path, base))).arrayBuffer();
+  (await fetch(documentUrl(base, path))).arrayBuffer();
 
-const manifest = await (await fetch(new URL('manifest.json', base))).text();
+const manifest = await (await fetch(documentUrl(base, 'manifest.json'))).text();
 const catalog = parseManifest(manifest, bytes);
 
 const project = catalog.projects[0];           // the default project comes first
@@ -474,7 +611,7 @@ only when named.
 |---|---|
 | `Catalog` | `{ projects: ProjectCatalog[], pluginsPath?: string }` |
 | `ProjectCatalog` | `{ id, name, default, work?, scenes }` |
-| `SceneEntry` | `{ id, name, camera?, splatSection, policies, splats, skins, credits, buildScene(opts?) }` |
+| `SceneEntry` | `{ id, name, camera?, graphics, splatSection, policies, splats, skins, credits, buildScene(opts?) }` |
 | `PolicyEntry` | `{ id, name, default, motions, build() }` |
 | `SplatEntry` | `{ id, name, control, transform, build() }` |
 | `SkinEntry` | `{ id, name, build() }` |
@@ -485,14 +622,27 @@ only when named.
 order; `license()` and `notice()` fetch a file's text only when called. An app with its own
 UI shows them itself, as the bundled app does in About › Credits.
 
-Every entry carries its `id` — `name2id(name)`, the directory it lives in and the value
+Every entry carries its `id`: `name2id(name)`, the directory it lives in and the value
 the bundled app's `?project=` / `?scene=` / `?policy=` parameters take. `sanitizeName(name)`
 is the same function in TypeScript, pinned to the Python one by a shared table of cases,
 so a URL written from a display name resolves to the same entry on both sides.
 
-`pluginsPath` is set for a custom-TS build: a trusted app imports that ESM and
-passes its exports as `EnginePlugins`. mjswan Cloud ignores it — see
-[Publishing](../guides/publishing.md).
+`pluginsPath` is set for a custom-TS build (`uses_custom_js: true`) only: a trusted app
+imports that ESM and passes its exports as `EnginePlugins`. mjswan Cloud ignores it (see
+[Publishing](../guides/publishing.md)).
+
+### Choosing an engine by `version`
+
+```ts
+function isReleaseVersion(version: unknown): version is string
+function compareVersions(a: string, b: string): number
+function engineUrl(version: string, file?: 'mjswan.js' | 'manifest.js', cdn?: string): URL
+```
+
+A host rendering documents from many releases picks the engine by the manifest's
+`version`: `engineUrl('0.14.0')` is `https://cdn.jsdelivr.net/npm/mjswan@0.14.0/dist/mjswan.js`,
+and it throws for a value that is not a release's. `compareVersions` orders releases as
+semver does (`0.14.0-beta.2` < `0.14.0-beta.10` < `0.14.0`).
 
 Like the engine, the parser ships as a standalone ESM (`dist/manifest.js`), so it too can be
 imported straight from a CDN.
@@ -521,11 +671,11 @@ import type { PolicyState } from 'mjswan/types';
 
 These export TypeScript sources, so your bundler must handle `.ts` in dependencies (Vite
 does). Point `ts_src` on an
-[`ObservationBinding`](core.md#mdp-extension-registries) at the compiled class and the
+[`ObservationBinding`][mjswan.ObservationBinding] at the compiled class and the
 Python builder injects it into the bundle.
 
 !!! tip "Prefer tracing"
-    A custom term is only needed when ONNX tracing genuinely cannot express the logic — and
+    A custom term is only needed when ONNX tracing genuinely cannot express the logic, and
     it makes the build unpublishable to Cloud. Try a trace-friendly replacement callable
     first; see [How the Build Works](../guides/how-it-works.md#a-term-cannot-be-traced).
 
@@ -534,7 +684,7 @@ Python builder injects it into the bundle.
 | Requirement | Version |
 |---|---|
 | Node.js | 24+ (for building; the runtime is browser-only) |
-| MuJoCo | 3.11.0 (`@ttktjmt/mujoco`, bundled: MuJoCo's own package with the `mjtBool` array fix of [google-deepmind/mujoco#3616](https://github.com/google-deepmind/mujoco/pull/3616)), the same version as the Python package's `mujoco` pin |
+| MuJoCo | 3.11.0 (`@ttktjmt/mujoco` 3.11.1, bundled: MuJoCo's own package with the `mjtBool` array fix of [google-deepmind/mujoco#3616](https://github.com/google-deepmind/mujoco/pull/3616), built without debug info), the same version as the Python package's `mujoco` pin |
 | Browser | WebAssembly + WebGL2. `SharedArrayBuffer` only for `multithreaded: true`. |
 
 The library build (`dist/mjswan.js`) is a single self-contained ESM: every dependency is

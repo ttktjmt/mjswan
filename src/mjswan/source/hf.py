@@ -60,7 +60,7 @@ def resolve_policy_filename(
 ) -> str:
     """The one ``.onnx`` to take from a repository the caller named no file in.
 
-    :data:`DEFAULT_POLICY_FILENAMES` first, then the single ``.onnx`` if that is all
+    ``DEFAULT_POLICY_FILENAMES`` first, then the single ``.onnx`` if that is all
     there is. Several candidates raise rather than pick one, since a wrong pick is
     silent: the wrong policy loads and the robot merely misbehaves.
     """
@@ -71,7 +71,7 @@ def resolve_policy_filename(
 
 
 def choose_policy_filename(candidates: list[str], *, repo_id: str = "") -> str:
-    """The name :func:`resolve_policy_filename` would pick out of ``candidates``."""
+    """The name ``resolve_policy_filename`` would pick out of ``candidates``."""
     where = f" in {repo_id!r}" if repo_id else ""
     if not candidates:
         raise ValueError(
@@ -122,7 +122,7 @@ def policy_name_for(repo_id: str, filename: str) -> str:
 
 
 def splat_name_for(repo_id: str, filename: str) -> str:
-    """A fetched splat's display name, by the rule :func:`policy_name_for` uses."""
+    """A fetched splat's display name, by the rule ``policy_name_for`` uses."""
     return _named_by_file_or_repo(filename, _GENERIC_SPLAT_STEMS, repo_id)
 
 
@@ -230,7 +230,7 @@ def fetch_onnx(
     Args:
         repo_id: Hub repository, ``"<owner>/<name>"``.
         filename: Path within the repository. ``None`` resolves it via
-            :func:`resolve_policy_filename`.
+            ``resolve_policy_filename``.
         revision: Branch, tag or commit. ``None`` takes the repository's default branch,
             so a build pins nothing; pass a commit to make one reproducible.
         repo_type: ``"model"`` (default), ``"dataset"`` or ``"space"``.
@@ -238,7 +238,7 @@ def fetch_onnx(
             stored login, then anonymous access.
 
     Returns:
-        A ``(policy_name, onnx_model)`` tuple; see :func:`policy_name_for` for the name.
+        A ``(policy_name, onnx_model)`` tuple; see ``policy_name_for`` for the name.
     """
     if filename is None:
         filename = resolve_policy_filename(

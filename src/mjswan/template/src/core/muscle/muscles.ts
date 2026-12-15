@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { MainModule, MjData, MjModel } from 'mujoco';
-import { TENDON_RGB, type TendonPaint } from '../scene/tendons';
+import { colorAsRgba } from '../scene/graphics';
+import { TENDON_RGB, type TendonPaint, type TendonState } from '../scene/tendons';
 import {
   bellyLengths,
   branchCount,
@@ -14,13 +15,13 @@ import {
   tubeVertices,
 } from './tubes';
 
-/** How muscles are drawn, in the terms of MyoSuite's `RenderConfig` (ADR 0012). */
+/** How muscles are drawn, in the terms of MyoSuite's `RenderConfig`. */
 export interface MuscleView {
   /** MyoSuite's `muscles`: a volume-preserving tube along each tendon path, or the path coloured. */
   style: 'volumetric' | 'paths';
   /** MyoSuite's `muscle_color`: by activation, or one colour, independent of `style`. */
   color: 'activation' | 'uniform';
-  /** The uniform colour, linear RGB, when `color` is not `activation`. MyoSuite's red by default. */
+  /** The uniform colour, read as a geom's `rgba` is, when `color` is not `activation`. MyoSuite's red by default. */
   rgb: readonly [number, number, number];
   /** MyoSuite's `muscle_scale`: multiplies every tube's radius. */
   scale: number;
@@ -61,17 +62,20 @@ export function mergeMuscleView(base: MuscleView, view: Partial<MuscleView>): Mu
   });
 }
 
-/** A view's linear RGB as a hex swatch, for a colour input. */
+/**
+ * A view's colour as a hex swatch, for a colour input: the value as written, which is what
+ * MuJoCo's classic renderer shows of an `rgba`, and Filament's when it decodes one.
+ */
 export function muscleRgbToHex(rgb: readonly number[]): string {
-  const color = new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2], THREE.LinearSRGBColorSpace);
-  return `#${color.getHexString(THREE.SRGBColorSpace)}`;
+  return `#${[0, 1, 2].map((c) => Math.round(rgb[c] * 255).toString(16).padStart(2, '0')).join('')}`;
 }
 
-/** A colour input's hex as a view's linear RGB, or null while the text is not a colour yet. */
+/** A colour input's hex as a view's colour, or null while the text is not a colour yet. */
 export function hexToMuscleRgb(hex: string): [number, number, number] | null {
-  if (!/^#?[0-9a-fA-F]{6}$/.test(hex)) return null;
-  const { r, g, b } = new THREE.Color(hex.startsWith('#') ? hex : `#${hex}`);
-  return [r, g, b];
+  const match = /^#?([0-9a-fA-F]{6})$/.exec(hex);
+  if (!match) return null;
+  const n = parseInt(match[1], 16);
+  return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
 /** Every muscle's tubes as one mesh, for one ring size; muscle `i` owns vertices `starts[i]` to `starts[i + 1]`. */
@@ -97,13 +101,11 @@ export class Muscles {
   private shapes: MuscleShape[] | null = null;
   private tubes: TubeMesh | null = null;
   private readonly activations: Float64Array;
-  // The last forward's arrays, copied with the bodies' poses: the loop forwards far more
-  // often than frames are drawn, so the tubes are built from these once per frame.
-  private wrapXpos = new Float64Array(0);
-  private wrapObj = new Int32Array(0);
-  private wrapadr = new Int32Array(0);
-  private wrapnum = new Int32Array(0);
+  // The loop forwards far more often than frames are drawn, so a forward only marks the
+  // tubes stale and the next frame builds them from the tendon snapshot.
   private stale = false;
+  /** False while a skin hides the tendons, the tubes with them. */
+  private drawn = true;
   private readonly colour = new Float32Array(3);
 
   /** Null for a model without a muscle MyoSuite would draw. */
@@ -144,11 +146,19 @@ export class Muscles {
     }
     const k = view.detail === 'light' ? 6 : 12;
     if (this.tubes?.k !== k) this.buildTubes(k);
-    this.tubes!.group.visible = true;
+    this.tubes!.group.visible = this.drawn;
     this.colourTubes();
   }
 
-  /** After each forward: the tendons' colours, and what the next frame's tubes are built from. */
+  /** Hide the tubes with the tendons, as a skin does; shown again, they are built anew. */
+  setDrawn(drawn: boolean): void {
+    this.drawn = drawn;
+    if (!this.tubes || this.view?.style !== 'volumetric') return;
+    this.tubes.group.visible = drawn;
+    this.stale ||= drawn;
+  }
+
+  /** After each forward: the activations, the tendons' colours, and that the tubes are stale. */
   update(data: MjData): void {
     const view = this.view;
     if (!view) return;
@@ -160,33 +170,28 @@ export class Muscles {
       this.activations[i] = adr >= 0 ? act[adr] : ctrl[this.actuators[i]];
     }
     if (view.style === 'paths') this.paintTendons();
-    if (view.style !== 'volumetric') return;
-    this.wrapXpos = copy(data.wrap_xpos, this.wrapXpos);
-    this.wrapObj = copy(data.wrap_obj, this.wrapObj);
-    this.wrapadr = copy(data.ten_wrapadr, this.wrapadr);
-    this.wrapnum = copy(data.ten_wrapnum, this.wrapnum);
-    this.stale = true;
+    if (view.style === 'volumetric') this.stale = true;
   }
 
-  /** Before each render: the tubes, from the last forward `update` saw. */
-  commit(): void {
+  /** Before each render: the tubes, from the paths the last forward left (`snapshotTendons`). */
+  commit(tendons: TendonState): void {
     const view = this.view;
-    if (!this.stale || !this.tubes || view?.style !== 'volumetric') return;
+    if (!this.stale || !this.drawn || !this.tubes || view?.style !== 'volumetric') return;
     this.stale = false;
-    this.buildFrame(this.tubes, view);
+    this.buildFrame(this.tubes, view, tendons);
   }
 
   dispose(): void {
     this.disposeTubes();
   }
 
-  private buildFrame(tubes: TubeMesh, view: MuscleView): void {
+  private buildFrame(tubes: TubeMesh, view: MuscleView, { wrapXpos, wrapObj, wrapadr, wrapnum }: TendonState): void {
     const shapes = (this.shapes ??= this.referenceShapes());
     const positions = tubes.positions.array as Float32Array;
     const normals = tubes.normals.array as Float32Array;
     for (let i = 0; i < this.count; i++) {
       const t = this.tendons[i];
-      muscleTube(this.wrapXpos, this.wrapObj, this.wrapadr[t], this.wrapnum[t], this.branches[i], shapes[i], view.scale, tubes.k, positions, normals, tubes.starts[i]);
+      muscleTube(wrapXpos, wrapObj, wrapadr[t], wrapnum[t], this.branches[i], shapes[i], view.scale, tubes.k, positions, normals, tubes.starts[i]);
     }
     tubes.positions.needsUpdate = true;
     tubes.normals.needsUpdate = true;
@@ -245,7 +250,8 @@ export class Muscles {
     geometry.setAttribute('normal', normals);
     geometry.setAttribute('color', colors);
     geometry.setIndex(new THREE.BufferAttribute(tubeIndices(starts[this.count] / tubeVertices(k), k), 1));
-    const mesh = new THREE.Mesh(geometry, new THREE.MeshPhongMaterial({ vertexColors: true }));
+    // MyoSuite's colours are rgba, read as a geom's are, as the tendons' are.
+    const mesh = new THREE.Mesh(geometry, colorAsRgba(new THREE.MeshPhongMaterial({ vertexColors: true })));
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     // Their bounds move every step; recomputing them would cost more than drawing.
@@ -256,6 +262,7 @@ export class Muscles {
     group.add(mesh);
     this.root.add(group);
     this.tubes = { k, group, mesh, positions, normals, colors, starts };
+    this.stale = true;
   }
 
   private disposeTubes(): void {
@@ -282,9 +289,3 @@ export class Muscles {
   }
 }
 
-/** `source` into `target`, reallocated only when the length changes. */
-function copy<T extends Float64Array | Int32Array>(source: ArrayLike<number>, target: T): T {
-  if (target.length !== source.length) target = new (target.constructor as new (n: number) => T)(source.length);
-  target.set(source);
-  return target;
-}

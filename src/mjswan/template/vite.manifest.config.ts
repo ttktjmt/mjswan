@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import path from 'path';
 
-// Builds `dist/manifest.js` — the `mjswan/manifest` parser as a standalone ESM
+// Builds `dist/manifest.js`, the `mjswan/manifest` parser as a standalone ESM
 // so it can be imported from a CDN (jsDelivr) alongside the engine bundle, e.g.
 // mjswan Cloud: `import('https://cdn.jsdelivr.net/npm/mjswan@<v>/dist/manifest.js')`.
 // The parser is framework-free with only type-level imports, so it bundles to a
@@ -13,7 +13,7 @@ export default defineConfig({
     emptyOutDir: false,
     sourcemap: false,
     lib: {
-      entry: path.resolve(__dirname, 'src/manifest/index.ts'),
+      entry: path.resolve(import.meta.dirname, 'src/manifest/index.ts'),
       formats: ['es'],
       fileName: () => 'manifest.js',
     },

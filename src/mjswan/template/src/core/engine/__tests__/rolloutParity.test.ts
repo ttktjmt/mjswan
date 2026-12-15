@@ -1,5 +1,5 @@
 /**
- * Rollout parity: the whole browser MDP chain against mjlab, over N steps — the only
+ * Rollout parity: the whole browser MDP chain against mjlab, over N steps. It is the only
  * test that runs the pieces composed. Fixture state → real `SlotReader` → real ORT
  * session over the Builder's graph bytes → real `FusedObservation` → group vector, and
  * the same through `TerminationManager` to a verdict.
@@ -8,7 +8,7 @@
  * does not declare, a lane read from the wrong column, `time_out` counted as a
  * termination.
  *
- * **States are replayed, not co-simulated** — mjlab integrates with `mujoco_warp` and the
+ * **States are replayed, not co-simulated**: mjlab integrates with `mujoco_warp` and the
  * browser with MuJoCo's WASM, so a free-running comparison would measure MuJoCo against
  * itself. The fixture carries mjlab's state per step plus its own vector and verdicts at
  * that state.
@@ -76,7 +76,7 @@ async function sessionFor(taskId: string, ref: string): Promise<OnnxSession> {
   );
 }
 
-/** One step's `mjModel`/`mjData` view — mjlab's arrays, so its vector is the answer. */
+/** One step's `mjModel`/`mjData` view: mjlab's arrays, so its vector is the answer. */
 function contextFor(
   task: TaskFixture,
   step: Step,
@@ -170,7 +170,7 @@ function expectClose(actual: ArrayLike<number>, expected: number[], label: strin
 
 const EMPTY_STATE = {} as PolicyState;
 
-describe.each(Object.keys(TASKS))('rollout parity vs mjlab — %s', taskId => {
+describe.each(Object.keys(TASKS))('rollout parity vs mjlab: %s', taskId => {
   const task = TASKS[taskId];
   let current: Step = task.steps[0];
   let runner: PolicyRunner;

@@ -62,7 +62,7 @@ def build_policy() -> onnx.ModelProto:
 
 
 def joint_height(env, *, asset_cfg: SceneEntityCfg = SceneEntityCfg(name="robot")):
-    """Absolute joint position (no default-pose subtraction — a bare box on a
+    """Absolute joint position (no default-pose subtraction: a bare box on a
     slide joint has no meaningful "default" to subtract; the PD policy wants
     the raw height)."""
     asset = env.scene[asset_cfg.name]

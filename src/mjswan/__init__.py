@@ -21,7 +21,7 @@ from .envs.mdp.commands import ui_command, velocity_command
 from .envs.mdp.events import EventBinding, register_event
 from .envs.mdp.observations import ObservationBinding, register_observation
 from .envs.mdp.terminations import TerminationBinding, register_termination
-from .managers.action_manager import ActionBinding, register_action
+from .managers.action_manager import ActionBinding, register_action, register_actuator
 from .managers.command_manager import (
     Button,
     ButtonConfig,
@@ -38,13 +38,22 @@ from .managers.command_manager import (
 )
 from .managers.observation_manager import ObservationGroupCfg, ObservationTermCfg
 from .managers.termination_manager import TerminationTermCfg
-from .mdp import MdpConfig
+from .mdp import MdpConfig, TerminationDefault
 from .mjlab.env import build_single_entity_trace_env
 from .motion import MotionConfig, MotionHandle
 from .policy import PolicyConfig, PolicyHandle
 from .project import ProjectConfig, ProjectHandle
 from .scene import SceneConfig, SceneHandle
-from .skin import SkinConfig, SkinHandle, SpringChain, SpringCollider, ToonShading
+from .skin import (
+    MatchByPosition,
+    ModelledSkinConfig,
+    SkinConfig,
+    SkinHandle,
+    SolidShading,
+    SpringChain,
+    SpringCollider,
+    ToonShading,
+)
 from .splat import SplatConfig, SplatHandle
 from .viewer import MuscleConfig, ViewerConfig
 
@@ -65,12 +74,16 @@ __all__ = [
     "ViewerConfig",
     "MuscleConfig",
     "SkinConfig",
+    "ModelledSkinConfig",
+    "MatchByPosition",
     "SpringChain",
     "SpringCollider",
     "ToonShading",
+    "SolidShading",
     "SplatConfig",
     "PolicyConfig",
     "MdpConfig",
+    "TerminationDefault",
     "MotionConfig",
     # MDP bindings (mjlab-name → browser impl)
     "MdpBinding",
@@ -82,6 +95,7 @@ __all__ = [
     "register_termination",
     "ActionBinding",
     "register_action",
+    "register_actuator",
     # MDP config (mjlab-compatible)
     "ObservationGroupCfg",
     "ObservationTermCfg",
@@ -104,6 +118,6 @@ __all__ = [
     "register_command",
     "ui_command",
     "velocity_command",
-    # ONNX tracing (ADR 0005)
+    # ONNX tracing
     "build_single_entity_trace_env",
 ]

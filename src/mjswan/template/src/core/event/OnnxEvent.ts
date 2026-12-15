@@ -1,7 +1,7 @@
 /**
  * The generic ONNX-backed event handler, symmetric to `OnnxCommand`: every traced event
  * term is a data instantiation of this class. Unlike a command, an event body is a pure
- * function of its constants, `input_slots` and `rand` — no state across frames.
+ * function of its constants, `input_slots` and `rand`, with no state across frames.
  *
  * The graph owns the math; this draws `rand` from the seeded PRNG and applies the
  * outputs to `mjData` (`entityWrite.ts`) or `mjModel` (`modelWrite.ts`). *When* it fires
@@ -81,9 +81,9 @@ export class OnnxEvent {
     return this.inFlight;
   }
 
-  /** Run the graph once and apply its writes. */
-  async fire(context: EventContext): Promise<void> {
-    if (this.inFlight) return;
+  /** Run the graph once and apply its writes; false when a run already in flight drops it. */
+  async fire(context: EventContext): Promise<boolean> {
+    if (this.inFlight) return false;
     this.inFlight = true;
     try {
       const { feeds } = buildFeeds(this.config.input_slots, this.deps.readSlot);
@@ -94,6 +94,7 @@ export class OnnxEvent {
 
       const outputs = await this.deps.session.run(declaredFeeds(this.deps.session, feeds));
       this.applyWrites(context, outputs);
+      return true;
     } finally {
       this.inFlight = false;
     }

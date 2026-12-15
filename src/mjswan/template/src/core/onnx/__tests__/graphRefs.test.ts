@@ -1,18 +1,18 @@
 /**
- * Which traced term graphs a config refers to (ADR 0005 §4).
+ * Which traced term graphs a config refers to.
  *
- * Getting this wrong is quiet: a ref that is missed means no session, which means
- * the manager warns and drops that term — a policy that runs with a hole in its
- * observation vector, or a termination that never fires.
+ * Getting this wrong is quiet: a ref that is missed means no session, so the manager
+ * warns and drops that term, leaving a policy that runs with a hole in its observation
+ * vector, or a termination that never fires.
  */
 import { describe, expect, it } from 'vitest';
 
-import { policyGraphRefs } from '../graphRefs';
+import { actuatorGraphRefs, policyGraphRefs } from '../graphRefs';
 
 describe('policyGraphRefs', () => {
   it('collects refs from observations, terminations, commands and events', () => {
-    // Events are one of the sections because they travel inside the MDP (ADR 0006 §3),
-    // and a native event carries no graph to collect.
+    // Events are one of the sections because they travel inside the MDP, and a native
+    // event carries no graph to collect.
     expect(
       policyGraphRefs({
         onnx: 'policy/walk.onnx',
@@ -48,7 +48,7 @@ describe('policyGraphRefs', () => {
   });
 
   it('de-duplicates a graph two terms share, and sorts', () => {
-    // Observation fusion (ADR 0005 §4) points several terms at one graph.
+    // Observation fusion points several terms at one graph.
     expect(
       policyGraphRefs({
         observations: {
@@ -68,7 +68,7 @@ describe('policyGraphRefs', () => {
   });
 });
 
-describe('policyGraphRefs — fused groups', () => {
+describe('policyGraphRefs: fused groups', () => {
   it('collects a fused group graph, named by `fused` rather than `onnx`', () => {
     // The whole group is one graph, so an `onnx`-only collector delivers no bytes.
     expect(
@@ -96,5 +96,32 @@ describe('policyGraphRefs — fused groups', () => {
         },
       }),
     ).toEqual(['term/terminations.onnx']);
+  });
+});
+
+describe('actuatorGraphRefs', () => {
+  // The engine evaluates these itself; loaded into ONNX Runtime too, each costs a session.
+  const config = {
+    actions: { joint_pos: { type: 'joint_position', process: { onnx: 'mdp/m/action/delta.onnx' } } },
+    actuators: {
+      IdealPdActuator_0: { joints: ['robot/hip'], onnx: 'mdp/m/actuator/IdealPdActuator_0.onnx' },
+      DcMotorActuator_1: { joints: ['robot/knee'], onnx: 'mdp/m/actuator/DcMotorActuator_1.onnx' },
+    },
+  };
+
+  it("collects the actuator laws' graphs alone", () => {
+    expect([...actuatorGraphRefs(config)].sort()).toEqual([
+      'mdp/m/actuator/DcMotorActuator_1.onnx',
+      'mdp/m/actuator/IdealPdActuator_0.onnx',
+    ]);
+    expect(actuatorGraphRefs({ actions: config.actions }).size).toBe(0);
+  });
+
+  it('leaves them among the graphs a policy fetches', () => {
+    expect(policyGraphRefs(config)).toEqual([
+      'mdp/m/action/delta.onnx',
+      'mdp/m/actuator/DcMotorActuator_1.onnx',
+      'mdp/m/actuator/IdealPdActuator_0.onnx',
+    ]);
   });
 });

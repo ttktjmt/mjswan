@@ -482,7 +482,7 @@ export class TrackingCommand implements CommandTerm {
 
   /**
    * mjlab `MotionCommand` state, for traced graphs declaring a `{command: "motion",
-   * field}` slot — in mjlab's frame, element order and units (`env_origins` omitted,
+   * field}` slot, in mjlab's frame, element order and units (`env_origins` omitted,
    * since the browser runs one env at the origin). An unlisted field returns null and
    * its caller holds the previous value.
    *
@@ -573,7 +573,7 @@ export class TrackingCommand implements CommandTerm {
     return out;
   }
 
-  /** `mjData.<source>` rows for the named bodies, flattened — mjlab's `body_link_*_w`. */
+  /** `mjData.<source>` rows for the named bodies, flattened (mjlab's `body_link_*_w`). */
   private robotBodyField(
     source: 'xpos' | 'xquat',
     stride: number,
@@ -848,7 +848,7 @@ export class TrackingCommand implements CommandTerm {
    * Run the traced reference-state-initialization graph, if the build shipped one.
    *
    * mjlab perturbs the reference frame before writing it; this perturbs it after,
-   * reading it back off `asset.data` — same numbers, and the clip stays out of the
+   * reading it back off `asset.data`: same numbers, and the clip stays out of the
    * graph. The `mj_forward` above is what makes that read valid.
    *
    * Fire-and-forget, since `reset()` is sync and ORT is not. A frame of un-jittered

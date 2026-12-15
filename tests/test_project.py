@@ -7,6 +7,7 @@ Tests the "contract" of the builder's hierarchical configuration API:
 
 import contextlib
 import sys
+import warnings
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
@@ -55,7 +56,7 @@ def _install_fake_mjlab(monkeypatch, minimal_spec) -> tuple[list[tuple], _FakeEn
             self.terrain = None
 
     class FakeManagerBasedRlEnv:
-        """Stands in for mjlab's real env: ADR 0005 traces term bodies against a live
+        """Stands in for mjlab's real env: the build traces term bodies against a live
         env, which `mjswan.build.pipeline` builds lazily."""
 
         def __init__(self, env_cfg, device: str):
@@ -84,9 +85,7 @@ def _install_fake_mjlab(monkeypatch, minimal_spec) -> tuple[list[tuple], _FakeEn
     return calls, registry_env_cfg
 
 
-# ===========================================================================
-# License files (ADR 0007 §2): detection and the known-assets table
-# ===========================================================================
+# License files: detection and the known-assets table
 class TestSceneAttributions:
     def test_a_license_beside_the_model_is_detected_at_add_scene(
         self, tmp_path, minimal_spec
@@ -180,9 +179,6 @@ class TestSceneAttributions:
         assert scene._config.attributions == []
 
 
-# ===========================================================================
-# SceneConfig — scene_filename property
-# ===========================================================================
 class TestSceneConfig:
     def test_scene_filename_is_mjz_when_spec_provided(self, minimal_spec):
         cfg = SceneConfig(name="Test", spec=minimal_spec)
@@ -198,9 +194,6 @@ class TestSceneConfig:
         assert cfg.scene_filename == "scene.mjz"
 
 
-# ===========================================================================
-# ProjectHandle — add_scene validation and return type
-# ===========================================================================
 class TestProjectHandle:
     def test_add_scene_with_neither_raises(self):
         project = Builder().add_project(name="P")
@@ -221,6 +214,22 @@ class TestProjectHandle:
         project = Builder().add_project(name="P")
         scene = project.add_scene(name="S", spec=minimal_spec)
         assert isinstance(scene, mjswan.SceneHandle)
+
+    def test_add_scene_refuses_a_file_outside_asset_root(self, tmp_path: Path):
+        spec = TestProjectHandle._entity_beside_its_meshes(tmp_path / "robot")
+        project = Builder().add_project(name="P")
+
+        with pytest.raises(ValueError, match="outside asset_root"):
+            project.add_scene(
+                name="S", spec=spec, asset_root=tmp_path / "robot" / "xmls"
+            )
+        scene = project.add_scene(name="S", spec=spec, asset_root=tmp_path / "robot")
+        assert scene._config.asset_roots == (str((tmp_path / "robot").resolve()),)
+
+    def test_asset_root_applies_to_a_spec(self, minimal_model, tmp_path: Path):
+        project = Builder().add_project(name="P")
+        with pytest.raises(ValueError, match="applies to a spec"):
+            project.add_scene(name="S", model=minimal_model, asset_root=tmp_path)
 
     def test_add_scene_appended_to_project_scenes(self, minimal_model):
         builder = Builder()
@@ -267,7 +276,7 @@ class TestProjectHandle:
                 "prop": FakeCfg(prop_spec),
             }
 
-        def fake_collect_spec_assets(spec):
+        def fake_collect_spec_assets(spec, roots=None):
             return {f"{spec.modelname}.bin": spec.modelname.encode()}
 
         monkeypatch.setattr(
@@ -275,13 +284,156 @@ class TestProjectHandle:
             fake_collect_spec_assets,
         )
 
-        assets = _collect_mjlab_scene_assets(FakeSceneCfg())
+        assets, outside = _collect_mjlab_scene_assets(FakeSceneCfg())
 
+        assert outside == []
         assert assets == {
             "terrain.bin": b"terrain",
             "robot.bin": b"robot",
             "prop.bin": b"prop",
         }
+
+    def test_collect_mjlab_scene_assets_leaves_out_a_path_entities_disagree_on(
+        self, tmp_path: Path
+    ):
+        tetra = "v 0 0 0\nv {s} 0 0\nv 0 {s} 0\nv 0 0 {s}\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n"
+
+        def entity(name: str, size: float) -> Path:
+            (tmp_path / name / "meshes").mkdir(parents=True)
+            (tmp_path / name / "meshes" / "bone.obj").write_text(tetra.format(s=size))
+            (tmp_path / name / "meshes" / "shared.obj").write_text(tetra.format(s=1))
+            xml = tmp_path / name / f"{name}.xml"
+            xml.write_text(
+                '<mujoco><compiler meshdir="meshes"/><asset>'
+                '<mesh name="bone" file="bone.obj"/><mesh name="shared" file="shared.obj"/>'
+                '</asset><worldbody><body name="b"><geom type="mesh" mesh="bone"/>'
+                '<geom type="mesh" mesh="shared"/></body></worldbody></mujoco>'
+            )
+            return xml
+
+        class FakeCfg:
+            def __init__(self, xml: Path):
+                self._xml = xml
+
+            def spec_fn(self):
+                return mujoco.MjSpec.from_file(str(self._xml))
+
+        class FakeSceneCfg:
+            entities = {
+                "left": FakeCfg(entity("left", 0.1)),
+                "right": FakeCfg(entity("right", 0.3)),
+            }
+
+        scene = mujoco.MjSpec()
+        for name, cfg in FakeSceneCfg.entities.items():
+            scene.attach(
+                cfg.spec_fn(), prefix=f"{name}/", frame=scene.worldbody.add_frame()
+            )
+        reference = scene.compile()
+
+        assets, outside = _collect_mjlab_scene_assets(FakeSceneCfg())
+        scene.assets.update(assets)
+        model = scene.compile()
+
+        def extent(m: mujoco.MjModel, name: str) -> float:
+            i = m.mesh(name).id
+            start = m.mesh_vertadr[i]
+            return float(m.mesh_vert[start : start + m.mesh_vertnum[i]].max())
+
+        assert set(assets) == {"meshes/shared.obj"}
+        assert outside == []
+        for name in ("left/bone", "right/bone"):
+            assert extent(model, name) == pytest.approx(extent(reference, name))
+        assert extent(model, "right/bone") > 2 * extent(model, "left/bone")
+
+    @staticmethod
+    def _entity_beside_its_meshes(root: Path) -> mujoco.MjSpec:
+        """An entity in ``xmls/`` whose mesh sits in a sibling ``meshes/``."""
+        tetra = (
+            "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n"
+        )
+        (root / "meshes").mkdir(parents=True)
+        (root / "meshes" / "bone.obj").write_text(tetra)
+        (root / "xmls").mkdir()
+        (root / "xmls" / "arm.xml").write_text(
+            '<mujoco><compiler meshdir="../meshes"/>'
+            '<asset><mesh name="bone" file="bone.obj"/></asset>'
+            '<worldbody><body><geom type="mesh" mesh="bone"/></body></worldbody>'
+            "</mujoco>"
+        )
+        return mujoco.MjSpec.from_file(str(root / "xmls" / "arm.xml"))
+
+    def test_collect_mjlab_scene_assets_lists_entity_files_outside_their_folder(
+        self, tmp_path: Path
+    ):
+        spec = self._entity_beside_its_meshes(tmp_path / "robot")
+
+        class FakeSceneCfg:
+            terrain = None
+            entities = {"robot": SimpleNamespace(spec_fn=lambda: spec)}
+
+        assets, outside = _collect_mjlab_scene_assets(FakeSceneCfg())
+
+        assert set(assets) == {"meshes/bone.obj"}
+        assert outside == [str(tmp_path / "robot" / "meshes" / "bone.obj")]
+
+    def test_collect_mjlab_scene_assets_counts_a_scene_file_against_every_entity(
+        self, tmp_path: Path
+    ):
+        """An entity file named by absolute path is inside the entity's folder; only one
+        the scene attached from elsewhere counts."""
+        tetra = (
+            "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n"
+        )
+        (tmp_path / "robot").mkdir()
+        (tmp_path / "robot" / "bone.obj").write_text(tetra)
+        (tmp_path / "robot" / "robot.xml").write_text(
+            '<mujoco><asset><mesh name="bone" file="bone.obj"/></asset>'
+            '<worldbody><body name="b"><geom type="mesh" mesh="bone"/></body></worldbody>'
+            "</mujoco>"
+        )
+        (tmp_path / "table.obj").write_text(tetra)
+        (tmp_path / "scene").mkdir()
+        (tmp_path / "scene" / "scene.xml").write_text("<mujoco/>")
+
+        def robot() -> mujoco.MjSpec:
+            spec = mujoco.MjSpec.from_file(str(tmp_path / "robot" / "robot.xml"))
+            for mesh in spec.meshes:
+                mesh.file = str(tmp_path / "robot" / mesh.file)
+            return spec
+
+        composed = mujoco.MjSpec.from_file(str(tmp_path / "scene" / "scene.xml"))
+        composed.attach(robot(), prefix="robot/", frame=composed.worldbody.add_frame())
+        composed.add_mesh(name="table", file=str(tmp_path / "table.obj"))
+
+        class FakeSceneCfg:
+            terrain = None
+            entities = {"robot": SimpleNamespace(spec_fn=robot)}
+
+        _, outside = _collect_mjlab_scene_assets(FakeSceneCfg(), None, composed)
+
+        assert outside == [str(tmp_path / "table.obj")]
+
+    def test_collect_mjlab_scene_assets_keeps_entities_to_asset_root(
+        self, tmp_path: Path
+    ):
+        from mjswan.build.mjz import asset_roots
+
+        spec = self._entity_beside_its_meshes(tmp_path / "robot")
+
+        class FakeSceneCfg:
+            terrain = None
+            entities = {"robot": SimpleNamespace(spec_fn=lambda: spec)}
+
+        with pytest.raises(ValueError, match="outside asset_root"):
+            _collect_mjlab_scene_assets(
+                FakeSceneCfg(), asset_roots(tmp_path / "robot" / "xmls")
+            )
+        assets, outside = _collect_mjlab_scene_assets(
+            FakeSceneCfg(), asset_roots(tmp_path / "robot")
+        )
+        assert set(assets) == {"meshes/bone.obj"}
+        assert outside == []
 
     def test_add_scene_mjlab_passes_play_flag_to_load_env_cfg(
         self, monkeypatch, minimal_spec
@@ -370,7 +522,7 @@ class TestProjectHandle:
 
     def test_add_scene_mjlab_uses_supplied_env_cfg(self, monkeypatch, minimal_spec):
         """Tracking tasks register with `commands["motion"].motion_file = ""`, so the
-        caller has to hand in a cfg with the clip path already filled in — loading the
+        caller has to hand in a cfg with the clip path already filled in. Loading the
         task fresh here would build the tracing env against the empty path."""
         calls, _ = _install_fake_mjlab(monkeypatch, minimal_spec)
         caller_env_cfg = _FakeEnvCfg()
@@ -384,9 +536,6 @@ class TestProjectHandle:
         assert caller_env_cfg.scene.num_envs == 1
 
 
-# ===========================================================================
-# SceneHandle — add_policy, set_metadata
-# ===========================================================================
 class TestSceneHandle:
     def test_add_policy_appends_to_scene_policies(self, minimal_model, minimal_onnx):
         builder = Builder()
@@ -416,9 +565,6 @@ class TestSceneHandle:
         assert cfg.metadata["author"] == "tester"
 
 
-# ===========================================================================
-# PolicyHandle — commands=, set_metadata
-# ===========================================================================
 class TestPolicyHandle:
     def _make_scene(self, minimal_model):
         builder = Builder()
@@ -566,7 +712,7 @@ class TestPolicyHandle:
 
         `add_policy_wandb` scans `commands` for the tracking term to know which clip to
         fetch. It used to scan the parameter, which is `None` once the scene's env config
-        supplies the commands — so a tracking scene silently got no motion, and the
+        supplies the commands, so a tracking scene silently got no motion, and the
         browser's `TrackingCommand` then had nothing to answer `anchor_pos_w` /
         `anchor_quat_w` with. That surfaces only at playback, as a policy that never moves.
         """
@@ -618,7 +764,7 @@ class TestPolicyHandle:
         would silently stop the clip being found, a failure that shows only at playback.
         """
         pytest.importorskip("mjlab")
-        import mjlab.tasks  # noqa: F401 — populates the registry
+        import mjlab.tasks  # noqa: F401 (populates the registry)
         from mjlab.tasks.registry import load_env_cfg
 
         from mjswan import source
@@ -717,9 +863,6 @@ class TestPolicyHandle:
         assert handles[0]._config.extras == extras
 
 
-# ===========================================================================
-# SceneHandle — deriving a policy's term sets from the scene's mjlab env config
-# ===========================================================================
 class _MdpEnvCfg:
     """An mjlab env config carrying the four term sets, plus its control rate.
 
@@ -765,7 +908,7 @@ class TestPolicyTermsDerivedFromEnvCfg:
 
         cfg = scene.add_policy(name="Policy", policy=minimal_onnx)._config
 
-        # The actor group under the default slot; critic dropped (ADR 0006 §5).
+        # The actor group under the default slot; critic dropped.
         assert cfg.observations is not None
         assert list(cfg.observations) == ["actor"]
         assert cfg.observations["actor"] is env_cfg.observations["actor"]
@@ -828,9 +971,9 @@ class TestPolicyTermsDerivedFromEnvCfg:
     def test_a_per_policy_env_cfg_at_a_different_rate_is_refused(
         self, minimal_model, minimal_onnx
     ):
-        # control_dt is per scene — the runtime derives its substep count and every timer
-        # from one value — so honouring this quietly would run the policy at a rate it was
-        # not trained for, which is exactly what raises no error at playback.
+        # control_dt is per scene: the runtime derives its substep count and every timer
+        # from one value, so honouring this quietly would run the policy at a rate it
+        # was not trained for, which is exactly what raises no error at playback.
         scene = _mjlab_scene(minimal_model, _MdpEnvCfg(), control_dt=0.02)
         slower = _MdpEnvCfg(timestep=0.01, decimation=5)  # 0.05 s
 
@@ -857,7 +1000,7 @@ class TestPolicyTermsDerivedFromEnvCfg:
         assert inherited._config.mdp.episode_length_s is None
 
     @pytest.mark.mjlab
-    def test_an_actuator_curve_the_browser_does_not_run_warns(
+    def test_a_dc_motor_is_traced_for_the_policys_mdp(
         self, minimal_model, minimal_onnx
     ):
         actuator = pytest.importorskip("mjlab.actuator")
@@ -879,10 +1022,15 @@ class TestPolicyTermsDerivedFromEnvCfg:
         )
         scene = _mjlab_scene(minimal_model, env_cfg)
 
-        with pytest.warns(RuntimeWarning, match="saturation_effort=30.0"):
-            scene.add_policy(
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", RuntimeWarning)
+            cfg = scene.add_policy(
                 name="Policy", policy=minimal_onnx, policy_joint_names=["robot/hip"]
-            )
+            )._config
+
+        # Its law, torque-speed curve included, is traced at build time.
+        assert cfg.mdp._actuators == (("robot", motor),)
+        assert not hasattr((cfg.actions or {})["joint_pos"], "saturation_effort")
 
 
 def _fake_checkpoints(*names: str):
@@ -947,13 +1095,13 @@ class TestLatestCheckpointIsTheDefault:
 class TestExportEnvBecomesTheTraceEnv:
     """One `ManagerBasedRlEnv` per scene, not two.
 
-    Converting `.pt` checkpoints builds an env, and so did term tracing at build time —
+    Converting `.pt` checkpoints builds an env, and so did term tracing at build time:
     the same config twice, so mjlab printed its MDP tables twice per scene and the build
     paid for a second env. The export env is kept instead, which also means terms trace
     against exactly the env the ONNX was exported against.
 
     The conversion is deferred to `Builder.build`, so each test drives it as the build
-    loop does — `add_policy_wandb` alone leaves nothing to assert on.
+    loop does: `add_policy_wandb` alone leaves nothing to assert on.
     """
 
     @staticmethod

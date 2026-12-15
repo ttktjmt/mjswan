@@ -11,20 +11,23 @@ if TYPE_CHECKING:
 
 @dataclass
 class SplatConfig:
-    """Configuration for a Gaussian Splat scene background."""
+    """Configuration for a Gaussian Splat scene background.
+
+    What [SceneHandle.add_splat][] builds from its arguments.
+    """
 
     name: str
-    """Display name shown in the viewer control panel."""
+    """Display name shown in the viewer's splat selector."""
 
     source: str | None = None
-    """Local path to a .spz splat file to bundle into the app (recommended).
-    The file is copied into the built application during :meth:`Builder.build`.
-    Mutually exclusive with ``url``."""
+    """Local path to a ``.spz`` splat file to bundle into the app (recommended), copied
+    into the built application during [Builder.build][]. Mutually exclusive with
+    ``url``."""
 
     url: str | None = None
-    """URL to an external .spz splat file (alternative to ``source``).
-    The file is not bundled; the browser fetches it at runtime.
-    Mutually exclusive with ``source``."""
+    """URL to an external ``.spz`` splat file (alternative to ``source``). The file
+    is not bundled: the browser fetches it at runtime, and it cannot be published to
+    mjswan Cloud. Mutually exclusive with ``source``."""
 
     scale: float = 1.0
     """Metric scale factor (converts splat units to meters)."""
@@ -36,7 +39,8 @@ class SplatConfig:
     """Y-axis position offset (in scaled splat units)."""
 
     z_offset: float = 0.0
-    """Z-axis position offset (vertical). Use ``ground_plane_offset`` from capture metadata if available."""
+    """Z-axis position offset (vertical). Use ``ground_plane_offset`` from capture
+    metadata if available."""
 
     roll: float = 0.0
     """Roll rotation in degrees applied on top of the COLMAP→Three.js base rotation."""
@@ -48,14 +52,15 @@ class SplatConfig:
     """Yaw rotation in degrees applied on top of the COLMAP→Three.js base rotation."""
 
     collider_url: str | None = None
-    """Optional URL or local path to a .glb collider mesh."""
+    """Optional URL or local path to a ``.glb`` collider mesh. A URL cannot be
+    published to mjswan Cloud."""
 
     control: bool = False
-    """Show scale and offset controls in the viewer control panel."""
+    """Show live scale, offset and rotation controls in the viewer control panel."""
 
     id: str = ""
     """Sanitized name, unique within the scene; the ``.spz`` file's stem. Assigned by
-    :meth:`~mjswan.scene.SceneHandle.add_splat`; defaults to ``name2id(name)``."""
+    [SceneHandle.add_splat][]; left empty, it is ``name2id(name)``."""
 
     def __post_init__(self) -> None:
         if not self.id:
@@ -94,16 +99,18 @@ class SplatConfig:
 class SplatHandle:
     """Handle for configuring a Gaussian Splat scene background.
 
-    This class provides a fluent API for configuring a splat after it has been
-    added to a scene, mirroring the pattern used by PolicyHandle.
+    Returned by [SceneHandle.add_splat][] and [SceneHandle.add_splat_hf][]. Its
+    properties read the splat's settings back.
 
-    Example:
-        scene.add_splat(
-            "Outdoor",
-            source="background.spz",
-            scale=1.35,
-            z_offset=1.0,
-        )
+    Args:
+        splat_config: The splat's configuration, which the handle edits in place.
+        scene: The [SceneHandle][] of the scene the splat belongs to.
+
+    Examples:
+        ```python
+        splat = scene.add_splat("Outdoor", source="background.spz", scale=1.35)
+        splat.set_metadata("captured", "2026-05-01")
+        ```
     """
 
     def __init__(self, splat_config: SplatConfig, scene: SceneHandle) -> None:
@@ -112,12 +119,12 @@ class SplatHandle:
 
     @property
     def source(self) -> str | None:
-        """Local path to the .spz splat file (bundled into the app)."""
+        """Local path to the bundled ``.spz`` file, or ``None`` if ``url`` was used."""
         return self._config.source
 
     @property
     def url(self) -> str | None:
-        """URL to an external .spz splat file."""
+        """URL to an external ``.spz`` file, or ``None`` if ``source`` was used."""
         return self._config.url
 
     @property

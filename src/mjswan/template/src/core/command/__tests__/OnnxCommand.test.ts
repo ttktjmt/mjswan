@@ -1,6 +1,6 @@
 /**
  * The parity harness validates the graph's math Python-side; what is tested here is the
- * native half — the resample timer, state threading, seeded `rand`, the UI override,
+ * native half: the resample timer, state threading, seeded `rand`, the UI override,
  * the `entity_write` hand-off, and the never-block-never-queue boundary.
  *
  * The ONNX session is a fake, so these run headless with no ORT.
@@ -40,7 +40,7 @@ class FakeSession implements OnnxSession {
 
   run(feeds: Record<string, OnnxTensorLike>): Promise<Record<string, OnnxTensorLike>> {
     const index = this.calls.length;
-    // Snapshot feed data — the handler reuses tensors across frames.
+    // Snapshot feed data: the handler reuses tensors across frames.
     this.calls.push(
       Object.fromEntries(
         Object.entries(feeds).map(([k, v]) => [
@@ -116,7 +116,7 @@ describe('OnnxCommand: state threading and command output', () => {
     expect(session.calls[0].prev_vel_command_b.dims).toEqual([1, 3]);
   });
 
-  it('seeds state from the declared init (ADR 0005 §3)', async () => {
+  it('seeds state from the declared init', async () => {
     // A term whose first resample skips a field starts where the build found it.
     const session = new FakeSession(() => velocityOutputs(0, 0, 0));
     const cmd = new OnnxCommand(
@@ -195,7 +195,7 @@ describe('OnnxCommand: state threading and command output', () => {
   });
 });
 
-describe('OnnxCommand: resample timer (scalar, ADR §5)', () => {
+describe('OnnxCommand: resample timer (scalar)', () => {
   it('resamples on the first frame, then not until the timer expires', async () => {
     const session = new FakeSession(() => velocityOutputs(0, 0, 0));
     const cmd = new OnnxCommand(
@@ -289,7 +289,7 @@ describe('OnnxCommand: resample timer (scalar, ADR §5)', () => {
   });
 });
 
-describe('OnnxCommand: seeded rand (ADR §2)', () => {
+describe('OnnxCommand: seeded rand', () => {
   it('feeds rand_dim draws from the orchestrator PRNG', async () => {
     const session = new FakeSession(() => velocityOutputs(0, 0, 0));
     const cmd = new OnnxCommand('twist', VELOCITY_CFG, null, {
@@ -347,7 +347,7 @@ describe('OnnxCommand: seeded rand (ADR §2)', () => {
   });
 });
 
-describe('OnnxCommand: UI override (mjlab play parity, §3a)', () => {
+describe('OnnxCommand: UI override (mjlab play parity)', () => {
   const UI_CFG: OnnxCommandConfig = {
     ...VELOCITY_CFG,
     ui: {
@@ -423,7 +423,7 @@ describe('OnnxCommand: UI override (mjlab play parity, §3a)', () => {
   });
 });
 
-describe('OnnxCommand: entity_write hand-off (§3b)', () => {
+describe('OnnxCommand: entity_write hand-off', () => {
   function fakeModelData(): { mjModel: MjModel; mjData: MjData } {
     const mjModel = {
       njnt: 1,
@@ -546,11 +546,11 @@ describe('OnnxCommand: entity_write hand-off (§3b)', () => {
       { session, rng: new SeededRng(1) },
     );
     await cmd.step(true);
-    expect(mjData.qpos[0]).toBe(0); // untouched — no write value supplied
+    expect(mjData.qpos[0]).toBe(0); // untouched: no write value supplied
   });
 });
 
-describe('OnnxCommand: debug-vis marker (generic — replaces LiftingCommand.ts)', () => {
+describe('OnnxCommand: debug-vis marker (generic, replaces LiftingCommand.ts)', () => {
   const LIFT_VIZ_CFG: OnnxCommandConfig = {
     name: 'OnnxCommand',
     onnx: 'command/lift_height.onnx',

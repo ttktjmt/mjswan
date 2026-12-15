@@ -2,7 +2,7 @@
 
 Layer: L1 (a fake sensor; the runtime half is `core/onnx/__tests__/contact.test.ts`).
 
-Only the layout travels — which sensor windows make up a field, in which order, how many
+Only the layout travels: which sensor windows make up a field, in which order, how many
 slots each packs, how deep the history goes. Get it wrong and the runtime reads real
 numbers in the wrong order, which nothing in the browser would catch.
 """

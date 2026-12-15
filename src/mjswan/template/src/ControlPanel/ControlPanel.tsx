@@ -29,9 +29,11 @@ import { MJSWAN_VERSION, GITHUB_CONTRIBUTORS, type Contributor } from '../Versio
 import { aboutButton } from './ControlPanel.css';
 import { CreditsPanel, type SceneCredits } from './CreditsPanel';
 import FloatingPanel from './FloatingPanel';
+import { MdpSection, type MdpHandlers } from './MdpSection';
 import { LabeledInput } from './LabeledInput';
 import { CommandSection } from './CommandSection';
 import { CameraFeedsSection } from './CameraFeedsSection';
+import { GraphicsSection } from './GraphicsSection';
 import { InteractionSection } from './InteractionSection';
 import { WebXrSection } from './WebXrSection';
 import { SliderRow } from './SliderRow';
@@ -44,7 +46,11 @@ import type {
   CameraFeedDescriptor,
   DebugVisDescriptor,
   EventDescriptor,
+  GraphicsAvailable,
+  GraphicsInput,
+  GraphicsSettings,
   HandTrackingDescriptor,
+  MdpState,
   InteractionModeDescriptor,
   InteractionModeId,
   MuscleView,
@@ -128,12 +134,11 @@ interface ControlPanelProps {
   onCommandChange: (id: string, value: number) => void;
   /** Press a button command (engine.commands.trigger). */
   onCommandTrigger?: (id: string) => void;
-  /** Event terms the operator can drive: manual buttons, interval schedules. */
+  /** Event controls, read only for the manual terms a `disabled_when` schedule holds off. */
   events?: EventDescriptor[];
-  /** Fire a `mode="manual"` event term (engine.events.fire). */
-  onEventFire?: (name: string) => void;
-  /** Start or stop a `mode="interval"` term's schedule (engine.events.setArmed). */
-  onEventArmedChange?: (name: string, armed: boolean) => void;
+  /** The MDP's terminations and events (engine.state.mdp). */
+  mdp?: MdpState;
+  mdpHandlers?: MdpHandlers;
   /** Drawings to toggle: command terms, raycast sensors, reward terms. */
   debugVis?: DebugVisDescriptor[];
   /** Show or hide one drawing (engine.debugVis.set). */
@@ -154,6 +159,15 @@ interface ControlPanelProps {
   camera?: { tracking: boolean; fovy: number };
   onCameraTrackingChange?: (enabled: boolean) => void;
   onCameraFovyChange?: (fovy: number) => void;
+  /** engine state's `graphics`, and the scene's own, which Reset returns to. */
+  graphics?: GraphicsSettings;
+  sceneGraphics?: GraphicsSettings;
+  /** engine state's `graphicsAvailable`. */
+  graphicsAvailable?: GraphicsAvailable;
+  /** engine.graphics.set. */
+  onGraphicsChange?: (input: GraphicsInput) => void;
+  /** engine.graphics.reset. */
+  onGraphicsReset?: () => void;
   /** Reset the simulation (engine.reset). */
   onReset?: () => void;
   /** Pointer modes the viewer offers, as the engine reports them. */
@@ -197,7 +211,7 @@ function formatGroupName(groupName: string): string {
     .join(' ');
 }
 
-/** One command's slider, preceded by its "Max" companion — the order mjlab declares. */
+/** One command's slider, preceded by its "Max" companion, in the order mjlab declares. */
 function SliderControl({
   command,
   value,
@@ -214,7 +228,7 @@ function SliderControl({
   const dependencyDisabled = command.enabledWhen !== undefined && (enabledWhenValue ?? 0) < 0.5;
   const isDisabled = disabled || dependencyDisabled;
 
-  // A companion "Max <label>" slider, when the build asked for one (brief §3a).
+  // A companion "Max <label>" slider, when the build asked for one.
   // Presentational only: it rescales how far *this* slider can be dragged and is
   // never sent to the engine, matching mjlab's play GUI. Symmetric around zero.
   const range = command.adjustableRange;
@@ -318,8 +332,8 @@ function ControlPanel(props: ControlPanelProps) {
     onCommandChange,
     onCommandTrigger,
     events = [],
-    onEventFire,
-    onEventArmedChange,
+    mdp,
+    mdpHandlers,
     debugVis = [],
     onDebugVisChange,
     debugVisEnabled = true,
@@ -331,6 +345,11 @@ function ControlPanel(props: ControlPanelProps) {
     camera,
     onCameraTrackingChange,
     onCameraFovyChange,
+    graphics,
+    sceneGraphics,
+    graphicsAvailable,
+    onGraphicsChange,
+    onGraphicsReset,
     onReset,
     interactions = [],
     interactionMode = 'pull',
@@ -674,7 +693,7 @@ function ControlPanel(props: ControlPanelProps) {
             </LabeledInput>
           )}
 
-          {/* Splat controls — when splat.control === true and splat is selected, or a custom URL splat is active */}
+          {/* Splat controls: when splat.control === true and splat is selected, or a custom URL splat is active */}
           {((splatConfig?.control && splatValue !== null) || customSplatActive) && onCalibrateSplat && (
             <SplatSection
               scale={splatConfig?.scale ?? 1.0}
@@ -860,43 +879,6 @@ function ControlPanel(props: ControlPanelProps) {
             </CommandSection>
           )}
 
-          {/* Events: a button fires one, a checkbox lets its schedule run — scene-level,
-              so no policy has to be loaded for either. */}
-          {events.length > 0 && (
-            <CommandSection label="Events" expandByDefault={true}>
-              {events
-                .filter((event) => event.kind === 'manual')
-                .map((event) => (
-                  <Box key={event.name} px="xs" pb="0.5em">
-                    <Button
-                      size="sm"
-                      fullWidth
-                      style={{ height: '2em' }}
-                      onClick={() => onEventFire?.(event.name)}
-                      disabled={!onEventFire || !event.armed}
-                    >
-                      {event.label}
-                    </Button>
-                  </Box>
-                ))}
-              {events
-                .filter((event) => event.kind === 'interval')
-                .map((event) => (
-                  <LabeledInput key={event.name} id={`event:${event.name}`} label={event.label}>
-                    <Checkbox
-                      id={`event:${event.name}`}
-                      checked={event.armed}
-                      onChange={(changed) =>
-                        onEventArmedChange?.(event.name, changed.currentTarget.checked)
-                      }
-                      disabled={!onEventArmedChange}
-                      size="xs"
-                    />
-                  </LabeledInput>
-                ))}
-            </CommandSection>
-          )}
-
           {/* mjlab's Scene section, as the build recorded its declaration. */}
           {viewerGui && viewerGui.length > 0 && (
             <ViewerGuiSection
@@ -913,6 +895,24 @@ function ControlPanel(props: ControlPanelProps) {
               feeds={cameraFeeds}
               onAttach={onCameraFeedAttach}
               onFrustumChange={onCameraFrustumChange}
+            />
+          )}
+
+          {mdp && mdpHandlers && (
+            <MdpSection
+              mdp={mdp}
+              gated={new Set(events.filter((e) => e.kind === 'manual' && !e.armed).map((e) => e.name))}
+              handlers={mdpHandlers}
+            />
+          )}
+
+          {graphics && sceneGraphics && onGraphicsChange && onGraphicsReset && (
+            <GraphicsSection
+              graphics={graphics}
+              sceneGraphics={sceneGraphics}
+              available={graphicsAvailable}
+              onChange={onGraphicsChange}
+              onReset={onGraphicsReset}
             />
           )}
 

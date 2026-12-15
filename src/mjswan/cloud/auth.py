@@ -5,8 +5,7 @@ never holds a long-lived secret: it drives the same Supabase GitHub OAuth the
 web app uses, captures the resulting session on a transient ``127.0.0.1``
 listener, and persists the ``access_token`` + ``refresh_token`` locally. Because
 Supabase access tokens are short-lived (~1h) and the refresh token rotates on
-use, subsequent commands refresh the access token transparently. See
-mjswan-cloud ADR 0001 §6.1.
+use, subsequent commands refresh the access token transparently.
 
 The flow (PKCE):
 
@@ -22,7 +21,7 @@ The flow (PKCE):
 
 The Supabase **publishable key** is public (published with the web app), so it
 is embedded here; no secret is exposed. The loopback ``redirect_to`` must be in
-the Supabase project's Redirect URLs allowlist (mjswan-cloud ADR 0006).
+the Supabase project's Redirect URLs allowlist.
 """
 
 from __future__ import annotations
@@ -43,9 +42,13 @@ from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from .transport import USER_AGENT
-
-# ── Supabase configuration (public; overridable via env) ──────────────────────
+from .transport import (
+    REDIRECT_CODES,
+    USER_AGENT,
+    open_url,
+    refused_redirect,
+    require_token_safe,
+)
 
 #: Supabase project URL
 DEFAULT_SUPABASE_URL: str = "https://rrjgpdagemlmncaugwlx.supabase.co"
@@ -70,7 +73,10 @@ LOGIN_TIMEOUT_SECONDS: int = 300
 
 
 def supabase_url() -> str:
-    return os.environ.get(SUPABASE_URL_ENV_VAR, DEFAULT_SUPABASE_URL).rstrip("/")
+    url = os.environ.get(SUPABASE_URL_ENV_VAR, DEFAULT_SUPABASE_URL).rstrip("/")
+    return require_token_safe(
+        url, f"The Supabase URL (${SUPABASE_URL_ENV_VAR})", AuthError
+    )
 
 
 def supabase_publishable_key() -> str:
@@ -94,9 +100,6 @@ def _loopback_port() -> int:
 
 class AuthError(Exception):
     """Raised when login, refresh, or credential I/O fails."""
-
-
-# ── Credential storage ─────────────────────────────────────────────────────────
 
 
 def credentials_path() -> Path:
@@ -218,9 +221,6 @@ def clear_credentials() -> bool:
     return False
 
 
-# ── HTTP transport (injectable so tests need no network) ──────────────────────
-
-
 @dataclass
 class _Response:
     status: int
@@ -254,9 +254,11 @@ class AuthTransport:
     @staticmethod
     def _send(req: urllib.request.Request) -> _Response:
         try:
-            with urllib.request.urlopen(req) as resp:  # noqa: S310 (trusted base)
+            with open_url(req) as resp:
                 return _Response(status=resp.status, body=resp.read())
         except urllib.error.HTTPError as exc:
+            if exc.code in REDIRECT_CODES:
+                raise AuthError(refused_redirect(req, exc)) from None
             return _Response(status=exc.code, body=exc.read())
         except urllib.error.URLError as exc:
             raise AuthError(f"Network error contacting Supabase: {exc.reason}")
@@ -287,9 +289,6 @@ def _token_request(
     return Credentials.from_token_response(resp.json())
 
 
-# ── PKCE helpers ───────────────────────────────────────────────────────────────
-
-
 def _b64url(raw: bytes) -> str:
     return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
 
@@ -313,9 +312,6 @@ def authorize_url(code_challenge: str, redirect_to: str) -> str:
     return f"{supabase_url()}/auth/v1/authorize?{query}"
 
 
-# ── Token refresh / resolution ─────────────────────────────────────────────────
-
-
 def refresh_credentials(
     creds: Credentials, transport: AuthTransport | None = None
 ) -> Credentials:
@@ -331,7 +327,7 @@ def refresh_credentials(
 def current_access_token(transport: AuthTransport | None = None) -> str | None:
     """Return a valid stored access token, refreshing if near expiry.
 
-    Returns ``None`` if the user is not logged in. Raises :class:`AuthError`
+    Returns ``None`` if the user is not logged in. Raises ``AuthError``
     only if a refresh attempt fails.
     """
     creds = load_credentials()
@@ -340,9 +336,6 @@ def current_access_token(transport: AuthTransport | None = None) -> str | None:
     if creds.is_expired():
         creds = refresh_credentials(creds, transport)
     return creds.access_token
-
-
-# ── Identity (whoami) ───────────────────────────────────────────────────────────
 
 
 @dataclass
@@ -355,7 +348,7 @@ class Identity:
 def fetch_identity(transport: AuthTransport | None = None) -> Identity | None:
     """Fetch the signed-in user from Supabase, refreshing the token if needed.
 
-    Returns ``None`` if not logged in. Raises :class:`AuthError` if the session
+    Returns ``None`` if not logged in. Raises ``AuthError`` if the session
     is no longer valid (so ``whoami`` can report a stale login).
     """
     transport = transport or AuthTransport()
@@ -382,9 +375,7 @@ def fetch_identity(transport: AuthTransport | None = None) -> Identity | None:
     )
 
 
-# ── The interactive login flow ──────────────────────────────────────────────────
-
-
+# The interactive login flow
 @dataclass
 class _CallbackResult:
     code: str | None = None
@@ -408,7 +399,7 @@ class _CallbackHandler(BaseHTTPRequestHandler):
         result.error = params.get("error_description", params.get("error", [None]))[0]
         ok = result.code is not None and result.error is None
         message = (
-            "Login successful — you can close this tab and return to the terminal."
+            "Login successful. You can close this tab and return to the terminal."
             if ok
             else f"Login failed: {html.escape(result.error or 'no authorization code returned')}."
         )
@@ -441,7 +432,7 @@ def login(
         on_progress: Optional callback invoked with human-readable status lines.
 
     Returns:
-        The persisted :class:`Credentials`.
+        The persisted ``Credentials``.
 
     Raises:
         AuthError: if the loopback port is unavailable, the user denies access,

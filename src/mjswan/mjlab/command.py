@@ -1,7 +1,7 @@
 """mjlab command terms as mjswan's.
 
 A command is a class, so ``type(cfg).__name__`` is looked up in the command registry
-(:func:`mjswan.register_command`), which either traces the built term or maps it to a
+([register_command][]), which either traces the built term or maps it to a
 permanently-native TS class.
 """
 
@@ -24,7 +24,7 @@ def _adapt_command_cfg(term: Any) -> MjswanCommandTermConfig:
         return term
 
     class_name = type(term).__name__
-    spec = _custom_command_registry.get(class_name)
+    spec = _custom_command_registry.lookup(class_name)
     if spec is None:
         raise ValueError(
             f"No mjswan mapping for mjlab command config '{class_name}'. "
@@ -97,7 +97,8 @@ def adapt_commands(
             adapted[key] = term
             continue
         # A registered name adapts wherever its class lives, even with no mjlab base.
-        if is_from_mjlab(term) or type(term).__name__ in _custom_command_registry:
+        registered = _custom_command_registry.lookup(type(term).__name__) is not None
+        if is_from_mjlab(term) or registered:
             try:
                 adapted[key] = _adapt_command_cfg(term)
             except ValueError as exc:

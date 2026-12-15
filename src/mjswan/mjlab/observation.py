@@ -1,6 +1,6 @@
 """mjlab observation groups as mjswan's.
 
-mjlab's own term function is kept and traced at build time (ADR 0005); an author's
+mjlab's own term function is kept and traced at build time; an author's
 ``register_observation`` override replaces it by function or term name.
 """
 
@@ -13,13 +13,13 @@ from typing import Any
 
 from ..document.manifest import DEFAULT_IN_KEYS
 from ..envs.mdp.observations import ObservationBinding, _custom_registry
-from ..envs.mdp.registry import resolve
 from ..managers.observation_manager import (
     ObservationGroupCfg as MjswanObservationGroupCfg,
 )
 from ..managers.observation_manager import (
     ObservationTermCfg as MjswanObservationTermCfg,
 )
+from ..managers.registry import resolve
 from .detect import differs, field_default, is_from_mjlab
 
 
@@ -181,8 +181,8 @@ def _adapt_obs_group(group: Any, name: str | None = None) -> MjswanObservationGr
 _TRAINING_ONLY_OBS_GROUPS = frozenset({"critic"})
 
 #: The slot a single observation group lands under: the runtime's default ``in_keys``,
-#: which is mjlab's name for the actor's group, so the common case needs no key
-#: (ADR 0006 §5). The TypeScript copy is pinned to this one by ``default_slots.json``.
+#: which is mjlab's name for the actor's group, so the common case needs no key. The
+#: TypeScript copy is pinned to this one by ``default_slots.json``.
 DEFAULT_OBS_GROUP_KEY = DEFAULT_IN_KEYS[0]
 
 #: mjlab's name for the exported policy's network, a key of ``rl_cfg.obs_groups``. Same
@@ -280,17 +280,17 @@ def adapt_observations(
     Accepts three shapes, so the caller need not know which slot the runtime feeds:
 
     * a **single** group (mjlab's ``env_cfg.observations["actor"]``), which lands
-      under :data:`DEFAULT_OBS_GROUP_KEY`;
+      under ``DEFAULT_OBS_GROUP_KEY``;
     * mjlab's whole ``env_cfg.observations`` dict, reduced by
-      :func:`_select_policy_group`;
+      ``_select_policy_group``;
     * a dict already keyed by slot name (the policy's ``in_keys``), passed through.
 
-    A group named for a training-only network (:data:`_TRAINING_ONLY_OBS_GROUPS`) is
+    A group named for a training-only network (``_TRAINING_ONLY_OBS_GROUPS``) is
     dropped: silently beside an ``actor`` group, since the pair is mjlab's own dict,
     with a warning otherwise.
 
     *obs_groups* is the runner's ``rl_cfg.obs_groups`` and *image_groups* what
-    :func:`camera_groups` found, both read only for the dict form.
+    ``camera_groups`` found, both read only for the dict form.
     """
     if observations is None:
         return None

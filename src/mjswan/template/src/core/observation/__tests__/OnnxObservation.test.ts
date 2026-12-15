@@ -35,7 +35,7 @@ class FakeSession implements OnnxSession {
 
 /**
  * Only the accessors the observation terms use. `termNames` is modelled alongside
- * `getCommand` because a `command` term binds its name against it at construction —
+ * `getCommand` because a `command` term binds its name against it at construction:
  * a stub that answered lookups but not "which names exist" would let a dangling
  * name through here while the real manager rejects it.
  */
@@ -199,7 +199,7 @@ describe('NativeObservation', () => {
 
   it('reads only the named action term\'s slice, not the vector head', () => {
     // `arm` occupies [0,3) and `gripper` [3,4), so `last_action("gripper")` is the tail.
-    // Without `action_offset` it truncates to `arm`'s first number — right width, wrong term.
+    // Without `action_offset` it truncates to `arm`'s first number: right width, wrong term.
     const obs = new NativeObservation(
       fakeRunner({ lastActions: Float32Array.from([1, 2, 3, 9]) }),
       {

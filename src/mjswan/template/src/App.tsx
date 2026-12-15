@@ -7,11 +7,20 @@ import { Loader } from './components/Loader';
 import { signalReady, signalError } from './core/utils/readySignal';
 import { createEngine } from './engine';
 import type { EnginePlugins, MjswanEngine, MjswanEngineState, SceneInput } from './engine';
-import { parseManifest, sanitizeName, type Catalog, type ProjectCatalog, type ByteSource } from './manifest';
+import {
+  documentUrl,
+  parseManifest,
+  sanitizeName,
+  type ByteSource,
+  type Catalog,
+  type ProjectCatalog,
+} from './manifest';
+import type { Bytes } from './core/utils/bytes';
+import type { MdpHandlers } from './ControlPanel/MdpSection';
 import {
   applyUrlState,
   DEBUG_PARAM,
-  MANIFEST_PARAM,
+  manifestOverrideUrl,
   MUSCLES_PARAM,
   PANEL_PARAM,
   pluginModuleUrl,
@@ -30,10 +39,9 @@ function paramFlag(param: string): boolean {
   return new URLSearchParams(window.location.search).get(param) !== '0';
 }
 
-/** Lazy fetch of a build-relative asset path against the SPA base URL. */
-function makeByteSource(base: string): ByteSource {
-  return (relPath) => async () => {
-    const url = `${base}${relPath}`.replace(/([^:])\/{2,}/g, '$1/');
+/** Lazy fetch of `url` as bytes. */
+function fetchBytes(url: string | URL): Bytes {
+  return async () => {
     const res = await fetch(url);
     if (!res.ok) {
       throw new Error(`Failed to fetch ${url}: ${res.status}`);
@@ -42,23 +50,26 @@ function makeByteSource(base: string): ByteSource {
   };
 }
 
+/** Lazy fetch of a document's file under the SPA base URL. */
+function makeByteSource(base: string): ByteSource {
+  return (relPath) => fetchBytes(documentUrl(base, relPath));
+}
+
 async function loadCatalog(base: string): Promise<Catalog> {
-  const params = new URLSearchParams(window.location.search);
-  const override = params.get(MANIFEST_PARAM);
-  const manifestUrl = override
-    ? new URL(override, window.location.href).toString()
-    : `${base}manifest.json`.replace(/([^:])\/{2,}/g, '$1/');
+  const override = manifestOverrideUrl(window.location.search, window.location.href);
+  const manifestUrl = override ?? documentUrl(base, 'manifest.json');
   const res = await fetch(manifestUrl, { cache: 'no-store' });
   if (!res.ok) {
     throw new Error(`Failed to fetch ${manifestUrl}: ${res.status}`);
   }
-  return parseManifest(await res.text(), makeByteSource(base));
+  // URL splats load for the site's own manifest only, never a `?manifest=` link's.
+  return parseManifest(await res.text(), makeByteSource(base), override ? {} : { remote: fetchBytes });
 }
 
 /**
  * Resolve a `?project=` / `?scene=` / `?policy=` / `?skin=` value against the entries'
  * ids. The query is sanitized too, so a hand-typed display name still lands, but nothing
- * matches on the raw name (ADR 0006 §4).
+ * matches on the raw name.
  */
 function pickById<T extends { id: string }>(
   items: T[],
@@ -89,8 +100,17 @@ function AppContent() {
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<MjswanEngine | null>(null);
+  const mdpHandlers = useMemo<MdpHandlers>(
+    () => ({
+      onTermination: (name, patch) => engineRef.current?.mdp.terminations.set(name, patch),
+      onEvent: (name, enabled) => engineRef.current?.mdp.events.set(name, { enabled }),
+      onTrigger: (name) => engineRef.current?.mdp.events.trigger(name),
+      onClear: () => engineRef.current?.mdp.clear(),
+    }),
+    [],
+  );
   // Author custom-MDP terms (trusted contexts only). Passed to both scene and
-  // policy inputs; the engine registers each kind at the relevant load (ADR §10).
+  // policy inputs; the engine registers each kind at the relevant load.
   const pluginsRef = useRef<EnginePlugins | null>(null);
   const { showLoading, hideLoading, setLoadingMessage } = useLoading();
 
@@ -104,13 +124,13 @@ function AppContent() {
     return input;
   }, []);
 
-  // ── load the catalog + pick the initial selection from the URL query ──────
+  // load the catalog + pick the initial selection from the URL query
   useEffect(() => {
     showLoading('Loading…');
     loadCatalog(base)
       .then(async (cat) => {
         // Trusted-only: load the author plugin ESM before the first scene so the
-        // engine has the custom terms at registration time (ADR 0004 §10).
+        // engine has the custom terms at registration time.
         const url = pluginModuleUrl(base, cat.pluginsPath, window.location.search, window.location.href);
         if (url) {
           pluginsRef.current = (await import(/* @vite-ignore */ url)) as EnginePlugins;
@@ -150,7 +170,7 @@ function AppContent() {
     [project, sceneName],
   );
 
-  // ── create the engine once, load the initial scene, subscribe to state ────
+  // create the engine once, load the initial scene, subscribe to state
   useEffect(() => {
     const container = containerRef.current;
     if (!catalog || !sceneEntry || !container) {
@@ -198,7 +218,7 @@ function AppContent() {
     // Recreate only when the catalog itself changes; scene switches are verbs.
   }, [catalog]);
 
-  // ── mirror engine loading state into the overlay ──────────────────────────
+  // mirror engine loading state into the overlay
   useEffect(() => {
     if (!engineState) return;
     if (engineState.loading) {
@@ -213,7 +233,7 @@ function AppContent() {
     }
   }, [engineState, showLoading, hideLoading]);
 
-  // ── mirror the live selection into the address bar ────────────────────────
+  // mirror the live selection into the address bar
   // Not a write per call site: each one pins whatever its own closure still holds.
   const musclesStyle = engineState?.muscles.count ? (engineState.muscles.view?.style ?? 'off') : null;
   useEffect(() => {
@@ -430,8 +450,8 @@ function AppContent() {
             onCommandChange={(id, value) => engineRef.current?.commands.set(id, value)}
             onCommandTrigger={(id) => engineRef.current?.commands.trigger(id)}
             events={engineState?.events ? [...engineState.events] : []}
-            onEventFire={(name) => engineRef.current?.events.fire(name)}
-            onEventArmedChange={(name, armed) => engineRef.current?.events.setArmed(name, armed)}
+            mdp={engineState?.mdp}
+            mdpHandlers={mdpHandlers}
             debugVis={engineState?.debugVis ? [...engineState.debugVis] : []}
             onDebugVisChange={handleDebugVisChange}
             debugVisEnabled={debugVisEnabled}
@@ -443,6 +463,11 @@ function AppContent() {
             camera={engineState?.camera}
             onCameraTrackingChange={(enabled) => engineRef.current?.camera.setTracking(enabled)}
             onCameraFovyChange={(fovy) => engineRef.current?.camera.set({ fovy })}
+            graphics={engineState?.graphics}
+            sceneGraphics={sceneEntry.graphics}
+            graphicsAvailable={engineState?.graphicsAvailable}
+            onGraphicsChange={(input) => engineRef.current?.graphics.set(input)}
+            onGraphicsReset={() => engineRef.current?.graphics.reset()}
             interactions={engineState?.interactions ? [...engineState.interactions] : []}
             interactionMode={engineState?.interactionMode ?? 'pull'}
             interactionParams={engineState?.interactionParams ?? {}}

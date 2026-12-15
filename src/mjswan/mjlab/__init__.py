@@ -3,17 +3,19 @@
 Not the real ``mjlab``, which is imported only inside the functions that need it. Nothing
 here is specific to one of mjlab's own tasks. Three kinds of things live here:
 
-- adapters, one per manager kind (:mod:`.observation`, :mod:`.termination`,
-  :mod:`.command`, :mod:`.action`, :mod:`.event`): an env config's term sets become
+- adapters, one per manager kind (``observation``, ``termination``,
+  ``command``, ``action``, ``event``): an env config's term sets become
   mjswan cfgs, mjlab's own term functions kept for tracing;
-- the task and the runner: what a scene takes from ``env_cfg`` (:mod:`.task`), what
-  playback takes from ``rl_cfg`` and how a checkpoint becomes ONNX (:mod:`.runner`);
-- the live-env side: envs to trace against (:mod:`.env`), sim options applied to a spec
-  (:mod:`.sim`), the viser GUI recorded as a control-panel descriptor (:mod:`.gui`), and
-  the metadata mjlab bakes into an exported ``.onnx`` (:mod:`.onnx_meta`).
+- the task and the runner: what a scene takes from ``env_cfg`` (``task``), what
+  playback takes from ``rl_cfg`` and how a checkpoint becomes ONNX (``runner``);
+- the live-env side: envs to trace against (``env``), sim options applied to a spec
+  (``sim``), the viser GUI recorded as a control-panel descriptor (``gui``), and
+  the metadata mjlab bakes into an exported ``.onnx`` (``onnx_meta``).
 
 ``mjswan.managers`` and ``mjswan.envs.mdp`` instead *mirror* mjlab's import paths, so
 they stay where mjlab has them.
+
+See ``context/mjlab.md``.
 """
 
 from .action import (
@@ -21,10 +23,9 @@ from .action import (
     resolve_action_scales,
     resolve_actuator_delays,
     resolve_default_joint_vel,
-    resolve_pd_gains,
     warn_split_delays,
-    warn_unrun_actuator_fields,
 )
+from .actuator import build_actuator, traced_actuator_cfgs
 from .command import adapt_commands
 from .detect import is_from_mjlab
 from .env import build_mjlab_env, build_single_entity_trace_env
@@ -45,6 +46,7 @@ __all__ = [
     "adapt_terminations",
     "apply_mjlab_sim_options",
     "apply_terrain_spawn",
+    "build_actuator",
     "build_mjlab_env",
     "build_single_entity_trace_env",
     "ensure_mjlab_extensions",
@@ -52,8 +54,7 @@ __all__ = [
     "resolve_action_scales",
     "resolve_actuator_delays",
     "resolve_default_joint_vel",
-    "resolve_pd_gains",
     "resolve_runner_defaults",
+    "traced_actuator_cfgs",
     "warn_split_delays",
-    "warn_unrun_actuator_fields",
 ]

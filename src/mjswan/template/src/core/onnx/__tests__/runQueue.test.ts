@@ -2,7 +2,7 @@
  * ORT-Web's active-run slot is module-global: a second `run()` started before the
  * first resolves throws `Session already started`, whatever session it belongs to.
  * `queueOrtRun` is what keeps the policy net, the fused graphs and the reset-time
- * event graphs from overlapping — so what it must guarantee is exactly that no two
+ * event graphs from overlapping, so what it must guarantee is exactly that no two
  * queued runs are ever in flight at once.
  */
 import { describe, expect, it } from 'vitest';
