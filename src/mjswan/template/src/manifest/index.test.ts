@@ -42,7 +42,7 @@ const MANIFEST: Manifest = {
             },
             { id: 'fox', name: 'Fox', format: 'gltf', path: 'assets/fox.glb', bones: { hips: 'trunk' }, nodes: { hips: 4 } },
           ],
-          muscles: { type: 'volumetric', activation_color: true, active_rgb: [0.1, 0.4, 0.9], scale: 1.5 },
+          muscles: { type: 'volumetric', activation: true, active_rgb: [0.1, 0.4, 0.9], scale: 1.5 },
           mdps: [
             {
               id: 'mdp_0',
@@ -101,7 +101,7 @@ describe('parseManifest', () => {
     const scene = parseManifest(MANIFEST, fakeSource().source).projects[0].scenes[0];
     expect((await scene.buildScene()).muscles).toEqual({
       type: 'volumetric',
-      activationColor: true,
+      activation: true,
       relaxedRgb: undefined,
       activeRgb: [0.1, 0.4, 0.9],
       scale: 1.5,

@@ -11,7 +11,7 @@ The muscles MyoSuite draws, drawn as MyoSuite draws them: the tendon path, or a 
 
 - **The muscles are those MyoSuite draws:** muscle actuators on a spatial tendon that starts at a site (`muscleActuators`).
   A model without one has none to draw, and the panel shows no **Muscle** folder.
-- **A view is the panel's Muscle folder, field for field:** `type`, `activation_color`, `relaxed_rgb`, `active_rgb`; `scale` (MyoSuite's `muscle_scale`) has no control.
+- **A view is the panel's Muscle folder, field for field:** `type`, `activation`, `relaxed_rgb`, `active_rgb`; `scale` (MyoSuite's `muscle_scale`) has no control.
   `MuscleConfig`'s defaults are the folder's, so a Python change to one is a change to what the viewer opens on.
 - **The default is a tendon like any other:** `normal`, no activation colour.
   A scene without `set_muscles` draws what it drew before muscles were drawn at all, and pays nothing for tubes.

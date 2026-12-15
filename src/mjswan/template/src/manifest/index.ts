@@ -452,7 +452,7 @@ function toViewerConfig(camera: ManifestCamera | undefined, format: number): Vie
 /** `MuscleConfig` as written: a colour left to MyoSuite's is absent. */
 export interface ManifestMuscles {
   type?: MuscleView['type'];
-  activation_color?: boolean;
+  activation?: boolean;
   relaxed_rgb?: [number, number, number];
   active_rgb?: [number, number, number];
   scale?: number;
@@ -462,7 +462,7 @@ export interface ManifestMuscles {
 function toMuscleView(muscles: ManifestMuscles): Partial<MuscleView> {
   return {
     type: muscles.type,
-    activationColor: muscles.activation_color,
+    activation: muscles.activation,
     relaxedRgb: muscles.relaxed_rgb,
     activeRgb: muscles.active_rgb,
     scale: muscles.scale,

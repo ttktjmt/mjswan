@@ -60,11 +60,11 @@ describe('Muscles', () => {
     close(rgbOf(muscles, FLEXOR), TENDON_RGB);
 
     // No forward between the switches, as when paused: the last activation still stands.
-    muscles.setView({ ...NORMAL, activationColor: true });
+    muscles.setView({ ...NORMAL, activation: true });
     close(rgbOf(muscles, FLEXOR), lerp(PATH_RELAXED, PATH_ACTIVE, 0.5 ** 0.25));
     close(rgbOf(muscles, LIGAMENT), TENDON_RGB);
 
-    muscles.setView({ ...NORMAL, activationColor: true, relaxedRgb: [0, 0, 1], activeRgb: [1, 0, 0] });
+    muscles.setView({ ...NORMAL, activation: true, relaxedRgb: [0, 0, 1], activeRgb: [1, 0, 0] });
     close(rgbOf(muscles, FLEXOR), lerp([0, 0, 1], [1, 0, 0], 0.5 ** 0.25));
     data.act[model.actuator_actadr[0]] = 1;
     muscles.update(data);
@@ -130,12 +130,12 @@ describe('Muscles', () => {
     expect(colors().version).toBe(version);
 
     // No forward between the switches, as when paused.
-    muscles.setView({ ...VOLUMETRIC, activationColor: true });
+    muscles.setView({ ...VOLUMETRIC, activation: true });
     colour().forEach((v, c) => expect(v).toBeCloseTo(lerp(MUSCLE_RELAXED, MUSCLE_ACTIVE, 0.5)[c], 2));
     frame();
     expect(colors().version).toBeGreaterThan(version + 1);
 
-    muscles.setView({ ...VOLUMETRIC, activationColor: true, relaxedRgb: [0, 0, 1], activeRgb: [1, 0, 0] });
+    muscles.setView({ ...VOLUMETRIC, activation: true, relaxedRgb: [0, 0, 1], activeRgb: [1, 0, 0] });
     colour().forEach((v, c) => expect(v).toBeCloseTo([0.5, 0, 0.5][c], 2));
     model.delete();
     data.delete();
@@ -153,12 +153,12 @@ describe('mergeMuscleView', () => {
   it('keeps the base where a value is left out or unknown', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const view = mergeMuscleView(DEFAULT_MUSCLE_VIEW, {
-      activationColor: true,
+      activation: true,
       type: 'paths' as 'normal',
       scale: -1,
       relaxedRgb: [2, 0, 0],
     });
-    expect(view).toEqual({ ...DEFAULT_MUSCLE_VIEW, activationColor: true });
+    expect(view).toEqual({ ...DEFAULT_MUSCLE_VIEW, activation: true });
     // The state hands the view out: a host writing to it must not change the drawing.
     expect(Object.isFrozen(view)).toBe(true);
     expect(warn).toHaveBeenCalledTimes(3);
@@ -166,7 +166,7 @@ describe('mergeMuscleView', () => {
   });
 
   it('changes the type and the colours independently, null back to MyoSuite', () => {
-    const blue = mergeMuscleView(DEFAULT_MUSCLE_VIEW, { activationColor: true, activeRgb: [0.1, 0.4, 0.9] });
+    const blue = mergeMuscleView(DEFAULT_MUSCLE_VIEW, { activation: true, activeRgb: [0.1, 0.4, 0.9] });
     expect(Object.isFrozen(blue.activeRgb)).toBe(true);
     const tubes = mergeMuscleView(blue, { type: 'volumetric' });
     expect(tubes).toEqual({ ...blue, type: 'volumetric' });

@@ -53,15 +53,15 @@ export function MuscleSection({ view, onChange }: { view: MuscleView; onChange: 
           comboboxProps={{ zIndex: 1000 }}
         />
       </LabeledInput>
-      <LabeledInput id="muscle-activation" label="Activation Color">
+      <LabeledInput id="muscle-activation" label="Activation">
         <Checkbox
           id="muscle-activation"
-          checked={view.activationColor}
-          onChange={(event) => onChange({ activationColor: event.currentTarget.checked })}
+          checked={view.activation}
+          onChange={(event) => onChange({ activation: event.currentTarget.checked })}
           size="xs"
         />
       </LabeledInput>
-      {view.activationColor && (
+      {view.activation && (
         <>
           <LabeledInput id="muscle-relaxed" label="0%">
             <MuscleColorInput id="muscle-relaxed" rgb={relaxed} onChange={(rgb) => onChange({ relaxedRgb: rgb })} />

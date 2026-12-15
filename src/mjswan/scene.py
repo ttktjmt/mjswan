@@ -1853,7 +1853,7 @@ class SceneHandle:
             scene.set_muscles(
                 mjswan.MuscleConfig(
                     type="volumetric",
-                    activation_color=True,
+                    activation=True,
                     relaxed_rgb=(0.1, 0.2, 0.6),
                     active_rgb=(0.9, 0.1, 0.1),
                 )

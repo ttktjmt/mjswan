@@ -672,7 +672,7 @@ class TestSaveConfigJson:
             control_dt=0.02, name="Muscles", model=minimal_model
         ).set_muscles(
             mjswan.MuscleConfig(
-                type="volumetric", activation_color=True, active_rgb=(0.1, 0.4, 0.9)
+                type="volumetric", activation=True, active_rgb=(0.1, 0.4, 0.9)
             )
         )
         build_manifest(builder, tmp_path / "out")
@@ -681,7 +681,7 @@ class TestSaveConfigJson:
         # The colour left out is MyoSuite's, which the engine picks by type.
         assert muscles["muscles"] == {
             "type": "volumetric",
-            "activation_color": True,
+            "activation": True,
             "active_rgb": [0.1, 0.4, 0.9],
             "scale": 1.0,
         }

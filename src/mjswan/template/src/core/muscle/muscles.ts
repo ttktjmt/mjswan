@@ -26,7 +26,7 @@ export interface MuscleView {
   /** `normal`: the tendon path, as every tendon is drawn; `volumetric`: MyoSuite's volume-preserving tube along it. */
   type: 'normal' | 'volumetric';
   /** Colour by activation, from `relaxedRgb` to `activeRgb`; off, a path is a tendon's colour and a tube MyoSuite's red. */
-  activationColor: boolean;
+  activation: boolean;
   /** The colour at 0% activation, read as a geom's `rgba` is; null, MyoSuite's for the type. */
   relaxedRgb: Rgb | null;
   /** The colour at 100% activation; null, MyoSuite's for the type. */
@@ -38,7 +38,7 @@ export interface MuscleView {
 /** As every other tendon: what a scene without its own view draws. */
 export const DEFAULT_MUSCLE_VIEW: MuscleView = Object.freeze({
   type: 'normal',
-  activationColor: false,
+  activation: false,
   relaxedRgb: null,
   activeRgb: null,
   scale: 1,
@@ -62,7 +62,7 @@ export function mergeMuscleView(base: MuscleView, view: Partial<MuscleView>): Mu
   };
   return Object.freeze({
     type: pick('type', (v) => TYPES.includes(v)),
-    activationColor: pick('activationColor', (v) => typeof v === 'boolean'),
+    activation: pick('activation', (v) => typeof v === 'boolean'),
     relaxedRgb: frozenRgb(pick('relaxedRgb', (v) => v === null || isRgb(v))),
     activeRgb: frozenRgb(pick('activeRgb', (v) => v === null || isRgb(v))),
     scale: pick('scale', (v) => typeof v === 'number' && Number.isFinite(v) && v > 0),
@@ -186,7 +186,7 @@ export class Muscles {
       this.activations[i] = adr >= 0 ? act[adr] : ctrl[this.actuators[i]];
     }
     if (this.view.type === 'volumetric') this.stale = true;
-    else if (this.view.activationColor) this.paintTendons();
+    else if (this.view.activation) this.paintTendons();
   }
 
   /** Before each render: the tubes, from the paths the last forward left (`snapshotTendons`). */
@@ -195,7 +195,7 @@ export class Muscles {
     this.stale = false;
     this.buildFrame(this.tubes, tendons);
     // Without activation the colours hold from `setView`, and are neither filled nor uploaded again.
-    if (this.view.activationColor) this.colourTubes();
+    if (this.view.activation) this.colourTubes();
   }
 
   dispose(): void {
@@ -220,7 +220,7 @@ export class Muscles {
     const [relaxed, active] = activationColors(view);
     for (let i = 0; i < this.count; i++) {
       const t = this.tendons[i];
-      if (view.activationColor) muscleColour(this.activations[i], true, relaxed, active, this.paint.rgb, 3 * t);
+      if (view.activation) muscleColour(this.activations[i], true, relaxed, active, this.paint.rgb, 3 * t);
       else this.paint.rgb.set(TENDON_RGB, 3 * t);
     }
   }
@@ -228,7 +228,7 @@ export class Muscles {
   private colourTubes(): void {
     const view = this.view;
     if (!this.tubes) return;
-    if (!view.activationColor) {
+    if (!view.activation) {
       this.fillColours(() => MUSCLE_UNIFORM);
       return;
     }

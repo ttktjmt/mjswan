@@ -226,7 +226,7 @@ Camera and Debug Viz, only when there are some. A `MuscleView` is that folder:
 | Field | Values |
 |---|---|
 | `type` | `normal` (default): the tendon path, as every tendon is drawn. `volumetric`: MyoSuite's tube along it, a fusiform belly with thin tendons. The folder's **Type**. |
-| `activationColor` | Colour each muscle by its activation, from `relaxedRgb` to `activeRgb`; a path brightens by the activation's fourth root, as MyoSuite's does. Off (default), a path is a tendon's colour and a tube MyoSuite's anatomical red. The folder's **Activation Color**. |
+| `activation` | Colour each muscle by its activation, from `relaxedRgb` to `activeRgb`; a path brightens by the activation's fourth root, as MyoSuite's does. Off (default), a path is a tendon's colour and a tube MyoSuite's anatomical red. The folder's **Activation**. |
 | `relaxedRgb` | The colour at 0% activation in [0, 1], read as a geom's `rgba` is. `null` (default) takes MyoSuite's for the type: pale red for a tube, dark grey for a path. The folder's **0%**. |
 | `activeRgb` | The colour at 100% activation, as `relaxedRgb`; MyoSuite's deep red for a tube, red for a path. The folder's **100%**. |
 | `scale` | MyoSuite's `muscle_scale`: multiplies every tube's radius. Default 1. |

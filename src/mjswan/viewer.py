@@ -256,7 +256,7 @@ class MuscleConfig:
     MyoSuite's tube along it, a fusiform belly that keeps its volume as the path
     shortens."""
 
-    activation_color: bool = False
+    activation: bool = False
     """Colour each muscle by its activation, from ``relaxed_rgb`` at 0% to ``active_rgb``
     at 100%; a path brightens by the activation's fourth root, as MyoSuite's does.
     Without it, a path is a tendon's colour and a tube MyoSuite's anatomical red."""
