@@ -5,7 +5,6 @@ import {
   Box,
   Button,
   Checkbox,
-  ColorInput,
   Divider,
   Image,
   Menu,
@@ -38,7 +37,8 @@ import { InteractionSection } from './InteractionSection';
 import { WebXrSection } from './WebXrSection';
 import { SliderRow } from './SliderRow';
 import { SplatSection } from './SplatSection';
-import { ViewerGuiSection, type ViewerGuiBinding } from './ViewerGuiSection';
+import { hasViewerGuiFolder, ViewerGuiSection, type ViewerGuiBinding, type ViewerGuiInsert } from './ViewerGuiSection';
+import { MuscleSection } from './MuscleSection';
 import VIEWER_GUI_PATHS from './viewer_gui_bindings.json';
 import type { ViewerGuiNode } from '../manifest';
 import type {
@@ -57,34 +57,6 @@ import type {
   XrSessionDescriptor,
   XrSessionId,
 } from '../engine';
-import { hexToMuscleRgb, muscleRgbToHex } from '../core/muscle/muscles';
-
-const MUSCLE_STYLES = [
-  { value: 'off', label: 'Off' },
-  { value: 'paths', label: 'Paths' },
-  { value: 'volumetric', label: 'Volumetric' },
-];
-
-/** The uniform muscle colour; half-typed hex stays in the box until it parses. */
-function MuscleColourInput({ rgb, onChange }: { rgb: readonly [number, number, number]; onChange: (rgb: [number, number, number]) => void }) {
-  const hex = muscleRgbToHex(rgb);
-  const [text, setText] = useState(hex);
-  useEffect(() => setText(hex), [hex]);
-  return (
-    <ColorInput
-      id="muscles-colour"
-      value={text}
-      onChange={(value) => {
-        setText(value);
-        const parsed = hexToMuscleRgb(value);
-        if (parsed) onChange(parsed);
-      }}
-      size="xs"
-      withEyeDropper={false}
-      popoverProps={{ zIndex: 1000 }}
-    />
-  );
-}
 
 export interface SelectOption {
   value: string;
@@ -120,10 +92,10 @@ interface ControlPanelProps {
   skins: SelectOption[];
   skinValue: string | null;
   onSkinChange: (value: string | null) => void;
-  /** How muscles are drawn, from the engine state snapshot; the menu shows only when there are some. */
-  muscles?: { view: MuscleView | null; count: number };
+  /** How muscles are drawn, from the engine state snapshot; the Muscle folder shows only when there are some. */
+  muscles?: { view: MuscleView; count: number };
   /** Change how muscles are drawn (engine.muscles.set). */
-  onMusclesChange?: (view: Partial<MuscleView> | null) => void;
+  onMusclesChange?: (view: Partial<MuscleView>) => void;
   /** Whether command controls are enabled */
   commandsEnabled?: boolean;
   /** Command descriptors from the engine state snapshot. */
@@ -409,6 +381,12 @@ function ControlPanel(props: ControlPanelProps) {
       onChange: (value) => onDebugVisEnabledChange(Boolean(value)),
     };
   }
+
+  // In mjlab's Scene section, between Camera and Debug Viz; a Scene section of its own without one.
+  const muscleInsert: ViewerGuiInsert | null =
+    muscles && muscles.count > 0 && onMusclesChange
+      ? { folder: 'Scene', before: 'Debug Viz', content: <MuscleSection view={muscles.view} onChange={onMusclesChange} /> }
+      : null;
 
   const handleReset = useCallback(() => {
     onReset?.();
@@ -767,52 +745,6 @@ function ControlPanel(props: ControlPanelProps) {
             </LabeledInput>
           )}
 
-          {muscles && muscles.count > 0 && (
-            <LabeledInput id="muscles-select" label="Muscles">
-              <Select
-                id="muscles-select"
-                data={MUSCLE_STYLES}
-                value={muscles.view?.style ?? 'off'}
-                onChange={(value) => {
-                  if (value === 'paths' || value === 'volumetric') onMusclesChange?.({ style: value });
-                  else onMusclesChange?.(null);
-                }}
-                size="xs"
-                radius="xs"
-                allowDeselect={false}
-                styles={{
-                  input: { minHeight: '1.625rem', height: '1.625rem', padding: '0.5em' },
-                }}
-                comboboxProps={{ zIndex: 1000 }}
-              />
-            </LabeledInput>
-          )}
-          {muscles && muscles.count > 0 && muscles.view && (
-            <LabeledInput id="muscles-activation" label="Activation colour">
-              <Checkbox
-                id="muscles-activation"
-                checked={muscles.view.color === 'activation'}
-                onChange={(event) => onMusclesChange?.({ color: event.currentTarget.checked ? 'activation' : 'uniform' })}
-                size="xs"
-              />
-            </LabeledInput>
-          )}
-          {muscles && muscles.count > 0 && muscles.view?.color === 'uniform' && (
-            <LabeledInput id="muscles-colour" label="Muscle colour">
-              <MuscleColourInput rgb={muscles.view.rgb} onChange={(rgb) => onMusclesChange?.({ rgb })} />
-            </LabeledInput>
-          )}
-          {muscles && muscles.count > 0 && muscles.view?.style === 'volumetric' && (
-            <LabeledInput id="muscles-light" label="Light tubes">
-              <Checkbox
-                id="muscles-light"
-                checked={muscles.view.detail === 'light'}
-                onChange={(event) => onMusclesChange?.({ detail: event.currentTarget.checked ? 'light' : 'full' })}
-                size="xs"
-              />
-            </LabeledInput>
-          )}
-
           {/* Command Groups - only show if there are commands */}
           {commandGroups.length > 0 && commands.some(cmd => cmd.type === 'slider' || cmd.type === 'checkbox' || cmd.type === 'button') && (
             <CommandSection label="Commands" expandByDefault={true}>
@@ -886,7 +818,13 @@ function ControlPanel(props: ControlPanelProps) {
               bindings={viewerBindings}
               debugVis={debugVis}
               onDebugVisChange={(id, enabled) => onDebugVisChange?.(id, enabled)}
+              insert={muscleInsert}
             />
+          )}
+          {muscleInsert && !hasViewerGuiFolder(viewerGui ?? [], muscleInsert.folder) && (
+            <CommandSection label="Scene" expandByDefault={true}>
+              {muscleInsert.content}
+            </CommandSection>
           )}
 
           {/* Below Scene, as mjlab's viewer adds it. */}

@@ -104,8 +104,8 @@ export interface SceneInput {
   /** A file that fails to load warns and leaves the scene without it. */
   skin?: SkinInput | null;
   /**
-   * How the scene draws its muscles until {@link MuscleControls} changes it, over
-   * MyoSuite's defaults. None draws them as every other tendon.
+   * How the scene draws its muscles until {@link MuscleControls} changes it, over the
+   * default: as every other tendon.
    */
   muscles?: Partial<MuscleView> | null;
   viewer?: ViewerConfig;
@@ -145,8 +145,8 @@ export interface CameraControls {
 }
 
 export interface MuscleControls {
-  /** Change how muscles are drawn: fields left out keep theirs; null draws them as every other tendon. */
-  set(view: Partial<MuscleView> | null): void;
+  /** Change how muscles are drawn: fields left out keep theirs. */
+  set(view: Partial<MuscleView>): void;
   /** Back to the scene's own view ({@link SceneInput.muscles}). */
   reset(): void;
 }
@@ -471,8 +471,8 @@ export interface MjswanEngineState {
   graphics: GraphicsSettings;
   /** Which of the shadow, reflection and haze switches change anything in the loaded model. */
   graphicsAvailable: GraphicsAvailable;
-  /** How muscles are drawn (null: as every tendon), and how many the model has to draw. */
-  muscles: { view: MuscleView | null; count: number };
+  /** How muscles are drawn, and how many the model has to draw. */
+  muscles: { view: MuscleView; count: number };
   /** Event terms the operator can drive; empty when the scene has none. */
   events: ReadonlyArray<EventDescriptor>;
   /** The loaded MDP's terminations and events, their overrides, and what they did. */

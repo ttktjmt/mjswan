@@ -46,9 +46,9 @@ describe('applyUrlState', () => {
     expect(applyUrlState('?skin=fox', SELECTED)).toBe('project=demo_two&scene=humanoid&policy=walk');
   });
 
-  it('writes the Muscles menu only for a model with muscles', () => {
-    expect(applyUrlState('', { ...SELECTED, muscles: 'off' })).toBe('project=demo_two&scene=humanoid&policy=walk&muscles=off');
-    expect(applyUrlState('?muscles=paths', SELECTED)).toBe('project=demo_two&scene=humanoid&policy=walk');
+  it("writes the Muscle folder's Type only for a model with muscles", () => {
+    expect(applyUrlState('', { ...SELECTED, muscles: 'normal' })).toBe('project=demo_two&scene=humanoid&policy=walk&muscles=normal');
+    expect(applyUrlState('?muscles=volumetric', SELECTED)).toBe('project=demo_two&scene=humanoid&policy=walk');
   });
 
   it('pins xray only when it is on', () => {

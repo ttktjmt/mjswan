@@ -118,7 +118,7 @@ Builder(base_path, gtm_id, mt, debug)
               ├── .add_splat(name, source|url, ...) → SplatHandle
               ├── .add_splat_hf(repo_id, filename, ...) → SplatHandle  # downloaded, then bundled
               ├── .set_viewer(ViewerConfig)
-              ├── .set_muscles(MuscleConfig)      # MyoSuite's tubes or paths; how the viewer starts
+              ├── .set_muscles(MuscleConfig)      # the Muscle folder's defaults: type, activation colours
               ├── .add_skin(name, SkinConfig | ModelledSkinConfig) → SkinHandle  # a .vrm or .glb over the robot; outside the model
               ├── .set_events(events)             # the scene's default events for its policies
               └── .set_trace_env(env)             # required for a non-mjlab policy scene

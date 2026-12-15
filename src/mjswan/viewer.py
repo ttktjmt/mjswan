@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import enum
 import math
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any, Literal, get_args
 
 ColorManagement = Literal["classic", "filament"]
@@ -240,53 +240,60 @@ class ViewerConfig:
 class MuscleConfig:
     """How a scene draws its muscles until the viewer changes it.
 
-    Applied to a scene with [SceneHandle.set_muscles][]. The fields take the names of
-    MyoSuite's ``RenderConfig``, plus mjswan's own ``rgb`` and ``detail``. The muscles
-    are those MyoSuite draws: muscle actuators on a spatial tendon that starts at a site.
-    They are drawn only, never simulated.
+    Applied to a scene with [SceneHandle.set_muscles][]. The fields are the viewer's
+    **Muscle** folder, in the Scene section of a scene that has muscles: the muscles
+    MyoSuite draws, muscle actuators on a spatial tendon that starts at a site. They are
+    drawn only, never simulated. A scene without one draws them as every other tendon,
+    which is what the defaults draw.
 
     Raises:
-        ValueError: If a field is not one of its choices, ``scale`` is not a positive
-            finite number, or ``rgb`` is not three channels in [0, 1].
+        ValueError: If ``type`` is not one of its choices, ``scale`` is not a positive
+            finite number, or a colour is not three channels in [0, 1].
     """
 
-    style: Literal["volumetric", "paths"] = "volumetric"
-    """MyoSuite's ``muscles``: a tube along each tendon path, a fusiform belly that keeps
-    its volume as the path shortens, or the path itself, coloured."""
+    type: Literal["normal", "volumetric"] = "normal"
+    """``normal`` draws the tendon path, as every tendon is drawn; ``volumetric``,
+    MyoSuite's tube along it, a fusiform belly that keeps its volume as the path
+    shortens."""
 
-    color: Literal["activation", "uniform"] = "activation"
-    """MyoSuite's ``muscle_color``: by activation, or one colour, whatever the style."""
+    activation_color: bool = False
+    """Colour each muscle by its activation, from ``relaxed_rgb`` at 0% to ``active_rgb``
+    at 100%; a path brightens by the activation's fourth root, as MyoSuite's does.
+    Without it, a path is a tendon's colour and a tube MyoSuite's anatomical red."""
 
-    rgb: tuple[float, float, float] = (0.42, 0.11, 0.1)
-    """The uniform colour in [0, 1], read as a geom's ``rgba`` is, when ``color`` is not
-    ``activation``. MyoSuite's anatomical red by default."""
+    relaxed_rgb: tuple[float, float, float] | None = None
+    """The colour at 0% activation in [0, 1], read as a geom's ``rgba`` is. None takes
+    MyoSuite's for the type."""
+
+    active_rgb: tuple[float, float, float] | None = None
+    """The colour at 100% activation, as ``relaxed_rgb``."""
 
     scale: float = 1.0
     """MyoSuite's ``muscle_scale``: multiplies every tube's radius."""
 
-    detail: Literal["full", "light"] = "full"
-    """Points per tube ring: ``full`` 12, as MyoSuite; ``light`` 6, half the vertices, for
-    a slower device."""
-
     def __post_init__(self) -> None:
-        for name, allowed in (
-            ("style", ("volumetric", "paths")),
-            ("color", ("activation", "uniform")),
-            ("detail", ("full", "light")),
-        ):
-            if getattr(self, name) not in allowed:
-                raise ValueError(
-                    f"MuscleConfig.{name} must be one of {allowed}, not {getattr(self, name)!r}"
-                )
+        if self.type not in ("normal", "volumetric"):
+            raise ValueError(
+                f"MuscleConfig.type must be 'normal' or 'volumetric', not {self.type!r}"
+            )
         if not (math.isfinite(self.scale) and self.scale > 0):
             raise ValueError(f"MuscleConfig.scale must be positive, not {self.scale!r}")
-        if len(self.rgb) != 3 or not all(
-            isinstance(c, (int, float)) and math.isfinite(c) and 0 <= c <= 1
-            for c in self.rgb
-        ):
-            raise ValueError(
-                f"MuscleConfig.rgb must be three channels in [0, 1], not {self.rgb!r}"
-            )
+        for name in ("relaxed_rgb", "active_rgb"):
+            rgb = getattr(self, name)
+            if rgb is not None and not (
+                len(rgb) == 3
+                and all(
+                    isinstance(c, (int, float)) and math.isfinite(c) and 0 <= c <= 1
+                    for c in rgb
+                )
+            ):
+                raise ValueError(
+                    f"MuscleConfig.{name} must be three channels in [0, 1], not {rgb!r}"
+                )
+
+    def to_dict(self) -> dict[str, Any]:
+        """The manifest's ``muscles``: a colour left to MyoSuite's is absent."""
+        return {k: v for k, v in asdict(self).items() if v is not None}
 
 
 def _check_choice(name: str, value: Any, choices: Any) -> None:

@@ -20,5 +20,5 @@ export { createEngine as default } from './createEngine';
 export { policyGraphRefs } from '../core/onnx/graphRefs';
 // MuJoCo's graphics defaults, and every tone mapping, for a host drawing its own controls.
 export { DEFAULT_GRAPHICS, TONE_MAPPINGS } from '../core/scene/graphicsSettings';
-// A muscle view's colour as a colour input's hex, and back.
-export { muscleRgbToHex, hexToMuscleRgb } from '../core/muscle/muscles';
+// The colours a muscle view draws, and a colour as a colour input's hex and back.
+export { activationColors, muscleRgbToHex, hexToMuscleRgb } from '../core/muscle/muscles';

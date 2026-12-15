@@ -11,7 +11,6 @@ See ``context/document.md``.
 from __future__ import annotations
 
 import contextlib
-import dataclasses
 import json
 import math
 import warnings
@@ -429,7 +428,7 @@ def scene_entry(
         **(
             {"skins": [skin_entry(skin) for skin in scene.skins]} if scene.skins else {}
         ),
-        **({"muscles": dataclasses.asdict(scene.muscles)} if scene.muscles else {}),
+        **({"muscles": scene.muscles.to_dict()} if scene.muscles else {}),
         **({"credits": credits} if (credits := scene_credits(scene, licenses)) else {}),
         **(
             {"term_defaults": term_defaults_entry(scene, mdps)}

@@ -174,7 +174,7 @@ export interface ManifestScene {
   splats?: ManifestSplat[];
   skins?: ManifestSkin[];
   /** How the scene draws its muscles until the viewer changes it (`set_muscles`). */
-  muscles?: Partial<MuscleView>;
+  muscles?: ManifestMuscles;
   credits?: ManifestCredit[];
   /** What each term does when the viewer opens, by name (format 11); absent, mjlab's. */
   term_defaults?: ManifestTermDefaults;
@@ -449,6 +449,26 @@ function toViewerConfig(camera: ManifestCamera | undefined, format: number): Vie
   return view;
 }
 
+/** `MuscleConfig` as written: a colour left to MyoSuite's is absent. */
+export interface ManifestMuscles {
+  type?: MuscleView['type'];
+  activation_color?: boolean;
+  relaxed_rgb?: [number, number, number];
+  active_rgb?: [number, number, number];
+  scale?: number;
+}
+
+/** The manifest's snake_case `muscles` as the engine's view, over its default. */
+function toMuscleView(muscles: ManifestMuscles): Partial<MuscleView> {
+  return {
+    type: muscles.type,
+    activationColor: muscles.activation_color,
+    relaxedRgb: muscles.relaxed_rgb,
+    activeRgb: muscles.active_rgb,
+    scale: muscles.scale,
+  };
+}
+
 /** The manifest's snake_case `graphics` as the engine's settings; without it (format 8 and below), MuJoCo's defaults. */
 function toGraphics(graphics: ManifestGraphics | undefined): GraphicsSettings {
   return mergeGraphics(DEFAULT_GRAPHICS, graphics && {
@@ -611,7 +631,7 @@ function toSceneEntry(
         policy: policy ? buildPolicy(dir, scene, policy, source) : null,
         splat: splat ? buildSplat(dir, splat, source, remote) : null,
         skin: skin ? buildSkin(skin) : null,
-        muscles: scene.muscles ?? null,
+        muscles: scene.muscles ? toMuscleView(scene.muscles) : null,
         viewer: toViewerConfig(scene.camera, format),
         graphics,
         terrainData: scene.terrain_data,

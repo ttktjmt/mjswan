@@ -17,7 +17,7 @@ export interface UrlState {
   policy: string | null;
   /** As above, or `''` while the Skin menu is set to None. */
   skin: string | null;
-  /** The Muscles menu, `off` or a style; null when the model has no muscles. */
+  /** The Muscle folder's Type; null when the model has no muscles. */
   muscles: string | null;
   panel: boolean;
   /** Debug Viz "Enabled". */

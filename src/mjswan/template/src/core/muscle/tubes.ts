@@ -57,11 +57,20 @@ export function branchCount(mujoco: MainModule, model: MjModel, tendon: number):
   return branches;
 }
 
-/** MyoSuite's `_muscle_colour` into `out` at `offset`: a path brightens by the activation's fourth root. */
-export function muscleColour(activation: number, paths: boolean, out: Float32Array, offset: number): void {
+/**
+ * MyoSuite's `_muscle_colour` into `out` at `offset`, from `relaxed` at 0 to `active` at 1:
+ * a path brightens by the activation's fourth root.
+ */
+export function muscleColour(
+  activation: number,
+  paths: boolean,
+  relaxed: ArrayLike<number>,
+  active: ArrayLike<number>,
+  out: Float32Array,
+  offset: number,
+): void {
   const clamped = Math.min(Math.max(activation, 0), 1);
   const a = paths ? clamped ** 0.25 : clamped;
-  const [relaxed, active] = paths ? [PATH_RELAXED, PATH_ACTIVE] : [MUSCLE_RELAXED, MUSCLE_ACTIVE];
   for (let c = 0; c < 3; c++) out[offset + c] = relaxed[c] + (active[c] - relaxed[c]) * a;
 }
 

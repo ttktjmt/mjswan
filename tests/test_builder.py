@@ -672,30 +672,28 @@ class TestSaveConfigJson:
             control_dt=0.02, name="Muscles", model=minimal_model
         ).set_muscles(
             mjswan.MuscleConfig(
-                style="paths", color="uniform", rgb=(0.1, 0.4, 0.9), detail="light"
+                type="volumetric", activation_color=True, active_rgb=(0.1, 0.4, 0.9)
             )
         )
         build_manifest(builder, tmp_path / "out")
         plain, muscles = self._read_config(tmp_path)["projects"][0]["scenes"]
         assert "muscles" not in plain
+        # The colour left out is MyoSuite's, which the engine picks by type.
         assert muscles["muscles"] == {
-            "style": "paths",
-            "color": "uniform",
-            "rgb": [0.1, 0.4, 0.9],
+            "type": "volumetric",
+            "activation_color": True,
+            "active_rgb": [0.1, 0.4, 0.9],
             "scale": 1.0,
-            "detail": "light",
         }
 
     @pytest.mark.parametrize(
         "field",
         [
-            {"style": "tubes"},
-            {"color": "red"},
-            {"detail": "low"},
+            {"type": "paths"},
             {"scale": 0.0},
-            {"rgb": (0.1, 0.4)},
-            {"rgb": (0.1, 0.4, 1.2)},
-            {"rgb": (0.1, 0.4, float("nan"))},
+            {"relaxed_rgb": (0.1, 0.4)},
+            {"active_rgb": (0.1, 0.4, 1.2)},
+            {"active_rgb": (0.1, 0.4, float("nan"))},
         ],
     )
     def test_muscle_config_refuses_what_the_engine_cannot_draw(self, field):

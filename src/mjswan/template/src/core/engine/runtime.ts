@@ -276,7 +276,7 @@ export type ResolvedScene = {
   policy?: ResolvedPolicy | null;
   splat?: ResolvedSplat | null;
   skin?: ResolvedSkin | null;
-  /** The scene's own muscle view, the one `resetMuscleView` returns to; none draws tendons alike. */
+  /** The scene's own muscle view over the default, the one `resetMuscleView` returns to. */
   muscles?: Partial<MuscleView> | null;
   viewer?: ViewerConfig | null;
   /** How the scene is drawn; absent, as MuJoCo's classic renderer with its defaults. */
@@ -478,8 +478,8 @@ export class mjswanRuntime {
   private currentSplatTransform: SplatTransform;
   /** The skin on show, posed from the robot's bodies; outside the model. */
   private skin: Skin | null = null;
-  private muscleDefault: MuscleView | null = null;
-  private muscleView: MuscleView | null = null;
+  private muscleDefault: MuscleView = DEFAULT_MUSCLE_VIEW;
+  private muscleView: MuscleView = DEFAULT_MUSCLE_VIEW;
   /** The model's muscles, rebuilt with it; null when it has none to draw. */
   private muscles: Muscles | null = null;
   /**
@@ -736,7 +736,7 @@ export class mjswanRuntime {
       this.colliderMesh = null;
     }
     this.disposeSkin();
-    this.muscleDefault = scene.muscles ? mergeMuscleView(DEFAULT_MUSCLE_VIEW, scene.muscles) : null;
+    this.muscleDefault = mergeMuscleView(DEFAULT_MUSCLE_VIEW, scene.muscles ?? {});
     this.muscleView = this.muscleDefault;
 
     // Initialize CommandManager with default velocity commands
@@ -1030,21 +1030,20 @@ export class mjswanRuntime {
     }
   }
 
-  /** `view` over the current one, or the scene's default, or MyoSuite's; null draws tendons alike. */
-  setMuscleView(view: Partial<MuscleView> | null): void {
-    const base = this.muscleView ?? this.muscleDefault ?? DEFAULT_MUSCLE_VIEW;
-    this.showMuscles(view && mergeMuscleView(base, view));
+  /** `view` over the current one. */
+  setMuscleView(view: Partial<MuscleView>): void {
+    this.showMuscles(mergeMuscleView(this.muscleView, view));
   }
 
   resetMuscleView(): void {
     this.showMuscles(this.muscleDefault);
   }
 
-  get muscleReport(): { view: MuscleView | null; count: number } {
+  get muscleReport(): { view: MuscleView; count: number } {
     return { view: this.muscleView, count: this.muscles?.count ?? 0 };
   }
 
-  private showMuscles(view: MuscleView | null): void {
+  private showMuscles(view: MuscleView): void {
     this.muscleView = view;
     this.muscles?.setView(view);
     // The loop redraws at its next step; a paused one has none.

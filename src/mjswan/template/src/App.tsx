@@ -199,8 +199,7 @@ function AppContent() {
         });
         await engine.loadScene(withPlugins(input));
         const muscles = musclesParam.current;
-        if (muscles === 'off') engine.muscles.set(null);
-        else if (muscles === 'paths' || muscles === 'volumetric') engine.muscles.set({ style: muscles });
+        if (muscles === 'normal' || muscles === 'volumetric') engine.muscles.set({ type: muscles });
         if (motionName) await engine.setMotion(motionName);
         hideLoading();
         signalReady();
@@ -235,7 +234,7 @@ function AppContent() {
 
   // mirror the live selection into the address bar
   // Not a write per call site: each one pins whatever its own closure still holds.
-  const musclesStyle = engineState?.muscles.count ? (engineState.muscles.view?.style ?? 'off') : null;
+  const musclesType = engineState?.muscles.count ? engineState.muscles.view.type : null;
   useEffect(() => {
     if (!catalog) return;
     // URL values are ids, but the UI state holds display names, so look each one up.
@@ -248,14 +247,14 @@ function AppContent() {
       scene: scene?.id ?? null,
       policy: scene?.policies.find((p) => p.name === policyName)?.id ?? null,
       skin: skins.length ? (skins.find((s) => s.name === skinName)?.id ?? '') : null,
-      muscles: musclesStyle,
+      muscles: musclesType,
       panel: panelVisible,
       debug: debugVisEnabled,
       xray: xray && skins.length > 0,
     });
     const url = `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`;
     window.history.replaceState({}, '', url);
-  }, [catalog, projectName, sceneName, policyName, skinName, musclesStyle, panelVisible, debugVisEnabled, xray]);
+  }, [catalog, projectName, sceneName, policyName, skinName, musclesType, panelVisible, debugVisEnabled, xray]);
 
   // The engine lists the switch only while a skin hides the robot: set it each time it
   // appears, so `?xray=1` holds from the first skin that has it.

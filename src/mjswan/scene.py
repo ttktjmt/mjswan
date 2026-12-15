@@ -1834,22 +1834,30 @@ class SceneHandle:
         return self
 
     def set_muscles(self, config: MuscleConfig) -> SceneHandle:
-        """Draw the scene's muscles as MyoSuite does, until the viewer changes it.
+        """Set how the scene's muscles are drawn until the viewer changes it.
 
         The muscles are the muscle actuators on a spatial tendon that starts at a site,
-        as MyoSuite selects them. The viewer's **Muscles** menu, ``?muscles=`` and the
-        engine's ``muscles.set`` change the view live, and its ``reset`` returns to this
-        one. A scene without it draws its muscles as every other tendon.
+        as MyoSuite selects them. The Scene section's **Muscle** folder, ``?muscles=``
+        and the engine's ``muscles.set`` change the view live, and its ``reset`` returns
+        to this one. A scene without it draws its muscles as every other tendon.
 
         Args:
-            config: Tubes or paths, their colour, scale and detail.
+            config: The type, the activation colour and its two colours, and the scale.
 
         Returns:
             Self for method chaining.
 
         Examples:
             ```python
-            scene.set_muscles(mjswan.MuscleConfig())  # MyoSuite's volumetric tubes
+            # MyoSuite's volumetric tubes, blue when relaxed, red when active
+            scene.set_muscles(
+                mjswan.MuscleConfig(
+                    type="volumetric",
+                    activation_color=True,
+                    relaxed_rgb=(0.1, 0.2, 0.6),
+                    active_rgb=(0.9, 0.1, 0.1),
+                )
+            )
             ```
         """
         self._config.muscles = config

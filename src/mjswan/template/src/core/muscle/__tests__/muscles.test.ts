@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createTendonState, snapshotTendons, TENDON_RGB } from '../../scene/tendons';
-import { DEFAULT_MUSCLE_VIEW, hexToMuscleRgb, mergeMuscleView, muscleRgbToHex, Muscles } from '../muscles';
+import { activationColors, DEFAULT_MUSCLE_VIEW, hexToMuscleRgb, mergeMuscleView, muscleRgbToHex, Muscles } from '../muscles';
 import { MUSCLE_ACTIVE, MUSCLE_RELAXED, MUSCLE_UNIFORM, PATH_ACTIVE, PATH_RELAXED } from '../tubes';
 import fixture from './fixtures/tubes.json';
 
@@ -44,30 +44,33 @@ const rgbOf = (muscles: Muscles, tendon: number) => Array.from(muscles.paint.rgb
 const close = (actual: number[], expected: readonly number[]) =>
   actual.forEach((v, i) => expect(v).toBeCloseTo(expected[i], 6));
 
+const NORMAL = DEFAULT_MUSCLE_VIEW;
+const VOLUMETRIC = { ...DEFAULT_MUSCLE_VIEW, type: 'volumetric' } as const;
+const lerp = (from: readonly number[], to: readonly number[], a: number) => from.map((f, c) => f + (to[c] - f) * a);
+
 describe('Muscles', () => {
-  it("draws only MyoSuite's muscles, coloured by activation along their path", () => {
+  it("draws only MyoSuite's muscles, as every other tendon until coloured by activation", () => {
     const { model, data } = compile(ARM);
     const muscles = Muscles.create(mujoco, model, new THREE.Group())!;
     expect(muscles.count).toBe(1);
 
-    muscles.setView({ ...DEFAULT_MUSCLE_VIEW, style: 'paths', color: 'activation' });
+    muscles.setView(NORMAL);
     data.act[model.actuator_actadr[0]] = 0.5;
     muscles.update(data);
-    close(rgbOf(muscles, FLEXOR), PATH_RELAXED.map((r, c) => r + (PATH_ACTIVE[c] - r) * 0.5 ** 0.25));
+    close(rgbOf(muscles, FLEXOR), TENDON_RGB);
+
+    // No forward between the switches, as when paused: the last activation still stands.
+    muscles.setView({ ...NORMAL, activationColor: true });
+    close(rgbOf(muscles, FLEXOR), lerp(PATH_RELAXED, PATH_ACTIVE, 0.5 ** 0.25));
     close(rgbOf(muscles, LIGAMENT), TENDON_RGB);
 
-    // Uniform, in the view's own colour: no forward between the switches, as when paused.
-    muscles.setView({ ...DEFAULT_MUSCLE_VIEW, style: 'paths', color: 'uniform', rgb: [0.1, 0.4, 0.9] });
-    close(rgbOf(muscles, FLEXOR), [0.1, 0.4, 0.9]);
-    muscles.setView({ ...DEFAULT_MUSCLE_VIEW, style: 'paths', color: 'uniform' });
-    close(rgbOf(muscles, FLEXOR), MUSCLE_UNIFORM);
-
-    // Back to activation without a forward: the last activation still stands.
-    muscles.setView({ ...DEFAULT_MUSCLE_VIEW, style: 'paths', color: 'activation' });
-    close(rgbOf(muscles, FLEXOR), PATH_RELAXED.map((r, c) => r + (PATH_ACTIVE[c] - r) * 0.5 ** 0.25));
-
-    muscles.setView(null);
+    muscles.setView({ ...NORMAL, activationColor: true, relaxedRgb: [0, 0, 1], activeRgb: [1, 0, 0] });
+    close(rgbOf(muscles, FLEXOR), lerp([0, 0, 1], [1, 0, 0], 0.5 ** 0.25));
+    data.act[model.actuator_actadr[0]] = 1;
     muscles.update(data);
+    close(rgbOf(muscles, FLEXOR), [1, 0, 0]);
+
+    muscles.setView(NORMAL);
     close(rgbOf(muscles, FLEXOR), TENDON_RGB);
     model.delete();
     data.delete();
@@ -79,24 +82,16 @@ describe('Muscles', () => {
     const muscles = Muscles.create(mujoco, model, root)!;
     const tendons = fixture.actuators.map((a) => model.actuator_trnid[2 * a]);
     const snapshot = createTendonState();
-    const vertices = () => {
-      muscles.update(data);
-      snapshotTendons(data, snapshot);
-      muscles.commit(snapshot);
-      const mesh = root.getObjectByProperty('type', 'Mesh') as THREE.Mesh;
-      return mesh.geometry.getAttribute('position');
-    };
-
-    muscles.setView(DEFAULT_MUSCLE_VIEW);
+    muscles.setView(VOLUMETRIC);
     expect(tendons.every((t) => muscles.paint.hidden[t] === 1)).toBe(true);
-    // Six tubes: the extensor's three branches and one for each other muscle.
-    const full = vertices();
-    expect(full.count).toBe(6 * (32 * 12 + 2));
-    const nearest = Math.min(...Array.from({ length: full.count }, (_, v) => Math.hypot(full.getX(v), full.getY(v), full.getZ(v))));
+    muscles.update(data);
+    snapshotTendons(data, snapshot);
+    muscles.commit(snapshot);
+    // Six tubes of 12-point rings: the extensor's three branches and one for each other muscle.
+    const positions = (root.getObjectByProperty('type', 'Mesh') as THREE.Mesh).geometry.getAttribute('position');
+    expect(positions.count).toBe(6 * (32 * 12 + 2));
+    const nearest = Math.min(...Array.from({ length: positions.count }, (_, v) => Math.hypot(positions.getX(v), positions.getY(v), positions.getZ(v))));
     expect(nearest).toBeGreaterThan(0.03);
-
-    muscles.setView({ ...DEFAULT_MUSCLE_VIEW, detail: 'light' });
-    expect(vertices().count).toBe(6 * (32 * 6 + 2));
 
     // A skin that hides the tendons hides the tubes with them.
     muscles.setDrawn(false);
@@ -104,7 +99,7 @@ describe('Muscles', () => {
     muscles.setDrawn(true);
     expect(root.children.some((child) => child.visible)).toBe(true);
 
-    muscles.setView(null);
+    muscles.setView(NORMAL);
     expect(root.children.every((child) => !child.visible)).toBe(true);
     expect(tendons.every((t) => muscles.paint.hidden[t] === 0)).toBe(true);
     muscles.dispose();
@@ -113,30 +108,35 @@ describe('Muscles', () => {
     data.delete();
   });
 
-  it('colours the tubes by activation or in one colour, without a forward between switches', () => {
+  it('colours the tubes by activation, or MyoSuite red without; filled each frame only by activation', () => {
     const { model, data } = compile(fixture.xml);
     const root = new THREE.Group();
     const muscles = Muscles.create(mujoco, model, root)!;
-    muscles.setView({ ...DEFAULT_MUSCLE_VIEW, color: 'activation' });
-    for (const a of fixture.actuators) data.act[model.actuator_actadr[a]] = 0.5;
-    muscles.update(data);
     const snapshot = createTendonState();
-    snapshotTendons(data, snapshot);
-    muscles.commit(snapshot);
-    const colour = () => {
-      const mesh = root.getObjectByProperty('type', 'Mesh') as THREE.Mesh;
-      const attr = mesh.geometry.getAttribute('color');
-      return [attr.getX(0), attr.getY(0), attr.getZ(0)];
+    const frame = () => {
+      muscles.update(data);
+      snapshotTendons(data, snapshot);
+      muscles.commit(snapshot);
     };
-    const active = MUSCLE_RELAXED.map((r, c) => r + (MUSCLE_ACTIVE[c] - r) * 0.5);
-    colour().forEach((v, c) => expect(v).toBeCloseTo(active[c], 2));
+    const colors = () => (root.getObjectByProperty('type', 'Mesh') as THREE.Mesh).geometry.getAttribute('color') as THREE.BufferAttribute;
+    const colour = () => [colors().getX(0), colors().getY(0), colors().getZ(0)];
+    for (const a of fixture.actuators) data.act[model.actuator_actadr[a]] = 0.5;
 
-    muscles.setView({ ...DEFAULT_MUSCLE_VIEW, color: 'uniform', rgb: [0.1, 0.4, 0.9] });
-    colour().forEach((v, c) => expect(v).toBeCloseTo([0.1, 0.4, 0.9][c], 2));
-    muscles.setView({ ...DEFAULT_MUSCLE_VIEW, color: 'uniform' });
+    muscles.setView(VOLUMETRIC);
+    frame();
     colour().forEach((v, c) => expect(v).toBeCloseTo(MUSCLE_UNIFORM[c], 2));
-    muscles.setView({ ...DEFAULT_MUSCLE_VIEW, color: 'activation' });
-    colour().forEach((v, c) => expect(v).toBeCloseTo(active[c], 2));
+    const version = colors().version;
+    frame();
+    expect(colors().version).toBe(version);
+
+    // No forward between the switches, as when paused.
+    muscles.setView({ ...VOLUMETRIC, activationColor: true });
+    colour().forEach((v, c) => expect(v).toBeCloseTo(lerp(MUSCLE_RELAXED, MUSCLE_ACTIVE, 0.5)[c], 2));
+    frame();
+    expect(colors().version).toBeGreaterThan(version + 1);
+
+    muscles.setView({ ...VOLUMETRIC, activationColor: true, relaxedRgb: [0, 0, 1], activeRgb: [1, 0, 0] });
+    colour().forEach((v, c) => expect(v).toBeCloseTo([0.5, 0, 0.5][c], 2));
     model.delete();
     data.delete();
   });
@@ -153,25 +153,25 @@ describe('mergeMuscleView', () => {
   it('keeps the base where a value is left out or unknown', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const view = mergeMuscleView(DEFAULT_MUSCLE_VIEW, {
-      color: 'uniform',
-      style: 'tubes' as 'paths',
+      activationColor: true,
+      type: 'paths' as 'normal',
       scale: -1,
-      rgb: [2, 0, 0],
+      relaxedRgb: [2, 0, 0],
     });
-    expect(view).toEqual({ ...DEFAULT_MUSCLE_VIEW, color: 'uniform' });
+    expect(view).toEqual({ ...DEFAULT_MUSCLE_VIEW, activationColor: true });
     // The state hands the view out: a host writing to it must not change the drawing.
     expect(Object.isFrozen(view)).toBe(true);
-    expect(Object.isFrozen(view.rgb)).toBe(true);
     expect(warn).toHaveBeenCalledTimes(3);
     warn.mockRestore();
   });
 
-  it('changes the colour and the style independently', () => {
-    const tubes = mergeMuscleView(DEFAULT_MUSCLE_VIEW, { color: 'uniform', rgb: [0.1, 0.4, 0.9] });
-    expect(tubes).toEqual({ ...DEFAULT_MUSCLE_VIEW, color: 'uniform', rgb: [0.1, 0.4, 0.9] });
-    const paths = mergeMuscleView(tubes, { style: 'paths' });
-    expect(paths).toEqual({ ...tubes, style: 'paths' });
-    expect(mergeMuscleView(paths, { color: 'activation' })).toEqual({ ...paths, color: 'activation' });
+  it('changes the type and the colours independently, null back to MyoSuite', () => {
+    const blue = mergeMuscleView(DEFAULT_MUSCLE_VIEW, { activationColor: true, activeRgb: [0.1, 0.4, 0.9] });
+    expect(Object.isFrozen(blue.activeRgb)).toBe(true);
+    const tubes = mergeMuscleView(blue, { type: 'volumetric' });
+    expect(tubes).toEqual({ ...blue, type: 'volumetric' });
+    expect(activationColors(tubes)).toEqual([MUSCLE_RELAXED, [0.1, 0.4, 0.9]]);
+    expect(activationColors(mergeMuscleView(tubes, { type: 'normal', activeRgb: null }))).toEqual([PATH_RELAXED, PATH_ACTIVE]);
   });
 });
 

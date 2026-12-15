@@ -42,7 +42,7 @@ const MANIFEST: Manifest = {
             },
             { id: 'fox', name: 'Fox', format: 'gltf', path: 'assets/fox.glb', bones: { hips: 'trunk' }, nodes: { hips: 4 } },
           ],
-          muscles: { style: 'paths', color: 'uniform', scale: 1, detail: 'full' },
+          muscles: { type: 'volumetric', activation_color: true, active_rgb: [0.1, 0.4, 0.9], scale: 1.5 },
           mdps: [
             {
               id: 'mdp_0',
@@ -97,9 +97,15 @@ describe('parseManifest', () => {
     ]);
   });
 
-  it("hands the scene's muscle view to the engine", async () => {
+  it("hands the scene's muscle view to the engine, a colour left out left to MyoSuite", async () => {
     const scene = parseManifest(MANIFEST, fakeSource().source).projects[0].scenes[0];
-    expect((await scene.buildScene()).muscles).toEqual({ style: 'paths', color: 'uniform', scale: 1, detail: 'full' });
+    expect((await scene.buildScene()).muscles).toEqual({
+      type: 'volumetric',
+      activationColor: true,
+      relaxedRgb: undefined,
+      activeRgb: [0.1, 0.4, 0.9],
+      scale: 1.5,
+    });
   });
 
   it('builds the skin asked for, by id, and none when none is', async () => {
