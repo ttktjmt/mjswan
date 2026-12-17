@@ -14,13 +14,13 @@ The muscles MyoSuite draws, drawn as MyoSuite draws them: the tendon path, or a 
 - **A view is the panel's Muscle folder, field for field:** `type`, `activation`, `relaxed_rgb`, `active_rgb`; `scale` (MyoSuite's `muscle_scale`) has no control.
   `MuscleConfig`'s defaults are the folder's, so a Python change to one is a change to what the viewer opens on.
 - **The default is a tendon like any other:** `normal`, no activation colour.
-  A scene without `set_muscles` draws what it drew before muscles were drawn at all, and pays nothing for tubes.
+  A scene without `set_muscles` builds no tubes.
 - **`normal` and MyoSuite's `paths` are one type:** a path differs from a plain tendon only in colour, which is the activation switch's.
 - **A colour left unset is MyoSuite's for the type,** since its tube and path colours differ: pale to deep red for a tube, dark grey to red, by the activation's fourth root, for a path.
   Without activation colour, a tube is MyoSuite's uniform red and a path the tendons' colour.
 - **The colours are rgba,** read as a geom's are: the tubes through `colorAsRgba` ([frontend.md](frontend.md)), the paths through the tendons' own material.
 - **`core/muscle/tubes.ts` ports MyoSuite** (`muscle_tubes.py` and the math of `_write_muscle_tubes`) under its Apache-2.0 license, credited in `NOTICE`.
-  A tendon over pulleys gets a tube per branch, the belly on the first, as MyoSuite draws it.
+- **A tendon over pulleys gets a tube per branch,** the belly on the first, as MyoSuite draws it.
 - **Where mjswan wants another look, it is a field of the view,** not a change to the port.
 - **The port is held to MyoSuite's own code:** `tests/dump_muscle_fixture.py` records what MyoSuite's functions draw and the commit they came from, and `tubes.test.ts` holds the port to it at 1e-9 m.
   A change in MyoSuite is taken by dumping again from that change.

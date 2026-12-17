@@ -1836,13 +1836,11 @@ class SceneHandle:
     def set_muscles(self, config: MuscleConfig) -> SceneHandle:
         """Set how the scene's muscles are drawn until the viewer changes it.
 
-        The muscles are the muscle actuators on a spatial tendon that starts at a site,
-        as MyoSuite selects them. The Scene section's **Muscle** folder, ``?muscles=``
-        and the engine's ``muscles.set`` change the view live, and its ``reset`` returns
-        to this one. A scene without it draws its muscles as every other tendon.
+        The Scene section's **Muscle** folder, ``?muscles=`` and the engine's
+        ``muscles.set`` change the view live, and its ``reset`` returns to this one.
 
         Args:
-            config: The type, the activation colour and its two colours, and the scale.
+            config: The muscle view; see [MuscleConfig][].
 
         Returns:
             Self for method chaining.

@@ -244,8 +244,7 @@ class MuscleConfig:
     Applied to a scene with [SceneHandle.set_muscles][]. The fields are the viewer's
     **Muscle** folder, in the Scene section of a scene that has muscles: the muscles
     MyoSuite draws, muscle actuators on a spatial tendon that starts at a site. They are
-    drawn only, never simulated. A scene without one draws them as every other tendon,
-    which is what the defaults draw.
+    drawn only, never simulated. The defaults draw them as every other tendon.
 
     Raises:
         TypeError: If ``activation`` is not a bool, or ``scale`` or a colour channel is

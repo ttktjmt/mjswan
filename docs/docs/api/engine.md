@@ -237,9 +237,7 @@ Camera and Debug Viz, only when there are some. A `MuscleView` is that folder:
 A tube keeps the volume MyoSuite gives its muscle, so it thickens as the path shortens;
 activation changes only its colour. The shape is fixed at keyframe 0 (`qpos0` without
 one), so it does not depend on the pose a scene or policy starts from. A tendon that runs
-over pulleys gets a tube per branch, the belly on the first, as MyoSuite draws it. The
-tubes are rebuilt every drawn frame; without activation colour their colours are written
-only when the view changes.
+over pulleys gets a tube per branch, the belly on the first, as MyoSuite draws it.
 
 `muscles.set(partial)` changes the fields it names and keeps the rest; a colour set to
 `null` goes back to MyoSuite's. The scene's view (`SceneInput.muscles`, over the default)
