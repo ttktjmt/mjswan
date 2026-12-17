@@ -11,6 +11,8 @@ The muscles MyoSuite draws, drawn as MyoSuite draws them: the tendon path, or a 
 
 - **The muscles are those MyoSuite draws:** muscle actuators on a spatial tendon that starts at a site (`muscleActuators`).
   A model without one has none to draw, and the panel shows no **Muscle** folder.
+- **A muscle's name is read without its entity's scope** (`robot/glmax1_r` as `glmax1_r`): MyoSuite's measured volumes go by name, and it draws the body without the scope mjlab attaches it under.
+  The scope still tells two bodies in a scene apart, so each keeps its whole volume.
 - **A view is the panel's Muscle folder, field for field:** `type`, `activation`, `relaxed_rgb`, `active_rgb`; `scale` (MyoSuite's `muscle_scale`) has no control.
   `MuscleConfig`'s defaults are the folder's, so a Python change to one is a change to what the viewer opens on.
 - **The default is a tendon like any other:** `normal`, no activation colour.

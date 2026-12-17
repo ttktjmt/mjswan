@@ -18,18 +18,35 @@ beforeAll(async () => {
   mujoco = await (await import('mujoco')).default();
 });
 
+/** The model at `qpos0`, with its muscles' shapes there. */
+function load(xml: string) {
+  const model = (mujoco as unknown as { MjModel: { from_xml_string(s: string): MjModel } })
+    .MjModel.from_xml_string(xml);
+  const data = new (mujoco as unknown as { MjData: new (m: MjModel) => MjData }).MjData(model);
+  mujoco.mj_forward(model, data);
+  const actuators = muscleActuators(mujoco, model);
+  const tendons = Int32Array.from(actuators, (a) => model.actuator_trnid[2 * a]);
+  const lengths = bellyLengths(data.wrap_xpos, data.wrap_obj, data.ten_wrapadr, data.ten_wrapnum, tendons);
+  return { model, data, actuators, tendons, shapes: muscleShapes(model, actuators, lengths) };
+}
+
+describe('muscleShapes', () => {
+  it("gives each attached body MyoSuite's volumes, whatever its scope", () => {
+    const arm = (scope: string) =>
+      fixture.xml.replace(/\b(name|site|geom|sidesite|tendon)="/g, `$1="${scope}/`).replace(/<\/?mujoco.*?>/g, '');
+    const { model, data, shapes } = load(`<mujoco>${arm('robot')}${arm('other')}</mujoco>`);
+    const volumes = [...fixture.volume, ...fixture.volume];
+    expect(shapes).toHaveLength(volumes.length);
+    shapes.forEach((shape, i) => expect(shape.volume / volumes[i]).toBeCloseTo(1, 9));
+    model.delete();
+    data.delete();
+  });
+});
+
 describe('muscleTube', () => {
   it("draws MyoSuite's tubes, pulley branches included, with the shape fixed at qpos0", () => {
-    const model = (mujoco as unknown as { MjModel: { from_xml_string(s: string): MjModel } })
-      .MjModel.from_xml_string(fixture.xml);
-    const data = new (mujoco as unknown as { MjData: new (m: MjModel) => MjData }).MjData(model);
-    mujoco.mj_forward(model, data);
-
-    const actuators = muscleActuators(mujoco, model);
+    const { model, data, actuators, tendons, shapes } = load(fixture.xml);
     expect(actuators).toEqual(fixture.actuators);
-    const tendons = Int32Array.from(actuators, (a) => model.actuator_trnid[2 * a]);
-    const lengths = bellyLengths(data.wrap_xpos, data.wrap_obj, data.ten_wrapadr, data.ten_wrapnum, tendons);
-    const shapes = muscleShapes(model, actuators, lengths);
     shapes.forEach((shape, i) => expect(Math.abs(shape.volume / fixture.volume[i] - 1)).toBeLessThan(1e-12));
 
     data.qpos.set(fixture.qpos);

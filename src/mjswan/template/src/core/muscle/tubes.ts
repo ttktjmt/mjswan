@@ -86,13 +86,15 @@ export interface MuscleShape {
 }
 
 function referenceGroup(name: string): [string, string] {
+  // mjlab attaches a body under a scope (`robot/glmax1_r`); MyoSuite draws it without one.
+  const scope = name.slice(0, name.lastIndexOf('/') + 1);
   const tail = name.slice(-2);
   const side = tail === '_r' || tail === '_l' ? tail : '';
-  const stem = name.slice(0, name.length - side.length);
+  const stem = name.slice(scope.length, name.length - side.length);
   for (const key of Object.keys(REFERENCE_VOLUMES)) {
-    if (new RegExp(`^${key}(\\d*|Dist|Isch|Mid|Prox)$`).test(stem)) return [key, side];
+    if (new RegExp(`^${key}(\\d*|Dist|Isch|Mid|Prox)$`).test(stem)) return [key, scope + side];
   }
-  return [stem, side];
+  return [stem, scope + side];
 }
 
 function radiusProfile(fraction: number): Float64Array {
