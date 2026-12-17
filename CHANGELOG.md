@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A law may now hold dense layers, reshapes and state (the MDP entry's `state_fields`), which a reset empties. ([#266](https://github.com/ttktjmt/mjswan/pull/266))
 - **A `register_*` name no term looks up warns after the build**, once, naming the closest name the build did look up.
   The registries are the process's, so a script that builds several apps registers a name for a later build after the earlier one. ([#266](https://github.com/ttktjmt/mjswan/pull/266))
+- **Muscles drawn as MyoSuite draws them** (document format 12): tendon paths or volume-keeping tubes, coloured by activation.
+  `SceneHandle.set_muscles` sets how a scene starts; the Scene section's **Muscle** folder and `engine.muscles` change it. ([#273](https://github.com/ttktjmt/mjswan/pull/273))
 
 ### Changed
 

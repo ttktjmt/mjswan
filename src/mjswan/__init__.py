@@ -55,7 +55,7 @@ from .skin import (
     ToonShading,
 )
 from .splat import SplatConfig, SplatHandle
-from .viewer import ViewerConfig
+from .viewer import MuscleConfig, ViewerConfig
 
 __all__ = [
     # Builder and App
@@ -72,6 +72,7 @@ __all__ = [
     "ProjectConfig",
     "SceneConfig",
     "ViewerConfig",
+    "MuscleConfig",
     "SkinConfig",
     "ModelledSkinConfig",
     "MatchByPosition",

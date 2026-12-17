@@ -1,6 +1,6 @@
 # The frontend
 
-`src/mjswan/template/`: TypeScript + React + Vite + three.js + mujoco-wasm, built by `Builder.build()` through `build/frontend.py` ([build.md](build.md)). Skins are in [skins.md](skins.md); what the traced graphs are is in [tracing.md](tracing.md).
+`src/mjswan/template/`: TypeScript + React + Vite + three.js + mujoco-wasm, built by `Builder.build()` through `build/frontend.py` ([build.md](build.md)). Skins are in [skins.md](skins.md), muscles in [muscles.md](muscles.md); what the traced graphs are is in [tracing.md](tracing.md).
 
 ## What the browser client does
 
@@ -36,7 +36,7 @@ The public boundary is bytes in, snapshot out (`engine/types.ts`):
 - **Two channels**: promises for request and result (`loadScene` / `setPolicy` / `setSplat` resolve or reject; `setMotion` returns whether it was accepted, so the app can revert its selection), and one immutable snapshot pushed through `subscribe` for state the engine originates (load progress, command values a reset or termination changed, auto-start, Debug Viz, events, what the MDP's terms did, interaction, XR, `termSeed`). A host renders it wholesale (`useSyncExternalStore`) and never demuxes an event taxonomy. The camera pose is deliberately not in it, since it changes every frame: read it with `camera.get()`.
 - **Camera**: spherical, in MuJoCo coordinates as `ViewerConfig` is (raw three.js `position` is never exposed). `camera.set()` overwrites the pose, body tracking continues after it, and user drag is always live; `camera.frame()` re-fits to the scene; `camera.setTracking()` is mjviser's "Track camera".
 - **Playback**: `play()` / `pause()` / `reset()` (not start / stop: `stop` reads as teardown, which is `dispose()`). `pause()` halts physics while rendering continues; `reset()` is first-class and leaves play / pause alone. Commands are read from the snapshot and written through `engine.commands.set(id, value)` / `trigger(id)`.
-- The other namespaces: `graphics`, `debugVis`, `cameraFeeds`, `events`, `mdp`, `interaction`, `xr`, `preview`, and `pick`, plus `captureThumbnail` and `dispose`. `termSeed` goes in and comes back out, to re-run a recorded session (what that does and does not reproduce: [tracing.md](tracing.md)).
+- The other namespaces: `graphics`, `debugVis`, `cameraFeeds`, `muscles`, `events`, `mdp`, `interaction`, `xr`, `preview`, and `pick`, plus `captureThumbnail` and `dispose`. `termSeed` goes in and comes back out, to re-run a recorded session (what that does and does not reproduce: [tracing.md](tracing.md)).
 - A policy switch is an MDP switch: it restores the model fields the last MDP's events changed, reseeds the term PRNG and runs the new MDP's startup events ([document.md](document.md)).
 
 Rejected for this API: additive controls on a React `mount()` (React stays in the engine's critical path and the CDN bundle); an engine that owns the catalog and next / previous (the app owns the assets, so it owns the catalog); a single opaque `load(everything)` with change detection (a reconciler the app does not need, since it already knows what it is switching).
@@ -55,6 +55,7 @@ The reset chain mirrors `_reset_idx` (`core/engine/resetChain.ts`): `event(mode=
 - `actuator/`: an mjlab actuator's traced torque law, run without ONNX Runtime every substep: `onnx.ts` reads the graph's protobuf, `evaluator.ts` compiles it into synchronous elementwise steps, and `ActuatorSet.ts` holds each law's per-joint targets and writes its `ctrl` ([tracing.md](tracing.md)).
 - `rng.ts` (xoshiro128\*\*, snapshot-able): the one PRNG behind every `rand` input, never `Math.random()`.
 - `mdp/`: `operator.ts`, the operator's per-term overrides kept by name and the activity log behind `engine.mdp` (below).
+- `muscle/`: MyoSuite's muscles, drawn outside the model ([muscles.md](muscles.md)).
 - `policy/`, `scene/`, `xr/` (`handMocap.ts` injects a capsule per hand bone and writes `mocap_pos` / `mocap_quat`; `session.ts` builds each session's options and decides whether a scene can take the hands), and `engine/` (`runtime.ts` step loop and episode step counter, `controlStep.ts`, `yieldToBrowser.ts`, `resetChain.ts`, `viewer_config.ts`).
 
 Each manager is native orchestration around ONNX term bodies:

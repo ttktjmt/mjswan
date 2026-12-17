@@ -65,7 +65,10 @@ ENGINE_DIR = "assets"
 #: evaluates every physics substep, in place of the PD it computed and a DC motor's
 #: ``saturation_effort`` / ``velocity_limit``, which no build writes any more. An older
 #: engine would start every term as mjlab's, and run the plain PD or no torque at all.
-DOCUMENT_FORMAT = 11
+#:
+#: 12: a scene may carry ``muscles``, how it draws its muscles until the viewer changes
+#: it. An older engine would draw them as every other tendon.
+DOCUMENT_FORMAT = 12
 
 #: Input slots the runtime fills itself rather than from an observation group: the
 #: recurrent carry (``is_init``, ``adapt_hx``) and the step counter (``time_step``).

@@ -93,6 +93,7 @@ that renders documents of different authors gives each document its own engine.
 | `commands` | `CommandControls` | `set(id, value)`, `trigger(id)`. |
 | `debugVis` | `DebugVisControls` | `set(id, enabled)` for one drawing, `setEnabled(enabled)` for mjlab's Debug Viz **Enabled** over all of them. See [Debug Viz](#debug-viz). |
 | `cameraFeeds` | `CameraFeedControls` | `attach(id, canvas)` draws a camera sensor's images into a canvas and returns the detach; `setFrustum(id, shown)` is mjlab's **Frustum** switch. See [Camera feeds](#camera-feeds). |
+| `muscles` | `MuscleControls` | `set(partial)` changes how muscles are drawn, `reset()` returns to the scene's own view. See [Muscles](#muscles). |
 | `events` | `EventControls` | `fire(name)` for a `manual` term, `setArmed(name, armed)` for an `interval` one. `setArmed` is that term's `mdp.events` switch, so it is kept by name across policy loads. |
 | `mdp` | `MdpControls` | `terminations.set(name, patch)`, `events.set(name, patch)`, `events.trigger(name)` and `clear()`: the viewer's overrides of the running MDP's terminations and events. See [Operating the MDP](#operating-the-mdp). |
 | `interaction` | `InteractionControls` | `setMode(id)`, `getMode()`, `setParam(mode, name, value)`, `getParams(mode)`, `cancel()`. See [Pointer interaction](#pointer-interaction). |
@@ -128,6 +129,8 @@ interface MjswanEngineState {
   graphics: GraphicsSettings;
   /** Which of the shadow, reflection and haze switches change anything in the loaded model. */
   graphicsAvailable: { shadows: boolean; reflections: boolean; haze: boolean };
+  /** How muscles are drawn, and how many the model has to draw. */
+  muscles: { view: MuscleView; count: number };
   /** Event terms the operator can drive; empty when the scene has none. */
   events: ReadonlyArray<EventDescriptor>;
   /** The loaded MDP's terminations and events, their overrides, and what they did. */
@@ -212,6 +215,34 @@ checkbox reads, and whether it is `enabled`:
 `state.debugVisEnabled` is the folder's **Enabled**. mjlab's **All envs** has no
 counterpart: the browser runs one env. The bundled app draws the folder inside mjlab's
 **Scene** section, recorded from mjlab at build time (the manifest's `viewer_gui`).
+
+### Muscles
+
+The engine draws the muscles [MyoSuite](https://github.com/MyoHub/myosuite) draws: muscle
+actuators on a spatial tendon that starts at a site. `state.muscles.count` is how many the
+model has; the bundled app shows its **Muscle** folder, in the Scene section between
+Camera and Debug Viz, only when there are some. A `MuscleView` is that folder:
+
+| Field | Values |
+|---|---|
+| `type` | `normal` (default): the tendon path, as every tendon is drawn. `volumetric`: MyoSuite's tube along it, a fusiform belly with thin tendons. The folder's **Type**. |
+| `activation` | Colour each muscle by its activation, from `relaxedRgb` to `activeRgb`; a path brightens by the activation's fourth root, as MyoSuite's does. Off (default), a path is a tendon's colour and a tube MyoSuite's anatomical red. The folder's **Activation**. |
+| `relaxedRgb` | The colour at 0% activation in [0, 1], read as a geom's `rgba` is. `null` (default) takes MyoSuite's for the type: pale red for a tube, dark grey for a path. The folder's **0%**. |
+| `activeRgb` | The colour at 100% activation, as `relaxedRgb`; MyoSuite's deep red for a tube, red for a path. The folder's **100%**. |
+| `scale` | MyoSuite's `muscle_scale`: multiplies every tube's radius. Default 1. |
+
+`activationColors(view)` gives the two colours a view draws, its own or MyoSuite's, and
+`muscleRgbToHex` / `hexToMuscleRgb` convert one for a host's colour input.
+
+A tube keeps the volume MyoSuite gives its muscle, so it thickens as the path shortens;
+activation changes only its colour. The shape is fixed at keyframe 0 (`qpos0` without
+one), so it does not depend on the pose a scene or policy starts from. A tendon that runs
+over pulleys gets a tube per branch, the belly on the first, as MyoSuite draws it.
+
+`muscles.set(partial)` changes the fields it names and keeps the rest; a colour set to
+`null` goes back to MyoSuite's. The scene's view (`SceneInput.muscles`, over the default)
+holds until then and comes back with `reset()` or the next `loadScene`. A skin that hides
+the tendons hides the tubes too. Muscles are drawn only, never simulated.
 
 ### Camera feeds
 
@@ -477,6 +508,7 @@ The engine never fetches. Every asset arrives as `Bytes`: an `ArrayBuffer`, or a
       policy?: PolicyInput | null;
       splat?: SplatInput | null;
       skin?: SkinInput | null;             // a skin posed from the robot; one that fails to load is skipped
+      muscles?: Partial<MuscleView> | null; // how muscles are drawn until engine.muscles changes it
       viewer?: ViewerConfig;
       graphics?: GraphicsInput;            // how it is drawn; absent, classic with MuJoCo's defaults
       terrainData?: TerrainData;           // spawn patches the policies' events may draw from

@@ -22,6 +22,7 @@ The defining architectural fact: mjswan reimplements none of mjlab's MDP term fu
 | [licenses.md](context/licenses.md) | `license/`: file locations, detection, identification and tiers, why files |
 | [cloud.md](context/cloud.md) | `cloud/`: what `publish` sends and refuses, and login |
 | [skins.md](context/skins.md) | `skin.py`, `rig/`, `core/skin/`: characters drawn outside the model |
+| [muscles.md](context/muscles.md) | `MuscleConfig`, `core/muscle/`: MyoSuite's muscles drawn as MyoSuite draws them, the port held to its code |
 | [frontend.md](context/frontend.md) | `template/`: the engine API, the step loop, `src/core/`, graphics, interaction with pick and preview, operator overrides (`engine.mdp`), the three builds, plugins and custom TS |
 | [ci.md](context/ci.md) | tests, workflows, release, deployment |
 | [dependencies.md](context/dependencies.md) | pins and why, MuJoCo on both sides, how releases enter the lock |
@@ -42,7 +43,8 @@ src/mjswan/          Python package: the object model at the root, one package p
   skin.py              SkinConfig / SkinHandle: a rigged character (.vrm or .glb) drawn over the
                        robot, posed from its bodies, outside the model; and ModelledSkinConfig,
                        a .glb modelled on the robot, fixed to its bodies
-  viewer.py            ViewerConfig: the camera, and the graphics settings (colour management, tone mapping)
+  viewer.py            ViewerConfig: the camera, and the graphics settings (colour management, tone mapping);
+                       MuscleConfig: how a scene draws its muscles
   mdp.py               MdpConfig: the five term sets a policy runs against, as one shared unit
   cli.py               Typer-based `mjswan` CLI
   _version.py          __version__ (read by hatch; the only underscore module at the root)
@@ -116,6 +118,7 @@ Builder(base_path, gtm_id, mt, debug)
               ├── .add_splat(name, source|url, ...) → SplatHandle
               ├── .add_splat_hf(repo_id, filename, ...) → SplatHandle  # downloaded, then bundled
               ├── .set_viewer(ViewerConfig)
+              ├── .set_muscles(MuscleConfig)      # the Muscle folder's defaults: type, activation colours
               ├── .add_skin(name, SkinConfig | ModelledSkinConfig) → SkinHandle  # a .vrm or .glb over the robot; outside the model
               ├── .set_events(events)             # the scene's default events for its policies
               └── .set_trace_env(env)             # required for a non-mjlab policy scene
