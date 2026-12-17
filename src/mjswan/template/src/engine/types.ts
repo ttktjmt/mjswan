@@ -15,6 +15,7 @@ import type { SplatTransform } from '../core/scene/splat';
 import type { ModelFormat } from '../core/scene/scene';
 import type { EnginePlugins } from '../core/plugins';
 import type { SkinConfig } from '../core/skin/config';
+import type { MuscleView } from '../core/muscle/muscles';
 import type { PrimitiveType } from '../core/scene/primitive';
 import type { HandleKind, PreviewGeom, PreviewInput } from '../core/scene/preview';
 import type { GeomType, PickHit } from '../core/interaction/pick';
@@ -49,7 +50,7 @@ export type {
 };
 
 // Bytes: asset bytes or a lazy loader. EnginePlugins: custom MDP terms, trusted-only.
-export type { Bytes, SplatTransform, ModelFormat, EnginePlugins, SkinConfig };
+export type { Bytes, SplatTransform, ModelFormat, EnginePlugins, SkinConfig, MuscleView };
 // What a host previews, where it would go, and what it edits.
 export type { PrimitiveType, GeomType, PreviewInput, PreviewGeom, HandleKind, PickHit };
 
@@ -102,6 +103,11 @@ export interface SceneInput {
   splat?: SplatInput | null;
   /** A file that fails to load warns and leaves the scene without it. */
   skin?: SkinInput | null;
+  /**
+   * How the scene draws its muscles until {@link MuscleControls} changes it, over the
+   * default: as every other tendon.
+   */
+  muscles?: Partial<MuscleView> | null;
   viewer?: ViewerConfig;
   /**
    * How the scene is drawn: MuJoCo's classic renderer or its Filament renderer's colour
@@ -136,6 +142,13 @@ export interface CameraControls {
   frame(): void;
   /** mjviser's "Track camera": follow the viewer config's tracked body. On by default. */
   setTracking(enabled: boolean): void;
+}
+
+export interface MuscleControls {
+  /** Change how muscles are drawn: fields left out keep theirs. */
+  set(view: Partial<MuscleView>): void;
+  /** Back to the scene's own view ({@link SceneInput.muscles}). */
+  reset(): void;
 }
 
 /**
@@ -458,6 +471,8 @@ export interface MjswanEngineState {
   graphics: GraphicsSettings;
   /** Which of the shadow, reflection and haze switches change anything in the loaded model. */
   graphicsAvailable: GraphicsAvailable;
+  /** How muscles are drawn, and how many the model has to draw. */
+  muscles: { view: MuscleView; count: number };
   /** Event terms the operator can drive; empty when the scene has none. */
   events: ReadonlyArray<EventDescriptor>;
   /** The loaded MDP's terminations and events, their overrides, and what they did. */
@@ -517,6 +532,7 @@ export interface MjswanEngine {
   readonly commands: CommandControls;
   readonly debugVis: DebugVisControls;
   readonly cameraFeeds: CameraFeedControls;
+  readonly muscles: MuscleControls;
   readonly events: EventControls;
   readonly mdp: MdpControls;
   readonly interaction: InteractionControls;

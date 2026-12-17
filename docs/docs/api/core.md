@@ -27,6 +27,8 @@ separately in the [Engine API](engine.md).
 
 ::: mjswan.ViewerConfig
 
+::: mjswan.MuscleConfig
+
 ::: mjswan.build_single_entity_trace_env
 
 ## Policies

@@ -28,6 +28,7 @@ import type { SplatTransform, SplatMesh } from '../scene/splat';
 import { SeeThrough } from '../scene/seeThrough';
 import type { Skin } from '../skin/skin';
 import type { SkinConfig } from '../skin/config';
+import { DEFAULT_MUSCLE_VIEW, mergeMuscleView, Muscles, type MuscleView } from '../muscle/muscles';
 import { InteractionManager, type InteractionSim } from '../interaction/InteractionManager';
 import { SurfacePicker, type PickHit } from '../interaction/pick';
 import { GeomPreview, type PreviewInput, type PreviewListener } from '../scene/preview';
@@ -275,6 +276,8 @@ export type ResolvedScene = {
   policy?: ResolvedPolicy | null;
   splat?: ResolvedSplat | null;
   skin?: ResolvedSkin | null;
+  /** The scene's own muscle view over the default, the one `resetMuscleView` returns to. */
+  muscles?: Partial<MuscleView> | null;
   viewer?: ViewerConfig | null;
   /** How the scene is drawn; absent, as MuJoCo's classic renderer with its defaults. */
   graphics?: GraphicsInput | null;
@@ -475,6 +478,10 @@ export class mjswanRuntime {
   private currentSplatTransform: SplatTransform;
   /** The skin on show, posed from the robot's bodies; outside the model. */
   private skin: Skin | null = null;
+  private muscleDefault: MuscleView = DEFAULT_MUSCLE_VIEW;
+  private muscleView: MuscleView = DEFAULT_MUSCLE_VIEW;
+  /** The model's muscles, rebuilt with it; null when it has none to draw. */
+  private muscles: Muscles | null = null;
   /**
    * Draws the robot a skin hides through it, to see how the two line up. One switch for
    * every skin, so it holds when the menu picks another.
@@ -729,6 +736,8 @@ export class mjswanRuntime {
       this.colliderMesh = null;
     }
     this.disposeSkin();
+    this.muscleDefault = mergeMuscleView(DEFAULT_MUSCLE_VIEW, scene.muscles ?? {});
+    this.muscleView = this.muscleDefault;
 
     // Initialize CommandManager with default velocity commands
     this.initializeCommands();
@@ -897,6 +906,9 @@ export class mjswanRuntime {
       this.decimation = decimationFor(this.controlDt ?? DEFAULT_VIEWER_CONTROL_DT, this.timestep);
       this.controlStep.restart();
 
+      this.muscles = Muscles.create(this.mujoco, this.mjModel, this.mujocoRoot ?? this.scene);
+      this.muscles?.setView(this.muscleView);
+
       this.lastSimState.bodies.clear();
       this.updateCachedState();
 
@@ -911,6 +923,8 @@ export class mjswanRuntime {
 
   /** Frees the model on the WASM heap, which nothing else does. Call with the loop stopped. */
   private releaseModel(): void {
+    this.muscles?.dispose();
+    this.muscles = null;
     this.mjData?.delete();
     this.mjModel?.delete();
     this.mjData = null;
@@ -1016,6 +1030,26 @@ export class mjswanRuntime {
     }
   }
 
+  /** `view` over the current one. */
+  setMuscleView(view: Partial<MuscleView>): void {
+    this.showMuscles(mergeMuscleView(this.muscleView, view));
+  }
+
+  resetMuscleView(): void {
+    this.showMuscles(this.muscleDefault);
+  }
+
+  get muscleReport(): { view: MuscleView; count: number } {
+    return { view: this.muscleView, count: this.muscles?.count ?? 0 };
+  }
+
+  private showMuscles(view: MuscleView): void {
+    this.muscleView = view;
+    this.muscles?.setView(view);
+    // The loop redraws at its next step; a paused one has none.
+    if (!this.running) this.updateCachedState();
+  }
+
   /** Show `skin` in place of the current one (or none); live, the model untouched. */
   async setSkin(skin: ResolvedSkin | null): Promise<void> {
     this.disposeSkin();
@@ -1074,6 +1108,7 @@ export class mjswanRuntime {
     const root = this.mujocoRoot;
     if (root?.cylinders) root.cylinders.visible = drawn;
     if (root?.spheres) root.spheres.visible = drawn;
+    this.muscles?.setDrawn(drawn);
   }
 
   /**
@@ -2599,6 +2634,7 @@ export class mjswanRuntime {
       }
     }
 
+    this.muscles?.update(this.mjData);
     snapshotTendons(this.mjData, this.lastSimState.tendons);
   }
 
@@ -2792,6 +2828,7 @@ export class mjswanRuntime {
       updateLightsFromData(this.mujoco, this.mjData, this.lights);
       this.cameraFeeds.pose(this.mjData);
 
+      this.muscles?.commit(this.lastSimState.tendons);
       // Hidden under a skin: posed again from the latest snapshot once shown.
       if (this.mujocoRoot?.cylinders?.visible) {
         updateTendonRendering(
@@ -2800,7 +2837,8 @@ export class mjswanRuntime {
             cylinders: this.mujocoRoot.cylinders,
             spheres: this.mujocoRoot.spheres!,
           },
-          this.lastSimState.tendons
+          this.lastSimState.tendons,
+          this.muscles?.paint
         );
       }
     }

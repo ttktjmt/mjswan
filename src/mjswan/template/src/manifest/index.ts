@@ -26,7 +26,7 @@ import {
   type ColorManagement,
   type ToneMappingName,
 } from '../core/scene/graphicsSettings';
-import type { PolicyInput, SceneInput, SkinInput, SplatInput } from '../engine/types';
+import type { MuscleView, PolicyInput, SceneInput, SkinInput, SplatInput } from '../engine/types';
 import type { OnFire, TermDefaults } from '../core/mdp/operator';
 import { documentName, documentPath, isUrl, remoteUrl } from './path';
 import { isReleaseVersion } from './version';
@@ -173,6 +173,8 @@ export interface ManifestScene {
   splat_section?: boolean;
   splats?: ManifestSplat[];
   skins?: ManifestSkin[];
+  /** How the scene draws its muscles until the viewer changes it (`set_muscles`). */
+  muscles?: ManifestMuscles;
   credits?: ManifestCredit[];
   /** What each term does when the viewer opens, by name (format 11); absent, mjlab's. */
   term_defaults?: ManifestTermDefaults;
@@ -332,11 +334,11 @@ export function sanitizeName(name: string): string {
  * image-shaped policy input, a skin modelled on the robot (`fit: 'modelled'`), with
  * `align`, `rest_qpos`, a solid material and `hide_tendons`, and a scene's `graphics`;
  * 10 an action term's DC motor `saturation_effort` and `velocity_limit`; 11 a scene's
- * `term_defaults` and an MDP's `actuators`, traced torque laws. Bump it with
- * `DOCUMENT_FORMAT` (`document/manifest.py`) and add a row to the format table in
- * context/document.md.
+ * `term_defaults` and an MDP's `actuators`, traced torque laws; 12 a scene's `muscles`.
+ * Bump it with `DOCUMENT_FORMAT` (`document/manifest.py`) and add a row to the format
+ * table in context/document.md.
  */
-export const MAX_DOCUMENT_FORMAT = 11;
+export const MAX_DOCUMENT_FORMAT = 12;
 
 /**
  * Refuse a document this reader cannot read: one without a `format`, one newer than it
@@ -445,6 +447,26 @@ function toViewerConfig(camera: ManifestCamera | undefined, format: number): Vie
   if (camera.height !== undefined) view.height = camera.height;
   if (camera.width !== undefined) view.width = camera.width;
   return view;
+}
+
+/** `MuscleConfig` as written: a colour left to MyoSuite's is absent. */
+export interface ManifestMuscles {
+  type?: MuscleView['type'];
+  activation?: boolean;
+  relaxed_rgb?: [number, number, number];
+  active_rgb?: [number, number, number];
+  scale?: number;
+}
+
+/** The manifest's snake_case `muscles` as the engine's view, over its default. */
+function toMuscleView(muscles: ManifestMuscles): Partial<MuscleView> {
+  return {
+    type: muscles.type,
+    activation: muscles.activation,
+    relaxedRgb: muscles.relaxed_rgb,
+    activeRgb: muscles.active_rgb,
+    scale: muscles.scale,
+  };
 }
 
 /** The manifest's snake_case `graphics` as the engine's settings; without it (format 8 and below), MuJoCo's defaults. */
@@ -609,6 +631,7 @@ function toSceneEntry(
         policy: policy ? buildPolicy(dir, scene, policy, source) : null,
         splat: splat ? buildSplat(dir, splat, source, remote) : null,
         skin: skin ? buildSkin(skin) : null,
+        muscles: scene.muscles ? toMuscleView(scene.muscles) : null,
         viewer: toViewerConfig(scene.camera, format),
         graphics,
         terrainData: scene.terrain_data,

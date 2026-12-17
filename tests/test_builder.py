@@ -662,6 +662,82 @@ class TestSaveConfigJson:
         assert isinstance(config["projects"], list)
         assert len(config["projects"]) == 1
 
+    def test_scene_carries_its_muscle_view_only_when_set(
+        self, tmp_path, minimal_model, build_manifest
+    ):
+        builder = Builder()
+        project = builder.add_project(name="P")
+        project.add_scene(control_dt=0.02, name="Plain", model=minimal_model)
+        project.add_scene(
+            control_dt=0.02, name="Muscles", model=minimal_model
+        ).set_muscles(
+            mjswan.MuscleConfig(
+                type="volumetric", activation=True, active_rgb=(0.1, 0.4, 0.9)
+            )
+        )
+        build_manifest(builder, tmp_path / "out")
+        plain, muscles = self._read_config(tmp_path)["projects"][0]["scenes"]
+        assert "muscles" not in plain
+        # The colour left out is MyoSuite's, which the engine picks by type.
+        assert muscles["muscles"] == {
+            "type": "volumetric",
+            "activation": True,
+            "active_rgb": [0.1, 0.4, 0.9],
+            "scale": 1.0,
+        }
+
+    @pytest.mark.parametrize(
+        "field",
+        [
+            {"type": "paths"},
+            {"scale": 0.0},
+            {"relaxed_rgb": (0.1, 0.4)},
+            {"active_rgb": (0.1, 0.4, 1.2)},
+            {"active_rgb": (0.1, 0.4, float("nan"))},
+        ],
+    )
+    def test_muscle_config_refuses_what_the_engine_cannot_draw(self, field):
+        with pytest.raises(ValueError, match="MuscleConfig"):
+            mjswan.MuscleConfig(**field)
+
+    @pytest.mark.parametrize(
+        "field",
+        [
+            {"activation": 1},
+            {"scale": True},
+            {"scale": "2"},
+            {"relaxed_rgb": (True, False, False)},
+            {"active_rgb": ("1", "0", "0")},
+        ],
+    )
+    def test_muscle_config_refuses_what_the_manifest_cannot_carry(self, field):
+        with pytest.raises(TypeError, match="MuscleConfig"):
+            mjswan.MuscleConfig(**field)
+
+    def test_muscle_config_writes_numpy_numbers_as_json_numbers(
+        self, tmp_path, minimal_model, build_manifest
+    ):
+        np = pytest.importorskip("numpy")
+        builder = Builder()
+        builder.add_project(name="P").add_scene(
+            control_dt=0.02, name="S", model=minimal_model
+        ).set_muscles(
+            mjswan.MuscleConfig(
+                relaxed_rgb=np.array([0.5, 0.25, 1.0]),
+                active_rgb=(np.float32(0.5), 0.25, 0),
+                scale=np.float32(2.0),
+            )
+        )
+        build_manifest(builder, tmp_path / "out")
+        scene = self._read_config(tmp_path)["projects"][0]["scenes"][0]
+        assert scene["muscles"] == {
+            "type": "normal",
+            "activation": False,
+            "relaxed_rgb": [0.5, 0.25, 1.0],
+            "active_rgb": [0.5, 0.25, 0.0],
+            "scale": 2.0,
+        }
+
     def test_project_name_and_id_in_config(
         self, tmp_path, minimal_model, build_manifest
     ):

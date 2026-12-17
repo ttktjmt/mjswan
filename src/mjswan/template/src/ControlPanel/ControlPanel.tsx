@@ -37,7 +37,8 @@ import { InteractionSection } from './InteractionSection';
 import { WebXrSection } from './WebXrSection';
 import { SliderRow } from './SliderRow';
 import { SplatSection } from './SplatSection';
-import { ViewerGuiSection, type ViewerGuiBinding } from './ViewerGuiSection';
+import { hasViewerGuiFolder, ViewerGuiSection, type ViewerGuiBinding, type ViewerGuiInsert } from './ViewerGuiSection';
+import { MuscleSection } from './MuscleSection';
 import VIEWER_GUI_PATHS from './viewer_gui_bindings.json';
 import type { ViewerGuiNode } from '../manifest';
 import type {
@@ -52,6 +53,7 @@ import type {
   MdpState,
   InteractionModeDescriptor,
   InteractionModeId,
+  MuscleView,
   XrSessionDescriptor,
   XrSessionId,
 } from '../engine';
@@ -90,6 +92,10 @@ interface ControlPanelProps {
   skins: SelectOption[];
   skinValue: string | null;
   onSkinChange: (value: string | null) => void;
+  /** How muscles are drawn, from the engine state snapshot; the Muscle folder shows only when there are some. */
+  muscles?: { view: MuscleView; count: number };
+  /** Change how muscles are drawn (engine.muscles.set). */
+  onMusclesChange?: (view: Partial<MuscleView>) => void;
   /** Whether command controls are enabled */
   commandsEnabled?: boolean;
   /** Command descriptors from the engine state snapshot. */
@@ -290,6 +296,8 @@ function ControlPanel(props: ControlPanelProps) {
     skins,
     skinValue,
     onSkinChange,
+    muscles,
+    onMusclesChange,
     commandsEnabled = false,
     commands,
     commandValues,
@@ -373,6 +381,12 @@ function ControlPanel(props: ControlPanelProps) {
       onChange: (value) => onDebugVisEnabledChange(Boolean(value)),
     };
   }
+
+  // In mjlab's Scene section, between Camera and Debug Viz; a Scene section of its own without one.
+  const muscleInsert: ViewerGuiInsert | null =
+    muscles && muscles.count > 0 && onMusclesChange
+      ? { folder: 'Scene', before: 'Debug Viz', content: <MuscleSection view={muscles.view} onChange={onMusclesChange} /> }
+      : null;
 
   const handleReset = useCallback(() => {
     onReset?.();
@@ -804,7 +818,13 @@ function ControlPanel(props: ControlPanelProps) {
               bindings={viewerBindings}
               debugVis={debugVis}
               onDebugVisChange={(id, enabled) => onDebugVisChange?.(id, enabled)}
+              insert={muscleInsert}
             />
+          )}
+          {muscleInsert && !hasViewerGuiFolder(viewerGui ?? [], muscleInsert.folder) && (
+            <CommandSection label="Scene" expandByDefault={true}>
+              {muscleInsert.content}
+            </CommandSection>
           )}
 
           {/* Below Scene, as mjlab's viewer adds it. */}

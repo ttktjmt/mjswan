@@ -42,6 +42,7 @@ const MANIFEST: Manifest = {
             },
             { id: 'fox', name: 'Fox', format: 'gltf', path: 'assets/fox.glb', bones: { hips: 'trunk' }, nodes: { hips: 4 } },
           ],
+          muscles: { type: 'volumetric', activation: true, active_rgb: [0.1, 0.4, 0.9], scale: 1.5 },
           mdps: [
             {
               id: 'mdp_0',
@@ -94,6 +95,17 @@ describe('parseManifest', () => {
       ['sample_a', 'Sample A'],
       ['fox', 'Fox'],
     ]);
+  });
+
+  it("hands the scene's muscle view to the engine, a colour left out left to MyoSuite", async () => {
+    const scene = parseManifest(MANIFEST, fakeSource().source).projects[0].scenes[0];
+    expect((await scene.buildScene()).muscles).toEqual({
+      type: 'volumetric',
+      activation: true,
+      relaxedRgb: undefined,
+      activeRgb: [0.1, 0.4, 0.9],
+      scale: 1.5,
+    });
   });
 
   it('builds the skin asked for, by id, and none when none is', async () => {

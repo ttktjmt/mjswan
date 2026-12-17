@@ -33,6 +33,7 @@ import type {
   MdpControls,
   MjswanEngine,
   InteractionModeId,
+  MuscleControls,
   MjswanEngineState,
   PickHit,
   PolicyInput,
@@ -127,6 +128,7 @@ class Engine implements MjswanEngine {
   readonly commands: CommandControls;
   readonly debugVis: DebugVisControls;
   readonly cameraFeeds: CameraFeedControls;
+  readonly muscles: MuscleControls;
   readonly events: EventControls;
   readonly mdp: MdpControls;
   readonly interaction: InteractionControls;
@@ -190,6 +192,16 @@ class Engine implements MjswanEngine {
       attach: (id, canvas) => this.runtime.cameraFeeds.attach(id, canvas),
       setFrustum: (id, shown) => {
         this.runtime.cameraFeeds.setFrustum(id, shown);
+        this.refresh();
+      },
+    };
+    this.muscles = {
+      set: (view) => {
+        this.runtime.setMuscleView(view);
+        this.refresh();
+      },
+      reset: () => {
+        this.runtime.resetMuscleView();
         this.refresh();
       },
     };
@@ -278,6 +290,7 @@ class Engine implements MjswanEngine {
       camera: { tracking: this.runtime.isCameraTracking, fovy: this.runtime.getCameraView().fovy },
       graphics: this.runtime.getGraphics(),
       graphicsAvailable: this.runtime.getGraphicsAvailable(),
+      muscles: this.runtime.muscleReport,
       events: this.runtime.eventControls(),
       mdp: this.runtime.mdpReport(),
       interactions: this.runtime.interactionModes().map((mode) => ({
@@ -340,6 +353,7 @@ class Engine implements MjswanEngine {
         policy: input.policy ? await resolvePolicy(input.policy) : null,
         splat: input.splat ? await resolveSplat(input.splat) : null,
         skin: input.skin ? await resolveSkin(input.skin) : null,
+        muscles: input.muscles ?? null,
         viewer: input.viewer ?? null,
         graphics: input.graphics ?? null,
         terrainData: input.terrainData ?? null,

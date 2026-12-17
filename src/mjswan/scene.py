@@ -60,7 +60,7 @@ from .skin import (
     resolve_skin,
 )
 from .splat import SplatConfig, SplatHandle
-from .viewer import ViewerConfig
+from .viewer import MuscleConfig, ViewerConfig
 
 if TYPE_CHECKING:
     import onnx
@@ -406,6 +406,10 @@ class SceneConfig:
 
     viewer: ViewerConfig | None = None
     """Optional viewer configuration for this scene."""
+
+    muscles: MuscleConfig | None = None
+    """How the scene draws its muscles until the viewer changes it; None draws them as
+    every other tendon."""
 
     term_defaults: dict[str, dict[str, Any]] = field(default_factory=dict)
     """What terms do when the viewer opens, by name, in the manifest's form
@@ -1827,6 +1831,34 @@ class SceneHandle:
             ```
         """
         self._config.viewer = config
+        return self
+
+    def set_muscles(self, config: MuscleConfig) -> SceneHandle:
+        """Set how the scene's muscles are drawn until the viewer changes it.
+
+        The Scene section's **Muscle** folder, ``?muscles=`` and the engine's
+        ``muscles.set`` change the view live, and its ``reset`` returns to this one.
+
+        Args:
+            config: The muscle view; see [MuscleConfig][].
+
+        Returns:
+            Self for method chaining.
+
+        Examples:
+            ```python
+            # MyoSuite's volumetric tubes, blue when relaxed, red when active
+            scene.set_muscles(
+                mjswan.MuscleConfig(
+                    type="volumetric",
+                    activation=True,
+                    relaxed_rgb=(0.1, 0.2, 0.6),
+                    active_rgb=(0.9, 0.1, 0.1),
+                )
+            )
+            ```
+        """
+        self._config.muscles = config
         return self
 
     def set_term_defaults(

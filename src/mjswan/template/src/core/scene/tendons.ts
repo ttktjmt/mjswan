@@ -8,6 +8,17 @@ export interface TendonMeshes {
   spheres: THREE.InstancedMesh;
 }
 
+/** Every tendon's colour unless painted, as a geom's `rgba` is read. */
+export const TENDON_RGB = [0.8, 0.3, 0.3] as const;
+
+/** Per-tendon colours, for a model whose muscles are drawn their own way (`Muscles`). */
+export interface TendonPaint {
+  /** RGB per tendon, as a geom's `rgba` is read. */
+  rgb: Float32Array;
+  /** 1 for a tendon drawn elsewhere, as a muscle tube. */
+  hidden: Uint8Array;
+}
+
 /** The tendon paths as the last snapshot left them. */
 export interface TendonState {
   wrapXpos: Float64Array;
@@ -29,9 +40,10 @@ const direction = new THREE.Vector3();
 const scale = new THREE.Vector3();
 const rotation = new THREE.Quaternion();
 const matrix = new THREE.Matrix4();
+const color = new THREE.Color();
 
 export function createTendonMeshes(mujocoRoot: THREE.Group, mjModel: MjModel): TendonMeshes {
-  const tendonMat = colorAsRgba(new THREE.MeshPhongMaterial({ color: new THREE.Color(0.8, 0.3, 0.3) }));
+  const tendonMat = colorAsRgba(new THREE.MeshPhongMaterial({ color: new THREE.Color(...TENDON_RGB) }));
 
   // A geom a tendon wraps puts two points on its path, so the paths hold up to 2 * nwrap.
   const capacity = 2 * mjModel.nwrap;
@@ -67,8 +79,16 @@ export function snapshotTendons(mjData: MjData, state: TendonState): void {
   state.stale = true;
 }
 
-/** Poses the meshes from the last snapshot, once however many steps the loop took since. */
-export function updateTendonRendering(mjModel: MjModel, tendonMeshes: TendonMeshes, state: TendonState): void {
+/**
+ * Poses the meshes from the last snapshot, once however many steps the loop took since;
+ * with `paint`, each tendon in its colour, or not at all.
+ */
+export function updateTendonRendering(
+  mjModel: MjModel,
+  tendonMeshes: TendonMeshes,
+  state: TendonState,
+  paint?: TendonPaint | null
+): void {
   if (!tendonMeshes.cylinders || !state.stale) {
     return;
   }
@@ -78,13 +98,19 @@ export function updateTendonRendering(mjModel: MjModel, tendonMeshes: TendonMesh
   const width = mjModel.tendon_width;
   let cylinders = 0;
   let spheres = 0;
+  // Painted, the instances carry the whole colour.
+  if (paint) (tendonMeshes.cylinders.material as THREE.MeshPhongMaterial).color.setRGB(1, 1, 1);
   for (let t = 0; t < wrapnum.length; t++) {
+    if (paint?.hidden[t]) continue;
+    if (paint) color.fromArray(paint.rgb, 3 * t);
     const r = width[t];
     const last = wrapadr[t] + wrapnum[t] - 1;
     for (let w = wrapadr[t]; w <= last; w++) {
       if (wrapObj[w] === PULLEY) continue;
       getPosition(wrapXpos, w, start);
-      tendonMeshes.spheres.setMatrixAt(spheres++, matrix.compose(start, IDENTITY, scale.set(r, r, r)));
+      tendonMeshes.spheres.setMatrixAt(spheres, matrix.compose(start, IDENTITY, scale.set(r, r, r)));
+      if (paint) tendonMeshes.spheres.setColorAt(spheres, color);
+      spheres++;
       if (w === last || wrapObj[w + 1] === PULLEY) continue;
       getPosition(wrapXpos, w + 1, end);
       matrix.compose(
@@ -92,7 +118,9 @@ export function updateTendonRendering(mjModel: MjModel, tendonMeshes: TendonMesh
         rotation.setFromUnitVectors(UP, direction.subVectors(end, start).normalize()),
         scale.set(r, start.distanceTo(end), r)
       );
-      tendonMeshes.cylinders.setMatrixAt(cylinders++, matrix);
+      tendonMeshes.cylinders.setMatrixAt(cylinders, matrix);
+      if (paint) tendonMeshes.cylinders.setColorAt(cylinders, color);
+      cylinders++;
     }
   }
 
@@ -100,6 +128,8 @@ export function updateTendonRendering(mjModel: MjModel, tendonMeshes: TendonMesh
   tendonMeshes.spheres.count = spheres;
   tendonMeshes.cylinders.instanceMatrix.needsUpdate = true;
   tendonMeshes.spheres.instanceMatrix.needsUpdate = true;
+  if (tendonMeshes.cylinders.instanceColor) tendonMeshes.cylinders.instanceColor.needsUpdate = true;
+  if (tendonMeshes.spheres.instanceColor) tendonMeshes.spheres.instanceColor.needsUpdate = true;
 
   if (cylinders > 0) {
     tendonMeshes.cylinders.computeBoundingSphere();

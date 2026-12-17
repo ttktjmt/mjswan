@@ -1,9 +1,10 @@
-"""Viewer configuration for mjswan scenes."""
+"""Viewer configuration for mjswan scenes: the camera, graphics settings and muscles."""
 
 from __future__ import annotations
 
 import enum
 import math
+import numbers
 from dataclasses import dataclass
 from typing import Any, Literal, get_args
 
@@ -139,8 +140,8 @@ class ViewerConfig:
 
     base_color_type: ColorSpace | None = None
     """Filament only: how an ``rgba`` is read. ``"srgb"`` decodes it (and a
-    [SolidShading][] colour, and the viewer's own: tendons, debug drawings, frustums),
-    ``"linear"`` takes it as written. Unset, the model's
+    [SolidShading][] colour, and the viewer's own: tendons, muscles, debug drawings,
+    frustums), ``"linear"`` takes it as written. Unset, the model's
     ``filament.material.base_color_type``, else ``"srgb"``."""
 
     enable_haze: bool = True
@@ -236,6 +237,87 @@ class ViewerConfig:
         )
 
 
+@dataclass(frozen=True)
+class MuscleConfig:
+    """How a scene draws its muscles until the viewer changes it.
+
+    Applied to a scene with [SceneHandle.set_muscles][]. The fields are the viewer's
+    **Muscle** folder, in the Scene section of a scene that has muscles: the muscles
+    MyoSuite draws, muscle actuators on a spatial tendon that starts at a site. They are
+    drawn only, never simulated. The defaults draw them as every other tendon.
+
+    Raises:
+        TypeError: If ``activation`` is not a bool, or ``scale`` or a colour channel is
+            not a number.
+        ValueError: If ``type`` is not one of its choices, ``scale`` is not positive and
+            finite, or a colour is not three channels in [0, 1].
+    """
+
+    type: Literal["normal", "volumetric"] = "normal"
+    """``normal`` draws the tendon path, as every tendon is drawn; ``volumetric``,
+    MyoSuite's tube along it, a fusiform belly that keeps its volume as the path
+    shortens."""
+
+    activation: bool = False
+    """Colour each muscle by its activation, from ``relaxed_rgb`` at 0% to ``active_rgb``
+    at 100%; a path brightens by the activation's fourth root, as MyoSuite's does.
+    Without it, a path is a tendon's colour and a tube MyoSuite's anatomical red."""
+
+    relaxed_rgb: tuple[float, float, float] | None = None
+    """The colour at 0% activation in [0, 1], read as a geom's ``rgba`` is. None takes
+    MyoSuite's for the type."""
+
+    active_rgb: tuple[float, float, float] | None = None
+    """The colour at 100% activation, as ``relaxed_rgb``."""
+
+    scale: float = 1.0
+    """MyoSuite's ``muscle_scale``: multiplies every tube's radius."""
+
+    def __post_init__(self) -> None:
+        if self.type not in ("normal", "volumetric"):
+            raise ValueError(
+                f"MuscleConfig.type must be 'normal' or 'volumetric', not {self.type!r}"
+            )
+        if not isinstance(self.activation, bool):
+            raise TypeError(
+                f"MuscleConfig.activation must be a bool, not {self.activation!r}"
+            )
+        _check_number("MuscleConfig.scale", self.scale)
+        if not (math.isfinite(self.scale) and self.scale > 0):
+            raise ValueError(f"MuscleConfig.scale must be positive, not {self.scale!r}")
+        for name in ("relaxed_rgb", "active_rgb"):
+            rgb = getattr(self, name)
+            if rgb is None:
+                continue
+            for channel in rgb:
+                _check_number(f"MuscleConfig.{name}", channel)
+            if not (
+                len(rgb) == 3 and all(math.isfinite(c) and 0 <= c <= 1 for c in rgb)
+            ):
+                raise ValueError(
+                    f"MuscleConfig.{name} must be three channels in [0, 1], not {rgb!r}"
+                )
+
+    def to_dict(self) -> dict[str, Any]:
+        """The manifest's ``muscles``: a colour left to MyoSuite's is absent."""
+        # A numpy number passes the checks, but JSON writes only Python's own.
+        entry: dict[str, Any] = {
+            "type": self.type,
+            "activation": self.activation,
+            "scale": float(self.scale),
+        }
+        for name in ("relaxed_rgb", "active_rgb"):
+            if (rgb := getattr(self, name)) is not None:
+                entry[name] = [float(c) for c in rgb]
+        return entry
+
+
+def _check_number(name: str, value: Any) -> None:
+    # A bool is an int, but the manifest would carry it as true, which the engine refuses.
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        raise TypeError(f"{name} must be a number, not {value!r}")
+
+
 def _check_choice(name: str, value: Any, choices: Any) -> None:
     if value is not None and value not in get_args(choices):
         raise ValueError(
@@ -243,4 +325,10 @@ def _check_choice(name: str, value: Any, choices: Any) -> None:
         )
 
 
-__all__ = ["ColorManagement", "ColorSpace", "ToneMapping", "ViewerConfig"]
+__all__ = [
+    "ColorManagement",
+    "ColorSpace",
+    "MuscleConfig",
+    "ToneMapping",
+    "ViewerConfig",
+]

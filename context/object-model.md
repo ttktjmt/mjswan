@@ -51,8 +51,10 @@ Holds an `onnx.ModelProto`, its `MdpConfig`, the checkpoint's own metadata (`pol
 
 A rigged character drawn over the robot, outside the model: [skins.md](skins.md).
 
-## `viewer.py`: `ViewerConfig`
+## `viewer.py`: `ViewerConfig` and `MuscleConfig`
 
 Camera parameters (lookat, distance, fovy, elevation, azimuth) and tracking mode (`OriginType`: AUTO / WORLD / ASSET_ROOT / ASSET_BODY). Elevation and azimuth are MuJoCo's (the direction the camera looks), so an mjlab task's values carry over unchanged. `ViewerConfig.from_position()` computes spherical params from a Cartesian viewer position.
 
 The graphics settings follow mjlab's fields: `color_management` (`"classic"`, MuJoCo's classic renderer's colours, or `"filament"`, its Filament renderer's colour management, tone mapping and exposure), the Filament-only `tone_mapping`, `exposure` (stops), `output_color_space` and `base_color_type`, which a classic config refuses, and `enable_shadows` / `enable_reflections` / `enable_haze`, MuJoCo's `mjRND_*` flags. The manifest carries them as the scene's `graphics`, beside `camera`; `SceneHandle.viewer` hands the config back for `dataclasses.replace`. How the build resolves them and the browser draws them: [build.md](build.md), [frontend.md](frontend.md).
+
+`MuscleConfig` is how a scene draws its muscles until the viewer changes it, set with `SceneHandle.set_muscles` and carried as the scene's `muscles`: [muscles.md](muscles.md).
