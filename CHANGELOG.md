@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The default always applied; only the warning was wrong. ([#262](https://github.com/ttktjmt/mjswan/pull/262))
 - **An actuator's joints take the names the scene's model gives them**, not a prefix guessed from the policy's joint names.
   A term on a second entity beside a `robot/...` policy no longer stops it loading; a joint the model lacks fails the build. ([#266](https://github.com/ttktjmt/mjswan/pull/266))
+- **A skybox draws all six faces on Firefox for Android**, where a face could come out black or show another face's image.
+  A cube texture's faces now reach WebGL as bytes, with no 2D canvas between. ([#275](https://github.com/ttktjmt/mjswan/pull/275))
 
 ## [0.14.0] - 2026-12-02
 
