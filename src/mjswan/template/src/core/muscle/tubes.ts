@@ -1,6 +1,7 @@
 // Ported from MyoSuite (myosuite/viz/muscle_tubes.py, blender_render.py), Copyright (c)
 // MyoSuite Authors, Apache-2.0; modified for mjswan. See NOTICE.
 import type { MainModule, MjModel } from 'mujoco';
+import { decodeNames } from '../onnx/slotReader/indexing';
 
 /** MyoSuite's muscle colours, as its `rgba`. */
 export const MUSCLE_RELAXED = [0.5, 0.16, 0.15] as const;
@@ -52,8 +53,9 @@ export function branchCount(mujoco: MainModule, model: MjModel, tendon: number):
   const pulley = mujoco.mjtWrap.mjWRAP_PULLEY.value;
   const adr = model.tendon_adr[tendon];
   const wrapType = model.wrap_type;
+  const end = adr + model.tendon_num[tendon];
   let branches = 1;
-  for (let w = adr; w < adr + model.tendon_num[tendon]; w++) if (wrapType[w] === pulley) branches++;
+  for (let w = adr; w < end; w++) if (wrapType[w] === pulley) branches++;
   return branches;
 }
 
@@ -122,8 +124,8 @@ export function muscleShapes(
   lengths: ArrayLike<number>,
 ): MuscleShape[] {
   const n = actuators.length;
-  // Names first: each accessor allocates on the WASM heap, which can detach the views below.
-  const groups = actuators.map((a) => referenceGroup(model.actuator(a).name));
+  const names = decodeNames(model, model.nu, model.name_actuatoradr);
+  const groups = actuators.map((a) => referenceGroup(names[a]));
   const gainprm = model.actuator_gainprm;
   const stride = gainprm.length / model.nu;
   const acc0 = model.actuator_acc0;
