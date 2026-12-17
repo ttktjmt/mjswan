@@ -196,8 +196,7 @@ describe('which switches change anything', () => {
         <geom type="plane" size="0 0 0.05" rgba="0.5 0.5 0.5 1"/>
       </worldbody>
     </mujoco>`;
-    // Compiled alone: building the skybox's cube texture needs a browser canvas, and the
-    // rule reads only the model's textures and the plane drawn for its geom.
+    // Compiled alone: the rule reads only the model's textures and the plane drawn for its geom.
     mujoco.FS.writeFile('/working/sky.xml', xml);
     const model = mujoco.MjModel.from_xml_path('/working/sky.xml');
     const skyRoot = new THREE.Group();
