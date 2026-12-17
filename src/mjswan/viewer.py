@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import enum
 import math
-from dataclasses import asdict, dataclass
+import numbers
+from dataclasses import dataclass
 from typing import Any, Literal, get_args
 
 ColorManagement = Literal["classic", "filament"]
@@ -247,8 +248,10 @@ class MuscleConfig:
     which is what the defaults draw.
 
     Raises:
-        ValueError: If ``type`` is not one of its choices, ``scale`` is not a positive
-            finite number, or a colour is not three channels in [0, 1].
+        TypeError: If ``activation`` is not a bool, or ``scale`` or a colour channel is
+            not a number.
+        ValueError: If ``type`` is not one of its choices, ``scale`` is not positive and
+            finite, or a colour is not three channels in [0, 1].
     """
 
     type: Literal["normal", "volumetric"] = "normal"
@@ -276,16 +279,21 @@ class MuscleConfig:
             raise ValueError(
                 f"MuscleConfig.type must be 'normal' or 'volumetric', not {self.type!r}"
             )
+        if not isinstance(self.activation, bool):
+            raise TypeError(
+                f"MuscleConfig.activation must be a bool, not {self.activation!r}"
+            )
+        _check_number("MuscleConfig.scale", self.scale)
         if not (math.isfinite(self.scale) and self.scale > 0):
             raise ValueError(f"MuscleConfig.scale must be positive, not {self.scale!r}")
         for name in ("relaxed_rgb", "active_rgb"):
             rgb = getattr(self, name)
-            if rgb is not None and not (
-                len(rgb) == 3
-                and all(
-                    isinstance(c, (int, float)) and math.isfinite(c) and 0 <= c <= 1
-                    for c in rgb
-                )
+            if rgb is None:
+                continue
+            for channel in rgb:
+                _check_number(f"MuscleConfig.{name}", channel)
+            if not (
+                len(rgb) == 3 and all(math.isfinite(c) and 0 <= c <= 1 for c in rgb)
             ):
                 raise ValueError(
                     f"MuscleConfig.{name} must be three channels in [0, 1], not {rgb!r}"
@@ -293,7 +301,22 @@ class MuscleConfig:
 
     def to_dict(self) -> dict[str, Any]:
         """The manifest's ``muscles``: a colour left to MyoSuite's is absent."""
-        return {k: v for k, v in asdict(self).items() if v is not None}
+        # A numpy number passes the checks, but JSON writes only Python's own.
+        entry: dict[str, Any] = {
+            "type": self.type,
+            "activation": self.activation,
+            "scale": float(self.scale),
+        }
+        for name in ("relaxed_rgb", "active_rgb"):
+            if (rgb := getattr(self, name)) is not None:
+                entry[name] = [float(c) for c in rgb]
+        return entry
+
+
+def _check_number(name: str, value: Any) -> None:
+    # A bool is an int, but the manifest would carry it as true, which the engine refuses.
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        raise TypeError(f"{name} must be a number, not {value!r}")
 
 
 def _check_choice(name: str, value: Any, choices: Any) -> None:
