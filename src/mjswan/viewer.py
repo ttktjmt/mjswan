@@ -1,4 +1,4 @@
-"""Viewer configuration for mjswan scenes: the camera, and how muscles are drawn."""
+"""Viewer configuration for mjswan scenes: the camera, graphics settings and muscles."""
 
 from __future__ import annotations
 
