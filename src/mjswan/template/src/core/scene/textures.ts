@@ -98,7 +98,23 @@ function create2DTexture(mjModel: MjModel, texId: number): THREE.DataTexture | n
   return texture;
 }
 
-function createCubeTexture(mjModel: MjModel, texId: number, faceOrder = [3, 2, 0, 1, 4, 5]): THREE.CubeTexture | null {
+/** Reverses each row of a square RGBA face in place. */
+function mirrorRows(face: Uint8Array, size: number): void {
+  const pixels = new Uint32Array(face.buffer, face.byteOffset, face.length / 4);
+  for (let row = 0; row < pixels.length; row += size) pixels.subarray(row, row + size).reverse();
+}
+
+/**
+ * The faces go to WebGL as bytes, as a 2D texture's do: a 2D canvas between them can hand
+ * WebGL an empty face, or another face's image, with no error (Firefox for Android).
+ * `mirror` reverses each face's rows: MuJoCo's cubemap is seen from outside, a skybox from inside.
+ */
+function createCubeTexture(
+  mjModel: MjModel,
+  texId: number,
+  faceOrder = [3, 2, 0, 1, 4, 5],
+  mirror = false,
+): THREE.CubeTexture | null {
   const width = mjModel.tex_width ? Number(mjModel.tex_width[texId]) : 0;
   const height = mjModel.tex_height ? Number(mjModel.tex_height[texId]) : 0;
 
@@ -145,42 +161,12 @@ function createCubeTexture(mjModel: MjModel, texId: number, faceOrder = [3, 2, 0
     const src = mjModel.tex_data.subarray(faceOffset, faceOffset + faceSrcByteCount);
     const faceData = new Uint8Array(facePixelCount * 4);
     expandChannelsToRGBA(src, faceData, nchannel);
+    if (mirror) mirrorRows(faceData, faceSize);
     faces.push(faceData);
   }
 
-  const reorderedFaces = faceOrder.map(i => faces[i]);
-
-  const cubeTexture = new THREE.CubeTexture();
-
-  const probe = document.createElement('canvas');
-  if (!probe.getContext('2d')) {
-    console.warn(`2D canvas context unavailable; cannot create cube texture texId ${texId}`);
-    return null;
-  }
-
-  const images: HTMLCanvasElement[] = [];
-  for (let i = 0; i < reorderedFaces.length; i++) {
-    const faceData = reorderedFaces[i];
-    const canvas = document.createElement('canvas');
-    canvas.width = faceSize;
-    canvas.height = faceHeight;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      console.warn(`Failed to acquire 2D context for cube face ${i} in texId ${texId}`);
-      return null;
-    }
-    const imageData = ctx.createImageData(faceSize, faceHeight);
-    imageData.data.set(faceData);
-    ctx.putImageData(imageData, 0, 0);
-    images.push(canvas);
-  }
-
-  cubeTexture.image = images as unknown as HTMLImageElement[];
-
-  if (cubeTexture.image.some((img) => img === null)) {
-    console.warn(`Failed to create canvas for one or more faces in texId ${texId}`);
-    return null;
-  }
+  const images = faceOrder.map((i) => new THREE.DataTexture(faces[i], faceSize, faceHeight));
+  const cubeTexture = new THREE.CubeTexture(images as unknown as HTMLImageElement[]);
 
   cubeTexture.needsUpdate = true;
   cubeTexture.format = THREE.RGBAFormat;
@@ -234,24 +220,8 @@ export function createSkyboxTexture(mujoco: MainModule, mjModel: MjModel): THREE
     if (Number(mjModel.tex_type[i]) === mujoco.mjtTexture.mjTEXTURE_SKYBOX.value) {
       // Use identity face order: MuJoCo stores skybox faces with +Z (index 2) as up and -Z (index 3) as down,
       // which maps directly to Three.js +Y (index 2) up and -Y (index 3) down in the CubeTexture layout.
-      const cube = createCubeTexture(mjModel, i, [0, 1, 2, 3, 4, 5]);
-      if (cube) {
-        // Flip faces horizontally: MuJoCo's cubemap is outside-in, but a Three.js skybox is viewed from inside.
-        const faces = cube.image as unknown as HTMLCanvasElement[];
-        for (let f = 0; f < faces.length; f++) {
-          const src = faces[f];
-          const flipped = document.createElement('canvas');
-          flipped.width = src.width;
-          flipped.height = src.height;
-          const ctx = flipped.getContext('2d')!;
-          ctx.translate(src.width, 0);
-          ctx.scale(-1, 1);
-          ctx.drawImage(src, 0, 0);
-          faces[f] = flipped;
-        }
-        cube.colorSpace = colorSpaceOf(mujoco, mjModel, i);
-        cube.needsUpdate = true;
-      }
+      const cube = createCubeTexture(mjModel, i, [0, 1, 2, 3, 4, 5], true);
+      if (cube) cube.colorSpace = colorSpaceOf(mujoco, mjModel, i);
       return cube;
     }
   }
@@ -260,7 +230,7 @@ export function createSkyboxTexture(mujoco: MainModule, mjModel: MjModel): THREE
 
 /**
  * An sRGB cube texture decoded into linear half floats, read as written: what Filament
- * draws an sRGB sky as. Its faces are the canvases `createCubeTexture` drew.
+ * draws an sRGB sky as.
  */
 export function linearCube(cube: THREE.CubeTexture): THREE.CubeTexture {
   const decode = new Uint16Array(256);
@@ -268,8 +238,8 @@ export function linearCube(cube: THREE.CubeTexture): THREE.CubeTexture {
   for (let i = 0; i < 256; i++) {
     decode[i] = THREE.DataUtils.toHalfFloat(colour.setRGB(i / 255, i / 255, i / 255, THREE.SRGBColorSpace).r);
   }
-  const faces = (cube.image as unknown as HTMLCanvasElement[]).map((canvas) => {
-    const { data, width, height } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+  const faces = (cube.image as unknown as THREE.DataTexture[]).map(({ image }) => {
+    const { data, width, height } = image as { data: Uint8Array; width: number; height: number };
     const half = new Uint16Array(data.length);
     for (let i = 0; i < data.length; i += 4) {
       half[i] = decode[data[i]];
