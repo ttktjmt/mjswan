@@ -71,6 +71,25 @@ describe('cube textures', () => {
     expect(facesOf(box)).toEqual([0, 1, 2, 3, 4, 5].map((f) => storedFace(1, f)));
   });
 
+  it('fit the device cube size limit and keep the face order', () => {
+    const limit = SIZE / 2;
+    const cube = createTexture({ mujoco, mjModel, texId: 1, maxCubemapSize: limit }) as THREE.CubeTexture;
+    const sky = createSkyboxTexture(mujoco, mjModel, limit)!;
+
+    for (const texture of [cube, sky]) {
+      for (const face of texture.image as unknown as THREE.DataTexture[]) {
+        expect(face.image.width).toBe(limit);
+        expect(face.image.height).toBe(limit);
+      }
+    }
+
+    for (const [i, sourceFace] of [3, 2, 0, 1, 4, 5].entries()) {
+      const input = storedFace(1, sourceFace);
+      const sourceOffset = (SIZE + 1) * 4;
+      expect(facesOf(cube)[i].slice(0, 4)).toEqual(input.slice(sourceOffset, sourceOffset + 4));
+    }
+  });
+
   it('decode the sky Filament draws from the same bytes', () => {
     const sky = createSkyboxTexture(mujoco, mjModel)!;
     const linear = linearCube(sky);

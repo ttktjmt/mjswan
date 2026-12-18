@@ -7,6 +7,7 @@ interface CreateTextureParams {
   texId: number;
   /** A cube texture's faces, as indices into MuJoCo's order (+X, -X, +Y, -Y, +Z, -Z). */
   cubeFaceOrder?: number[];
+  maxCubemapSize?: number;
 }
 
 function expandChannelsToRGBA(src: Uint8Array, dest: Uint8Array, nchannel: number): void {
@@ -104,6 +105,20 @@ function mirrorRows(face: Uint8Array, size: number): void {
   for (let row = 0; row < pixels.length; row += size) pixels.subarray(row, row + size).reverse();
 }
 
+function downsampleFace(src: Uint8Array, size: number, target: number, channels: number): Uint8Array {
+  const dest = new Uint8Array(target * target * channels);
+  const scale = size / target;
+  for (let y = 0; y < target; y++) {
+    const sourceRow = Math.floor((y + 0.5) * scale) * size;
+    for (let x = 0; x < target; x++) {
+      const from = (sourceRow + Math.floor((x + 0.5) * scale)) * channels;
+      const to = (y * target + x) * channels;
+      for (let c = 0; c < channels; c++) dest[to + c] = src[from + c];
+    }
+  }
+  return dest;
+}
+
 /**
  * The faces go to WebGL as bytes, as a 2D texture's do: a 2D canvas between them can hand
  * WebGL an empty face, or another face's image, with no error (Firefox for Android).
@@ -114,6 +129,7 @@ function createCubeTexture(
   texId: number,
   faceOrder = [3, 2, 0, 1, 4, 5],
   mirror = false,
+  maxCubemapSize = Infinity,
 ): THREE.CubeTexture | null {
   const width = mjModel.tex_width ? Number(mjModel.tex_width[texId]) : 0;
   const height = mjModel.tex_height ? Number(mjModel.tex_height[texId]) : 0;
@@ -122,7 +138,7 @@ function createCubeTexture(
     return null;
   }
 
-  let faceSize = width;
+  const faceSize = width;
   let faceHeight: number;
   let isRepeated: boolean;
 
@@ -147,6 +163,7 @@ function createCubeTexture(
 
   const facePixelCount = faceSize * faceHeight;
   const faceSrcByteCount = facePixelCount * nchannel;
+  const targetSize = Math.min(faceSize, maxCubemapSize);
 
   const faces: Uint8Array[] = [];
 
@@ -159,13 +176,14 @@ function createCubeTexture(
     }
 
     const src = mjModel.tex_data.subarray(faceOffset, faceOffset + faceSrcByteCount);
-    const faceData = new Uint8Array(facePixelCount * 4);
-    expandChannelsToRGBA(src, faceData, nchannel);
-    if (mirror) mirrorRows(faceData, faceSize);
+    const face = targetSize < faceSize ? downsampleFace(src, faceSize, targetSize, nchannel) : src;
+    const faceData = new Uint8Array(targetSize * targetSize * 4);
+    expandChannelsToRGBA(face, faceData, nchannel);
+    if (mirror) mirrorRows(faceData, targetSize);
     faces.push(faceData);
   }
 
-  const images = faceOrder.map((i) => new THREE.DataTexture(faces[i], faceSize, faceHeight));
+  const images = faceOrder.map((i) => new THREE.DataTexture(faces[i], targetSize, targetSize));
   const cubeTexture = new THREE.CubeTexture(images as unknown as HTMLImageElement[]);
 
   cubeTexture.needsUpdate = true;
@@ -193,6 +211,7 @@ export function createTexture({
   mjModel,
   texId,
   cubeFaceOrder,
+  maxCubemapSize,
 }: CreateTextureParams): THREE.Texture | null {
   if (!mjModel || texId < 0) {
     return null;
@@ -204,7 +223,7 @@ export function createTexture({
   if (type === mujoco.mjtTexture.mjTEXTURE_2D.value) {
     texture = create2DTexture(mjModel, texId);
   } else if (type === mujoco.mjtTexture.mjTEXTURE_CUBE.value) {
-    texture = createCubeTexture(mjModel, texId, cubeFaceOrder);
+    texture = createCubeTexture(mjModel, texId, cubeFaceOrder, false, maxCubemapSize);
   } else {
     console.warn(`Unsupported texture type ${type} for texId: ${texId}`);
   }
@@ -212,7 +231,11 @@ export function createTexture({
   return texture;
 }
 
-export function createSkyboxTexture(mujoco: MainModule, mjModel: MjModel): THREE.CubeTexture | null {
+export function createSkyboxTexture(
+  mujoco: MainModule,
+  mjModel: MjModel,
+  maxCubemapSize?: number,
+): THREE.CubeTexture | null {
   if (!mjModel.tex_type) {
     return null;
   }
@@ -220,7 +243,7 @@ export function createSkyboxTexture(mujoco: MainModule, mjModel: MjModel): THREE
     if (Number(mjModel.tex_type[i]) === mujoco.mjtTexture.mjTEXTURE_SKYBOX.value) {
       // Use identity face order: MuJoCo stores skybox faces with +Z (index 2) as up and -Z (index 3) as down,
       // which maps directly to Three.js +Y (index 2) up and -Y (index 3) down in the CubeTexture layout.
-      const cube = createCubeTexture(mjModel, i, [0, 1, 2, 3, 4, 5], true);
+      const cube = createCubeTexture(mjModel, i, [0, 1, 2, 3, 4, 5], true, maxCubemapSize);
       if (cube) cube.colorSpace = colorSpaceOf(mujoco, mjModel, i);
       return cube;
     }

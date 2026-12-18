@@ -858,7 +858,8 @@ export class mjswanRuntime {
       [this.mjModel, this.mjData, this.bodies, this.lights] = await loadSceneFromURL(
         this.mujoco,
         modelPath,
-        parent
+        parent,
+        this.renderer.capabilities.maxCubemapSize,
       );
 
       if (!this.mjModel || !this.mjData) {
@@ -1883,7 +1884,13 @@ export class mjswanRuntime {
       );
       if (this.cameraSensors.size > 0 && this.bodies) {
         const groups = this.cameraSensors.geomGroups();
-        addSensorGeomMeshes(this.mujoco, this.mjModel, { bodies: this.bodies }, groups);
+        addSensorGeomMeshes(
+          this.mujoco,
+          this.mjModel,
+          { bodies: this.bodies },
+          groups,
+          this.renderer.capabilities.maxCubemapSize,
+        );
         this.cameraFeeds.load(
           this.cameraSensors.feeds(this.mjModel),
           this.mjModel,
