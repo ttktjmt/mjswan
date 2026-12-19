@@ -1,13 +1,18 @@
 import * as THREE from 'three';
 import type { MainModule, MjModel } from 'mujoco';
 
+/** The largest texture and cube face the GPU takes, as `WebGLRenderer.capabilities` gives them. */
+export type TextureLimits = Pick<THREE.WebGLCapabilities, 'maxTextureSize' | 'maxCubemapSize'>;
+
+const NO_LIMITS: TextureLimits = { maxTextureSize: Infinity, maxCubemapSize: Infinity };
+
 interface CreateTextureParams {
   mujoco: MainModule;
   mjModel: MjModel;
   texId: number;
   /** A cube texture's faces, as indices into MuJoCo's order (+X, -X, +Y, -Y, +Z, -Z). */
   cubeFaceOrder?: number[];
-  maxCubemapSize?: number;
+  limits?: TextureLimits;
 }
 
 function expandChannelsToRGBA(src: Uint8Array, dest: Uint8Array, nchannel: number): void {
@@ -55,7 +60,70 @@ function expandChannelsToRGBA(src: Uint8Array, dest: Uint8Array, nchannel: numbe
   }
 }
 
-function create2DTexture(mjModel: MjModel, texId: number): THREE.DataTexture | null {
+/**
+ * The size an image fits `limit` at, its sides kept in ratio: three shrinks an image or a
+ * canvas over the GPU's limit, but uploads a `DataTexture` as it is, and the upload fails.
+ */
+function fit(texId: number, width: number, height: number, limit: number): [number, number] {
+  const longest = Math.max(width, height);
+  if (longest <= limit) return [width, height];
+  const w = Math.max(1, Math.round((width * limit) / longest));
+  const h = Math.max(1, Math.round((height * limit) / longest));
+  console.warn(`Texture ${texId} is ${width}x${height}, over this GPU's limit of ${limit}: drawn at ${w}x${h}`);
+  return [w, h];
+}
+
+/**
+ * For each of `to` pixels along a side of `from`: the `first` source pixel it covers, then, from
+ * `start`, the `part` of that one and of each next one it covers. Counted in 1 / (from * to)
+ * of the side, every edge falls on a whole number, so every sum below is whole and exact.
+ */
+function coverage(from: number, to: number) {
+  const first = new Int32Array(to);
+  const start = new Int32Array(to + 1);
+  const parts: number[] = [];
+  for (let o = 0; o < to; o++) {
+    const a = o * from;
+    const b = a + from;
+    first[o] = Math.floor(a / to);
+    start[o] = parts.length;
+    for (let i = first[o]; i * to < b; i++) parts.push(Math.min(b, (i + 1) * to) - Math.max(a, i * to));
+  }
+  start[to] = parts.length;
+  return { first, start, part: Float64Array.from(parts) };
+}
+
+/**
+ * An image of any channel count scaled down to `w` by `h`, each pixel the mean of the area
+ * it covers: a source pixel it covers in part counts by the part covered.
+ */
+function shrink(src: Uint8Array, width: number, height: number, channels: number, w: number, h: number): Uint8Array {
+  const across = coverage(width, w);
+  const down = coverage(height, h);
+  const rowLength = width * channels;
+  const rows = new Float64Array(rowLength);
+  const dst = new Uint8Array(w * h * channels);
+  for (let y = 0, d = 0; y < h; y++) {
+    rows.fill(0);
+    for (let k = down.start[y], s = down.first[y] * rowLength; k < down.start[y + 1]; k++) {
+      const part = down.part[k];
+      for (let i = 0; i < rowLength; i++, s++) rows[i] += src[s] * part;
+    }
+    for (let x = 0; x < w; x++) {
+      const end = across.start[x + 1];
+      for (let c = 0; c < channels; c++, d++) {
+        let sum = 0;
+        for (let k = across.start[x], i = across.first[x] * channels + c; k < end; k++, i += channels) {
+          sum += rows[i] * across.part[k];
+        }
+        dst[d] = Math.round(sum / (width * height));
+      }
+    }
+  }
+  return dst;
+}
+
+function create2DTexture(mjModel: MjModel, texId: number, limit: number): THREE.DataTexture | null {
   const width = mjModel.tex_width ? Number(mjModel.tex_width[texId]) : 0;
   const height = mjModel.tex_height ? Number(mjModel.tex_height[texId]) : 0;
   if (!width || !height) {
@@ -79,16 +147,11 @@ function create2DTexture(mjModel: MjModel, texId: number): THREE.DataTexture | n
   }
 
   const src = mjModel.tex_data.subarray(texAdr, texAdr + srcByteCount);
-  const textureData = new Uint8Array(pixelCount * 4);
-  expandChannelsToRGBA(src, textureData, nchannel);
+  const [w, h] = fit(texId, width, height, limit);
+  const textureData = new Uint8Array(w * h * 4);
+  expandChannelsToRGBA(w < width || h < height ? shrink(src, width, height, nchannel, w, h) : src, textureData, nchannel);
 
-  const texture = new THREE.DataTexture(
-    textureData,
-    width,
-    height,
-    THREE.RGBAFormat,
-    THREE.UnsignedByteType
-  );
+  const texture = new THREE.DataTexture(textureData, w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
   texture.needsUpdate = true;
   texture.flipY = false;
   texture.anisotropy = 4;
@@ -103,20 +166,6 @@ function create2DTexture(mjModel: MjModel, texId: number): THREE.DataTexture | n
 function mirrorRows(face: Uint8Array, size: number): void {
   const pixels = new Uint32Array(face.buffer, face.byteOffset, face.length / 4);
   for (let row = 0; row < pixels.length; row += size) pixels.subarray(row, row + size).reverse();
-}
-
-function downsampleFace(src: Uint8Array, size: number, target: number, channels: number): Uint8Array {
-  const dest = new Uint8Array(target * target * channels);
-  const scale = size / target;
-  for (let y = 0; y < target; y++) {
-    const sourceRow = Math.floor((y + 0.5) * scale) * size;
-    for (let x = 0; x < target; x++) {
-      const from = (sourceRow + Math.floor((x + 0.5) * scale)) * channels;
-      const to = (y * target + x) * channels;
-      for (let c = 0; c < channels; c++) dest[to + c] = src[from + c];
-    }
-  }
-  return dest;
 }
 
 /**
@@ -163,7 +212,7 @@ function createCubeTexture(
 
   const facePixelCount = faceSize * faceHeight;
   const faceSrcByteCount = facePixelCount * nchannel;
-  const targetSize = Math.min(faceSize, maxCubemapSize);
+  const [targetSize] = fit(texId, faceSize, faceHeight, maxCubemapSize);
 
   const faces: Uint8Array[] = [];
 
@@ -176,9 +225,10 @@ function createCubeTexture(
     }
 
     const src = mjModel.tex_data.subarray(faceOffset, faceOffset + faceSrcByteCount);
-    const face = targetSize < faceSize ? downsampleFace(src, faceSize, targetSize, nchannel) : src;
+    const face = targetSize < faceSize ? shrink(src, faceSize, faceSize, nchannel, targetSize, targetSize) : src;
     const faceData = new Uint8Array(targetSize * targetSize * 4);
     expandChannelsToRGBA(face, faceData, nchannel);
+    // Mirroring after the shrink gives the same pixels: each pixel's span is mirrored too.
     if (mirror) mirrorRows(faceData, targetSize);
     faces.push(faceData);
   }
@@ -211,7 +261,7 @@ export function createTexture({
   mjModel,
   texId,
   cubeFaceOrder,
-  maxCubemapSize,
+  limits = NO_LIMITS,
 }: CreateTextureParams): THREE.Texture | null {
   if (!mjModel || texId < 0) {
     return null;
@@ -221,9 +271,9 @@ export function createTexture({
 
   let texture: THREE.Texture | null = null;
   if (type === mujoco.mjtTexture.mjTEXTURE_2D.value) {
-    texture = create2DTexture(mjModel, texId);
+    texture = create2DTexture(mjModel, texId, limits.maxTextureSize);
   } else if (type === mujoco.mjtTexture.mjTEXTURE_CUBE.value) {
-    texture = createCubeTexture(mjModel, texId, cubeFaceOrder, false, maxCubemapSize);
+    texture = createCubeTexture(mjModel, texId, cubeFaceOrder, false, limits.maxCubemapSize);
   } else {
     console.warn(`Unsupported texture type ${type} for texId: ${texId}`);
   }
@@ -234,7 +284,7 @@ export function createTexture({
 export function createSkyboxTexture(
   mujoco: MainModule,
   mjModel: MjModel,
-  maxCubemapSize?: number,
+  limits = NO_LIMITS,
 ): THREE.CubeTexture | null {
   if (!mjModel.tex_type) {
     return null;
@@ -243,7 +293,7 @@ export function createSkyboxTexture(
     if (Number(mjModel.tex_type[i]) === mujoco.mjtTexture.mjTEXTURE_SKYBOX.value) {
       // Use identity face order: MuJoCo stores skybox faces with +Z (index 2) as up and -Z (index 3) as down,
       // which maps directly to Three.js +Y (index 2) up and -Y (index 3) down in the CubeTexture layout.
-      const cube = createCubeTexture(mjModel, i, [0, 1, 2, 3, 4, 5], true, maxCubemapSize);
+      const cube = createCubeTexture(mjModel, i, [0, 1, 2, 3, 4, 5], true, limits.maxCubemapSize);
       if (cube) cube.colorSpace = colorSpaceOf(mujoco, mjModel, i);
       return cube;
     }

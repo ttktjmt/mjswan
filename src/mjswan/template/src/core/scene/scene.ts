@@ -3,7 +3,7 @@ import type { MainModule, MjData, MjModel } from 'mujoco';
 import { sampleCubeTexture } from './cubeMap';
 import { geomRgba } from './geomRgba';
 import { createLights, lightSpecularRatio } from './lights';
-import { createTexture, createSkyboxTexture } from './textures';
+import { createTexture, createSkyboxTexture, type TextureLimits } from './textures';
 import { createTendonMeshes } from './tendons';
 import { primitiveGeometry, primitiveScale } from './primitive';
 import { modelZfar, planeGeometry } from './plane';
@@ -66,7 +66,7 @@ type GeomMeshContext = {
   mjModel: MjModel;
   bodies: Record<number, THREE.Group>;
   meshes: Record<number, THREE.BufferGeometry>;
-  maxCubemapSize?: number;
+  limits?: TextureLimits;
   specularRatio: number;
   /** `mjModel.names`, read once for every body. */
   names: Uint8Array;
@@ -172,7 +172,7 @@ function placeOnGroupLayer(object: THREE.Object3D, group: number): void {
 
 /** Add geom `g`'s mesh to its body, creating the body's group if it has none yet. */
 function addGeomMesh(
-  { mujoco, mjModel, bodies, meshes, maxCubemapSize, specularRatio, names, zfar }: GeomMeshContext,
+  { mujoco, mjModel, bodies, meshes, limits, specularRatio, names, zfar }: GeomMeshContext,
   g: number,
 ): void {
   const b = mjModel.geom_bodyid[g];
@@ -245,7 +245,7 @@ function addGeomMesh(
       // A box samples a cube texture as MuJoCo does, so it keeps MuJoCo's face order.
       const cubeFaceOrder =
         type === mujoco.mjtGeom.mjGEOM_BOX.value ? [0, 1, 2, 3, 4, 5] : undefined;
-      texture = createTexture({ mujoco, mjModel, texId, cubeFaceOrder, maxCubemapSize });
+      texture = createTexture({ mujoco, mjModel, texId, cubeFaceOrder, limits });
       if (texture) {
         // A plane's coordinates already carry `texrepeat`, as MuJoCo generates them.
         if (!isPlane) {
@@ -343,7 +343,7 @@ export function addSensorGeomMeshes(
   mjModel: MjModel,
   parent: { bodies: Record<number, THREE.Group>; meshes?: Record<number, THREE.BufferGeometry> },
   groups: Iterable<number>,
-  maxCubemapSize?: number,
+  limits?: TextureLimits,
 ): void {
   const wanted = new Set([...groups].filter((group) => group >= VIEWER_GEOM_GROUPS));
   for (const body of Object.values(parent.bodies)) {
@@ -358,7 +358,7 @@ export function addSensorGeomMeshes(
     mjModel,
     bodies: parent.bodies,
     meshes: (parent.meshes ??= {}),
-    maxCubemapSize,
+    limits,
     specularRatio: lightSpecularRatio(mjModel),
     names: new Uint8Array(mjModel.names),
     zfar: modelZfar(mjModel),
@@ -378,7 +378,7 @@ export async function loadSceneFromURL(
     meshes?: Record<number, THREE.BufferGeometry>;
     mujocoRoot?: THREE.Group;
   },
-  maxCubemapSize?: number,
+  limits?: TextureLimits,
 ): Promise<[MjModel, MjData, Record<number, THREE.Group>, THREE.Light[]]> {
   let modelPath: string;
 
@@ -469,7 +469,7 @@ export async function loadSceneFromURL(
     mjModel,
     bodies,
     meshes,
-    maxCubemapSize,
+    limits,
     specularRatio,
     names,
     zfar: modelZfar(mjModel),
@@ -502,7 +502,7 @@ export async function loadSceneFromURL(
   parent.meshes = meshes;
   parent.mujocoRoot = mujocoRoot;
 
-  const skybox = createSkyboxTexture(mujoco, mjModel, maxCubemapSize);
+  const skybox = createSkyboxTexture(mujoco, mjModel, limits);
   parent.scene.background = skybox;
 
   if (!mjModel || 'deleted' in mjModel) {

@@ -75,9 +75,10 @@ The panel's **Debug Viz** section is mjlab's folder (`core/debugViz/`): **Enable
 Its `SceneGraphics`, one per model, holds what MuJoCo's classic renderer adds: `mirror.ts` (the reflection, drawn into a texture before the frame and added in the surface's material), `haze.ts`, and the infinite planes of `plane.ts`, wider than the far plane, textured by `GL_OBJECT_PLANE` and moved under the viewer a texture period at a time. Under classic a cube or skybox texture is drawn as stored, as MuJoCo uploads it; under Filament an sRGB sky is decoded on the CPU (`linearCube`), since three tone maps no background it decodes in hardware.
 
 A texture reaches WebGL as MuJoCo's bytes in a `DataTexture`, a cube's six faces too, mirrored in `textures.ts` for a skybox.
-The engine passes the GPU's cubemap limit to the scene. Oversized faces are downsampled in byte arrays before upload.
 No 2D canvas stands between them: Firefox for Android's canvas can hand WebGL an empty face, or another face's image, with no error, and an empty sky face shows the page behind it.
 `willReadFrequently`, which keeps a canvas off the GPU, was rejected as the fix: it is a hint each browser reads its own way, and the canvas would still sit in the path.
+A texture or cube face over the GPU's limit (the renderer's `capabilities`, passed down from the runtime) is shrunk to that limit in `textures.ts`, each pixel the mean of the area it covers: three shrinks an image or a canvas over it, but uploads a `DataTexture` as it is, and the upload fails.
+Taking one source pixel for each was rejected: a star in a sky either vanishes or stays as a block, and the sky's mean colour shifts.
 
 `asSensor` draws a camera sensor's pass as mujoco_warp reads the model: `rgba` as written, sRGB textures raw (a second upload), no reflection or haze, shadows by `use_shadows`, and the whole model, what the viewer hides included (`SeeThrough.asOwn` puts the robot back). `lights.ts` gives shadow maps MuJoCo's frustum, and `scene.ts` gives the model back the `stat.extent` the viewer's parked bodies stretch. The panel's **Graphics** section (`ControlPanel/GraphicsSection.tsx`) drives `engine.graphics` and copies the change as a `set_viewer` call; a host's override lasts until the next `loadScene`.
 
