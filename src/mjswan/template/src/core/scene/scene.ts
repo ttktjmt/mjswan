@@ -67,6 +67,8 @@ type GeomMeshContext = {
   bodies: Record<number, THREE.Group>;
   meshes: Record<number, THREE.BufferGeometry>;
   limits?: TextureLimits;
+  /** Each texture this load has built, by `textureKey`; `null` for one that failed. */
+  textures: Map<string, THREE.Texture | null>;
   specularRatio: number;
   /** `mjModel.names`, read once for every body. */
   names: Uint8Array;
@@ -170,11 +172,42 @@ function placeOnGroupLayer(object: THREE.Object3D, group: number): void {
   else object.layers.set(geomGroupLayer(group));
 }
 
+/**
+ * Texture `texId` as one geom samples it, built once a load however many geoms use it,
+ * since building one can shrink it. A 2D texture gets a clone for each `texrepeat`,
+ * which shares its bytes and upload; a cube texture is sampled by direction alone.
+ */
+function geomTexture(
+  { mujoco, mjModel, limits, textures }: GeomMeshContext,
+  texId: number,
+  cubeFaceOrder: number[] | undefined,
+  repeat: [number, number],
+): THREE.Texture | null {
+  const cube = Number(mjModel.tex_type?.[texId]) === mujoco.mjtTexture.mjTEXTURE_CUBE.value;
+  const built = cube ? `${texId}:${cubeFaceOrder ?? 'default'}` : `${texId}`;
+  if (!textures.has(built)) {
+    const texture = createTexture({ mujoco, mjModel, texId, cubeFaceOrder, limits });
+    if (texture) {
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+    }
+    textures.set(built, texture);
+  }
+  const texture = textures.get(built) ?? null;
+  if (!texture || cube) return texture;
+  const key = `${built}@${repeat.join(',')}`;
+  let repeated = textures.get(key);
+  if (!repeated) {
+    repeated = texture.clone();
+    repeated.repeat.set(...repeat);
+    textures.set(key, repeated);
+  }
+  return repeated;
+}
+
 /** Add geom `g`'s mesh to its body, creating the body's group if it has none yet. */
-function addGeomMesh(
-  { mujoco, mjModel, bodies, meshes, limits, specularRatio, names, zfar }: GeomMeshContext,
-  g: number,
-): void {
+function addGeomMesh(context: GeomMeshContext, g: number): void {
+  const { mujoco, mjModel, bodies, meshes, specularRatio, names, zfar } = context;
   const b = mjModel.geom_bodyid[g];
   const type = mjModel.geom_type[g];
   const size = [
@@ -245,17 +278,12 @@ function addGeomMesh(
       // A box samples a cube texture as MuJoCo does, so it keeps MuJoCo's face order.
       const cubeFaceOrder =
         type === mujoco.mjtGeom.mjGEOM_BOX.value ? [0, 1, 2, 3, 4, 5] : undefined;
-      texture = createTexture({ mujoco, mjModel, texId, cubeFaceOrder, limits });
-      if (texture) {
-        // A plane's coordinates already carry `texrepeat`, as MuJoCo generates them.
-        if (!isPlane) {
-          const repeatX = mjModel.mat_texrepeat ? mjModel.mat_texrepeat[matId * 2 + 0] : 1;
-          const repeatY = mjModel.mat_texrepeat ? mjModel.mat_texrepeat[matId * 2 + 1] : 1;
-          texture.repeat.set(repeatX, repeatY);
-        }
-        texture.wrapS = THREE.RepeatWrapping;
-        texture.wrapT = THREE.RepeatWrapping;
-      }
+      // A plane's coordinates already carry `texrepeat`, as MuJoCo generates them.
+      const repeat: [number, number] =
+        isPlane || !mjModel.mat_texrepeat
+          ? [1, 1]
+          : [mjModel.mat_texrepeat[matId * 2 + 0], mjModel.mat_texrepeat[matId * 2 + 1]];
+      texture = geomTexture(context, texId, cubeFaceOrder, repeat);
     }
   }
 
@@ -359,6 +387,7 @@ export function addSensorGeomMeshes(
     bodies: parent.bodies,
     meshes: (parent.meshes ??= {}),
     limits,
+    textures: new Map(),
     specularRatio: lightSpecularRatio(mjModel),
     names: new Uint8Array(mjModel.names),
     zfar: modelZfar(mjModel),
@@ -470,6 +499,7 @@ export async function loadSceneFromURL(
     bodies,
     meshes,
     limits,
+    textures: new Map(),
     specularRatio,
     names,
     zfar: modelZfar(mjModel),

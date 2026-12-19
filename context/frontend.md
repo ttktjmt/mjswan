@@ -79,6 +79,7 @@ No 2D canvas stands between them: Firefox for Android's canvas can hand WebGL an
 `willReadFrequently`, which keeps a canvas off the GPU, was rejected as the fix: it is a hint each browser reads its own way, and the canvas would still sit in the path.
 A texture or cube face over the GPU's limit (the renderer's `capabilities`, passed down from the runtime) is shrunk to that limit in `textures.ts`, each pixel the mean of the area it covers: three shrinks an image or a canvas over it, but uploads a `DataTexture` as it is, and the upload fails.
 Taking one source pixel for each was rejected: a star in a sky either vanishes or stays as a block, and the sky's mean colour shifts.
+A scene load builds each texture once in `scene.ts`, however many geoms use it, since shrinking reads every source pixel; a material with its own `texrepeat` gets a clone that shares the bytes and the upload.
 
 `asSensor` draws a camera sensor's pass as mujoco_warp reads the model: `rgba` as written, sRGB textures raw (a second upload), no reflection or haze, shadows by `use_shadows`, and the whole model, what the viewer hides included (`SeeThrough.asOwn` puts the robot back). `lights.ts` gives shadow maps MuJoCo's frustum, and `scene.ts` gives the model back the `stat.extent` the viewer's parked bodies stretch. The panel's **Graphics** section (`ControlPanel/GraphicsSection.tsx`) drives `engine.graphics` and copies the change as a `set_viewer` call; a host's override lasts until the next `loadScene`.
 
