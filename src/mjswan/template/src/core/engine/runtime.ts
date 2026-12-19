@@ -859,7 +859,7 @@ export class mjswanRuntime {
         this.mujoco,
         modelPath,
         parent,
-        this.renderer.capabilities.maxCubemapSize,
+        this.renderer.capabilities,
       );
 
       if (!this.mjModel || !this.mjData) {
@@ -1889,7 +1889,7 @@ export class mjswanRuntime {
           this.mjModel,
           { bodies: this.bodies },
           groups,
-          this.renderer.capabilities.maxCubemapSize,
+          this.renderer.capabilities,
         );
         this.cameraFeeds.load(
           this.cameraSensors.feeds(this.mjModel),
