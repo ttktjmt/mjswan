@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A term on a second entity beside a `robot/...` policy no longer stops it loading; a joint the model lacks fails the build. ([#266](https://github.com/ttktjmt/mjswan/pull/266))
 - **A skybox draws all six faces on Firefox for Android**, where a face could come out black or show another face's image.
   A cube texture's faces now reach WebGL as bytes, with no 2D canvas between. ([#275](https://github.com/ttktjmt/mjswan/pull/275))
+- **A texture over the GPU's size limit is drawn, shrunk to that limit**, where a 2D one drew black.
+  Each pixel is the mean of the area it covers, and the browser console names the texture shrunk. ([#278](https://github.com/ttktjmt/mjswan/pull/278))
 
 ## [0.14.0] - 2026-12-02
 
