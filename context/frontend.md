@@ -75,6 +75,7 @@ The panel's **Debug Viz** section is mjlab's folder (`core/debugViz/`): **Enable
 Its `SceneGraphics`, one per model, holds what MuJoCo's classic renderer adds: `mirror.ts` (the reflection, drawn into a texture before the frame and added in the surface's material), `haze.ts`, and the infinite planes of `plane.ts`, wider than the far plane, textured by `GL_OBJECT_PLANE` and moved under the viewer a texture period at a time. Under classic a cube or skybox texture is drawn as stored, as MuJoCo uploads it; under Filament an sRGB sky is decoded on the CPU (`linearCube`), since three tone maps no background it decodes in hardware.
 
 A texture reaches WebGL as MuJoCo's bytes in a `DataTexture`, a cube's six faces too, mirrored in `textures.ts` for a skybox.
+The engine passes the GPU's cubemap limit to the scene. Oversized faces are downsampled in byte arrays before upload.
 No 2D canvas stands between them: Firefox for Android's canvas can hand WebGL an empty face, or another face's image, with no error, and an empty sky face shows the page behind it.
 `willReadFrequently`, which keeps a canvas off the GPU, was rejected as the fix: it is a hint each browser reads its own way, and the canvas would still sit in the path.
 
