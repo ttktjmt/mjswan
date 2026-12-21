@@ -364,6 +364,8 @@ export class mjswanRuntime {
   private loopPromise: Promise<void> | null;
   private running: boolean;
   private timestep: number;
+  /** The model's `vis.map.znear`, read once a load; MuJoCo's default until one loads. */
+  private znear = 0.01;
   private decimation: number;
   private readonly controlStep = new ControlStep({
     decimation: () => this.decimation,
@@ -903,6 +905,7 @@ export class mjswanRuntime {
         }
       }
 
+      this.znear = this.mjModel.vis.map.znear;
       const timestep = this.mjModel.opt.timestep;
       this.timestep = Number.isFinite(timestep) && timestep > 0 ? timestep : 0.001;
       // Never inferred: a wrong control rate runs the policy off-speed silently.
@@ -2819,7 +2822,7 @@ export class mjswanRuntime {
     } else {
       this.controls.update();
     }
-    const near = nearPlane(this.camera.position.distanceTo(this.controls.target), presenting);
+    const near = nearPlane(this.camera.position.distanceTo(this.controls.target), this.znear, presenting);
     if (near !== this.camera.near) {
       this.camera.near = near;
       this.camera.updateProjectionMatrix();

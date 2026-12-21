@@ -43,16 +43,17 @@ const FALLBACK_VIEW = {
 export const NEAR_PLANE = 0.001;
 
 /**
- * The orbit camera's near plane: a hundredth of its distance to the look-at point.
+ * The orbit camera's near plane: MuJoCo's `znear * extent`, with the extent its distance to
+ * the look-at point implies, as MuJoCo's free camera opens 1.5 extents away.
  *
- * The depth buffer's step grows with the square of the depth over the near plane, so a
- * fixed millimetre leaves a step of a centimetre 15 m away, where surfaces that lie
- * closer together flicker. Tied to the distance, the step at the look-at point stays a
- * few millionths of it at any zoom. A headset keeps NEAR_PLANE, since a hand brings
- * things close to the eye.
+ * MuJoCo fixes the near plane per model, for that opening view. The depth buffer's step
+ * grows with the square of the depth over the near plane, so zoomed out from it, surfaces a
+ * few millimetres apart flicker; tied to the distance, the step at the look-at point stays
+ * the same share of it at any zoom, and a model's own `znear` still applies. A headset
+ * keeps NEAR_PLANE, since a hand brings things close to the eye.
  */
-export function nearPlane(distance: number, presenting: boolean): number {
-  return presenting ? NEAR_PLANE : Math.max(NEAR_PLANE, distance / 100);
+export function nearPlane(distance: number, znear: number, presenting: boolean): number {
+  return presenting ? NEAR_PLANE : Math.max(NEAR_PLANE, (znear * distance) / 1.5);
 }
 
 export type ViewerState = {

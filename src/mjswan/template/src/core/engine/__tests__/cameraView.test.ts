@@ -47,12 +47,16 @@ describe('cameraAngles', () => {
 });
 
 describe('nearPlane', () => {
-  it('is a hundredth of the orbit distance, never under the headset plane', () => {
-    expect(nearPlane(15, false)).toBeCloseTo(0.15, 9);
-    expect(nearPlane(0.05, false)).toBe(NEAR_PLANE);
+  it("is MuJoCo's znear * extent at its opening view, 1.5 extents away", () => {
+    expect(nearPlane(3, 0.01, false)).toBeCloseTo(0.01 * 2, 9);
+  });
+
+  it('moves with the orbit distance, never under the headset plane', () => {
+    expect(nearPlane(15, 0.01, false)).toBeCloseTo(0.1, 9);
+    expect(nearPlane(0.05, 0.01, false)).toBe(NEAR_PLANE);
   });
 
   it('stays at the headset plane in a session, whatever the orbit distance', () => {
-    expect(nearPlane(15, true)).toBe(NEAR_PLANE);
+    expect(nearPlane(15, 0.01, true)).toBe(NEAR_PLANE);
   });
 });
