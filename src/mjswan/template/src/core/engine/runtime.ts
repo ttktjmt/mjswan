@@ -60,9 +60,11 @@ import {
   type CameraView,
   type ViewerConfig,
   type ViewerState,
+  NEAR_PLANE,
   applyViewerConfig,
   cameraAngles,
   computeCameraPosition,
+  nearPlane,
   updateCameraFromData,
 } from './viewer_config';
 import {
@@ -600,7 +602,7 @@ export class mjswanRuntime {
     this.scene = new THREE.Scene();
     this.scene.name = 'scene';
 
-    this.camera = new THREE.PerspectiveCamera(45, width / height, 0.001, 1000);
+    this.camera = new THREE.PerspectiveCamera(45, width / height, NEAR_PLANE, 1000);
     this.camera.name = 'PerspectiveCamera';
     this.camera.position.set(2.0, 1.7, 1.7);
     this.xrRig = new THREE.Group();
@@ -2816,6 +2818,11 @@ export class mjswanRuntime {
       }
     } else {
       this.controls.update();
+    }
+    const near = nearPlane(this.camera.position.distanceTo(this.controls.target), presenting);
+    if (near !== this.camera.near) {
+      this.camera.near = near;
+      this.camera.updateProjectionMatrix();
     }
 
     if (this.mjModel && this.mjData && this.bodies) {
