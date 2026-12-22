@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Surfaces a few millimetres apart no longer flicker when seen from afar.**
+  The orbit camera's near plane was fixed at 1 mm; it is now MuJoCo's `znear` scaled by the camera's distance, MuJoCo's own value at its opening view. ([#280](https://github.com/ttktjmt/mjswan/pull/280))
 - **mjlab builds work with mjviser 0.0.16**, which failed reading the camera count of the recorder's stand-in model.
   The `mjlab` extra caps mjviser below 0.0.17, which installs a second `mujoco`. ([#262](https://github.com/ttktjmt/mjswan/pull/262))
 - **A termination default for a term fused with others no longer warns.**

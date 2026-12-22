@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { threeToMjcCoordinate } from '../../scene/coordinate';
-import { cameraAngles, computeCameraPosition } from '../viewer_config';
+import { NEAR_PLANE, cameraAngles, computeCameraPosition, nearPlane } from '../viewer_config';
 
 function mujocoPosition(distance: number, elevation: number, azimuth: number): number[] {
   return threeToMjcCoordinate(computeCameraPosition([0, 0, 0], distance, elevation, azimuth)).toArray();
@@ -43,5 +43,20 @@ describe('cameraAngles', () => {
       expect(angles.elevation).toBeCloseTo(elevation, 6);
       expect(angles.azimuth).toBeCloseTo(azimuth, 6);
     }
+  });
+});
+
+describe('nearPlane', () => {
+  it("is MuJoCo's znear * extent at its opening view, 1.5 extents away", () => {
+    expect(nearPlane(3, 0.01, false)).toBeCloseTo(0.01 * 2, 9);
+  });
+
+  it('moves with the orbit distance, never under the headset plane', () => {
+    expect(nearPlane(15, 0.01, false)).toBeCloseTo(0.1, 9);
+    expect(nearPlane(0.05, 0.01, false)).toBe(NEAR_PLANE);
+  });
+
+  it('stays at the headset plane in a session, whatever the orbit distance', () => {
+    expect(nearPlane(15, 0.01, true)).toBe(NEAR_PLANE);
   });
 });

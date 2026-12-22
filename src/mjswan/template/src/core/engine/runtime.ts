@@ -60,9 +60,11 @@ import {
   type CameraView,
   type ViewerConfig,
   type ViewerState,
+  NEAR_PLANE,
   applyViewerConfig,
   cameraAngles,
   computeCameraPosition,
+  nearPlane,
   updateCameraFromData,
 } from './viewer_config';
 import {
@@ -362,6 +364,8 @@ export class mjswanRuntime {
   private loopPromise: Promise<void> | null;
   private running: boolean;
   private timestep: number;
+  /** The model's `vis.map.znear`, read once a load; MuJoCo's default until one loads. */
+  private znear = 0.01;
   private decimation: number;
   private readonly controlStep = new ControlStep({
     decimation: () => this.decimation,
@@ -600,7 +604,7 @@ export class mjswanRuntime {
     this.scene = new THREE.Scene();
     this.scene.name = 'scene';
 
-    this.camera = new THREE.PerspectiveCamera(45, width / height, 0.001, 1000);
+    this.camera = new THREE.PerspectiveCamera(45, width / height, NEAR_PLANE, 1000);
     this.camera.name = 'PerspectiveCamera';
     this.camera.position.set(2.0, 1.7, 1.7);
     this.xrRig = new THREE.Group();
@@ -901,6 +905,7 @@ export class mjswanRuntime {
         }
       }
 
+      this.znear = this.mjModel.vis.map.znear;
       const timestep = this.mjModel.opt.timestep;
       this.timestep = Number.isFinite(timestep) && timestep > 0 ? timestep : 0.001;
       // Never inferred: a wrong control rate runs the policy off-speed silently.
@@ -2786,6 +2791,14 @@ export class mjswanRuntime {
     this.controls.update();
   };
 
+  private updateNearPlane(): void {
+    const distance = this.camera.position.distanceTo(this.controls.target);
+    const near = nearPlane(distance, this.znear, this.renderer.xr.isPresenting);
+    if (near === this.camera.near) return;
+    this.camera.near = near;
+    this.camera.updateProjectionMatrix();
+  }
+
   private render = (): void => {
     this.debugVizSet.update();
 
@@ -2817,6 +2830,7 @@ export class mjswanRuntime {
     } else {
       this.controls.update();
     }
+    this.updateNearPlane();
 
     if (this.mjModel && this.mjData && this.bodies) {
       updateHeadlightFromCamera(this.camera, this.lights);
@@ -2866,6 +2880,8 @@ export class mjswanRuntime {
     const { maxDim = 1280, quality = 0.85 } = options;
     const src = this.renderer.domElement;
 
+    // The host may have moved the camera since the last frame.
+    this.updateNearPlane();
     this.renderer.render(this.scene, this.camera);
 
     const sw = src.width;

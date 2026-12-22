@@ -39,6 +39,18 @@ const FALLBACK_VIEW = {
   fovy: 45,
 } as const;
 
+/** The headset's near plane, and the least the orbit camera's comes to. */
+export const NEAR_PLANE = 0.001;
+
+/**
+ * The orbit camera's near plane: MuJoCo's `znear * extent`, with the extent its distance to
+ * the look-at point implies, as MuJoCo's free camera opens 1.5 extents away. A headset
+ * keeps NEAR_PLANE. See context/frontend.md.
+ */
+export function nearPlane(distance: number, znear: number, presenting: boolean): number {
+  return presenting ? NEAR_PLANE : Math.max(NEAR_PLANE, (znear * distance) / 1.5);
+}
+
 export type ViewerState = {
   /** Body index to track each frame, or null. */
   trackBodyId: number | null;
