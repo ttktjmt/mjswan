@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import type { MjswanEngine } from '../src/engine';
 
 async function runHarness(page: Page, query = ''): Promise<{ result: Window['__harness']; pageErrors: string[] }> {
   const pageErrors: string[] = [];
@@ -40,4 +41,31 @@ test('createEngine renders after switching scenes', async ({ page }) => {
   expect(result?.running).toBe(true);
   expect(result?.nonBlank, `luminance range ${JSON.stringify(result?.luminanceRange)}`).toBe(true);
   expect(pageErrors).toEqual([]);
+});
+
+// `captureThumbnail` draws between two frames, so it takes the depth range of the new view.
+test('a thumbnail taken right after the camera moves in clips nothing', async ({ page }) => {
+  await page.goto('/harness-interaction.html');
+  await page.waitForFunction(() => window.__ready === true, undefined, { timeout: 90_000 });
+  const [moved, settled] = await page.evaluate(async () => {
+    const engine = window.__engine as MjswanEngine;
+    const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const luminance = async () => {
+      const bitmap = await createImageBitmap(await engine.captureThumbnail({ maxDim: 64 }));
+      const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
+      context.drawImage(bitmap, 0, 0);
+      const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+      return data.reduce((sum, value, i) => (i % 4 === 3 ? sum : sum + value), 0) / (data.length * 0.75);
+    };
+    engine.pause();
+    engine.camera.setTracking(false);
+    engine.camera.set({ lookat: [0, 0, 0.3], distance: 300, elevation: -20 });
+    await frames();
+    engine.camera.set({ distance: 1 });
+    const now = await luminance();
+    await frames();
+    return [now, await luminance()];
+  });
+  expect(settled).toBeGreaterThan(8);
+  expect(moved).toBeCloseTo(settled, 0);
 });

@@ -2791,6 +2791,14 @@ export class mjswanRuntime {
     this.controls.update();
   };
 
+  private updateNearPlane(): void {
+    const distance = this.camera.position.distanceTo(this.controls.target);
+    const near = nearPlane(distance, this.znear, this.renderer.xr.isPresenting);
+    if (near === this.camera.near) return;
+    this.camera.near = near;
+    this.camera.updateProjectionMatrix();
+  }
+
   private render = (): void => {
     this.debugVizSet.update();
 
@@ -2822,11 +2830,7 @@ export class mjswanRuntime {
     } else {
       this.controls.update();
     }
-    const near = nearPlane(this.camera.position.distanceTo(this.controls.target), this.znear, presenting);
-    if (near !== this.camera.near) {
-      this.camera.near = near;
-      this.camera.updateProjectionMatrix();
-    }
+    this.updateNearPlane();
 
     if (this.mjModel && this.mjData && this.bodies) {
       updateHeadlightFromCamera(this.camera, this.lights);
@@ -2876,6 +2880,8 @@ export class mjswanRuntime {
     const { maxDim = 1280, quality = 0.85 } = options;
     const src = this.renderer.domElement;
 
+    // The host may have moved the camera since the last frame.
+    this.updateNearPlane();
     this.renderer.render(this.scene, this.camera);
 
     const sw = src.width;
