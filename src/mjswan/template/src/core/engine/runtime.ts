@@ -476,7 +476,7 @@ export class mjswanRuntime {
   /** Only an opaque session stands the viewer on the terrain; passthrough keeps the room's floor. */
   private groundsRig = false;
   /** Camera-to-target offset from before a session. */
-  private preXrCameraOffset: THREE.Vector3 | null;
+  private preXrCamera: { offset: THREE.Vector3; fov: number } | null;
   private splatMesh: SplatMesh | null;
   private colliderMesh: THREE.Group | null;
   private currentSplatTransform: SplatTransform;
@@ -660,7 +660,7 @@ export class mjswanRuntime {
     this.passthrough = new Passthrough(this.scene);
     this.preview = new GeomPreview(this.scene, this.renderer.domElement, this.camera);
     this.picker = new SurfacePicker(mujoco);
-    this.preXrCameraOffset = null;
+    this.preXrCamera = null;
     this.renderer.xr.addEventListener('sessionstart', this.onXrSessionStart);
     this.renderer.xr.addEventListener('sessionend', this.onXrSessionEnd);
 
@@ -2756,11 +2756,14 @@ export class mjswanRuntime {
     }
   }
 
-  /** Kept as an offset: the orbit target goes on tracking a moving body through a session. */
   private onXrSessionStart = (): void => {
     // A gesture held into the session would keep pulling with no cursor to show it.
     this.interaction.cancel();
-    this.preXrCameraOffset = this.camera.position.clone().sub(this.controls.target);
+    // The orbit target can keep tracking a moving body during the session.
+    this.preXrCamera = {
+      offset: this.camera.position.clone().sub(this.controls.target),
+      fov: this.camera.fov,
+    };
     this.xrClock.start();
     this.xrFirstFrame = true;
     // Blend mode rather than which button was pressed: anything but `opaque` composites
@@ -2784,9 +2787,11 @@ export class mjswanRuntime {
     // Back to the origin, so the desktop camera is handed back where it was.
     this.xrRig.position.set(0, 0, 0);
     this.xrRig.quaternion.identity();
-    if (this.preXrCameraOffset) {
-      this.camera.position.copy(this.controls.target).add(this.preXrCameraOffset);
-      this.preXrCameraOffset = null;
+    if (this.preXrCamera) {
+      this.camera.position.copy(this.controls.target).add(this.preXrCamera.offset);
+      this.camera.fov = this.preXrCamera.fov;
+      this.camera.updateProjectionMatrix();
+      this.preXrCamera = null;
     }
     this.controls.update();
   };
