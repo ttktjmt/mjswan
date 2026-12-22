@@ -44,13 +44,8 @@ export const NEAR_PLANE = 0.001;
 
 /**
  * The orbit camera's near plane: MuJoCo's `znear * extent`, with the extent its distance to
- * the look-at point implies, as MuJoCo's free camera opens 1.5 extents away.
- *
- * MuJoCo fixes the near plane per model, for that opening view. The depth buffer's step
- * grows with the square of the depth over the near plane, so zoomed out from it, surfaces a
- * few millimetres apart flicker; tied to the distance, the step at the look-at point stays
- * the same share of it at any zoom, and a model's own `znear` still applies. A headset
- * keeps NEAR_PLANE, since a hand brings things close to the eye.
+ * the look-at point implies, as MuJoCo's free camera opens 1.5 extents away. A headset
+ * keeps NEAR_PLANE. See context/frontend.md.
  */
 export function nearPlane(distance: number, znear: number, presenting: boolean): number {
   return presenting ? NEAR_PLANE : Math.max(NEAR_PLANE, (znear * distance) / 1.5);
