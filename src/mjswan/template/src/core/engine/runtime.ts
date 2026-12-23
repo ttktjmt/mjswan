@@ -475,7 +475,7 @@ export class mjswanRuntime {
   private xrFirstFrame = true;
   /** Only an opaque session stands the viewer on the terrain; passthrough keeps the room's floor. */
   private groundsRig = false;
-  /** Camera-to-target offset from before a session. */
+  /** The desktop camera from before a session, its position as an offset from the orbit target. */
   private preXrCamera: { offset: THREE.Vector3; fov: number } | null;
   private splatMesh: SplatMesh | null;
   private colliderMesh: THREE.Group | null;
@@ -2794,6 +2794,8 @@ export class mjswanRuntime {
       this.preXrCamera = null;
     }
     this.controls.update();
+    // `onXrSessionClosed` has already reported the headset's field of view.
+    this.onXrChange?.();
   };
 
   private updateNearPlane(): void {

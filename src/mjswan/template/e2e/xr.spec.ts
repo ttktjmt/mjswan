@@ -9,6 +9,7 @@ import { test, expect, type Page } from '@playwright/test';
 const HAND_BODIES = 2 * (7 * 2 + 9);
 
 interface XrState {
+  camera: { fovy: number };
   xrSessions: Array<{ id: string; label: string; active: boolean }>;
   handTracking: { available: boolean; reason?: string; enabled: boolean } | null;
   loading: boolean;
@@ -153,6 +154,7 @@ test('leaving XR restores the desktop field of view', async ({ page }) => {
         desktopScale,
         headsetFovy,
         restoredFovy: engine.camera.get().fovy,
+        reportedFovy: engine.getState().camera.fovy,
         restoredScale: camera.projectionMatrix.elements[5],
       });
     }
@@ -162,6 +164,7 @@ test('leaving XR restores the desktop field of view', async ({ page }) => {
   for (const session of sessions) {
     expect(session.headsetFovy).toBe(90);
     expect(session.restoredFovy).toBe(session.fovy);
+    expect(session.reportedFovy).toBe(session.fovy);
     expect(session.restoredScale).toBeCloseTo(session.desktopScale);
   }
   expect(errors).toEqual([]);
