@@ -9,6 +9,7 @@ import { test, expect, type Page } from '@playwright/test';
 const HAND_BODIES = 2 * (7 * 2 + 9);
 
 interface XrState {
+  camera: { fovy: number };
   xrSessions: Array<{ id: string; label: string; active: boolean }>;
   handTracking: { available: boolean; reason?: string; enabled: boolean } | null;
   loading: boolean;
@@ -26,6 +27,10 @@ interface HarnessEngine {
   }): Promise<void>;
   setPolicy(input: null): Promise<void>;
   dispose(): void;
+  camera: {
+    set(view: { distance: number; fovy: number }): void;
+    get(): { fovy: number };
+  };
   xr: {
     enter(id: 'vr' | 'ar'): Promise<void>;
     exit(): Promise<void>;
@@ -36,7 +41,18 @@ interface HarnessEngine {
     mjModel: { nbody: number } | null;
     mjData: { time: number } | null;
     running: boolean;
-    renderer: { xr: { setSession(session: unknown): Promise<void> } };
+    camera: {
+      fov: number;
+      projectionMatrix: { elements: number[] };
+      updateProjectionMatrix(): void;
+    };
+    renderer: {
+      xr: {
+        setSession(session: unknown): Promise<void>;
+        getEnvironmentBlendMode(): string | undefined;
+        dispatchEvent(event: { type: 'sessionstart' | 'sessionend' }): void;
+      };
+    };
     handMocap: { bind(...args: unknown[]): void };
     policyGraphs: { clear(): Promise<void> };
     onnxModule: unknown;
@@ -106,6 +122,53 @@ async function openHarness(page: Page, errors: string[]): Promise<void> {
 const state = (page: Page) => page.evaluate(() => (window.__engine as HarnessEngine).getState());
 const bodies = (page: Page) =>
   page.evaluate(() => (window.__engine as HarnessEngine).runtime.mjModel?.nbody ?? -1);
+
+test('leaving XR restores the desktop field of view', async ({ page }) => {
+  const errors: string[] = [];
+  await openHarness(page, errors);
+
+  const sessions = await page.evaluate(async () => {
+    const engine = window.__engine as HarnessEngine;
+    const { camera, renderer } = engine.runtime;
+    const xr = renderer.xr;
+    xr.getEnvironmentBlendMode = () => 'opaque';
+    xr.setSession = async (session) => {
+      xr.dispatchEvent({ type: 'sessionstart' });
+      // Three replaces the user camera's projection during XR frames.
+      camera.fov = 90;
+      camera.updateProjectionMatrix();
+      (session as EventTarget).addEventListener('end', () => {
+        xr.dispatchEvent({ type: 'sessionend' });
+      }, { once: true });
+    };
+
+    const results = [];
+    for (const fovy of [10, 35]) {
+      engine.camera.set({ distance: 15, fovy });
+      const desktopScale = camera.projectionMatrix.elements[5];
+      await engine.xr.enter('vr');
+      const headsetFovy = engine.camera.get().fovy;
+      await engine.xr.exit();
+      results.push({
+        fovy,
+        desktopScale,
+        headsetFovy,
+        restoredFovy: engine.camera.get().fovy,
+        reportedFovy: engine.getState().camera.fovy,
+        restoredScale: camera.projectionMatrix.elements[5],
+      });
+    }
+    return results;
+  });
+
+  for (const session of sessions) {
+    expect(session.headsetFovy).toBe(90);
+    expect(session.restoredFovy).toBe(session.fovy);
+    expect(session.reportedFovy).toBe(session.fovy);
+    expect(session.restoredScale).toBeCloseTo(session.desktopScale);
+  }
+  expect(errors).toEqual([]);
+});
 
 test('the host enters XR through the API, and the model takes the hands on entry', async ({ page }) => {
   const errors: string[] = [];
