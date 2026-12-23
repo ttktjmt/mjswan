@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`pyproject.toml` no longer pins uv** (`required-version`), so project commands run under whichever uv is installed.
   CI still installs one checked release, its version and checksum named in every workflow. ([#264](https://github.com/ttktjmt/mjswan/pull/264))
+- **A scene with no camera set opens as in MuJoCo's own viewer**, framed to its model's size instead of from 4 m.
+  `ViewerConfig`'s camera fields are None until set, and the build takes each unset one from the model. ([#283](https://github.com/ttktjmt/mjswan/pull/283))
 
 ### Fixed
 
