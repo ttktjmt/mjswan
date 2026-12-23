@@ -93,11 +93,11 @@ def adapt_viewer_config(config: Any | None) -> ViewerConfig | None:
         origin_type = None
 
     return ViewerConfig(
-        lookat=tuple(getattr(config, "lookat", (0.0, 0.0, 0.0))),
-        distance=float(getattr(config, "distance", 4.0)),
+        lookat=getattr(config, "lookat", None),
+        distance=getattr(config, "distance", None),
         fovy=getattr(config, "fovy", None),
-        elevation=float(getattr(config, "elevation", -30.0)),
-        azimuth=float(getattr(config, "azimuth", defaults.azimuth)),
+        elevation=getattr(config, "elevation", None),
+        azimuth=getattr(config, "azimuth", None),
         origin_type=origin_type or defaults.origin_type,
         entity_name=entity_name,
         body_name=body_name,

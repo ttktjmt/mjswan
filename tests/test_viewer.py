@@ -6,6 +6,7 @@ import mujoco
 import numpy as np
 import pytest
 
+from mjswan.build.manifest import camera_entry
 from mjswan.mjlab.task import adapt_viewer_config
 from mjswan.viewer import ViewerConfig
 
@@ -151,3 +152,70 @@ def test_an_mjlab_viewer_config_brings_its_shadow_and_reflection_switches():
     assert adapted is not None
     assert (adapted.enable_shadows, adapted.enable_reflections) == (False, False)
     assert adapted.color_management == "classic"
+
+
+_ROBOT_XML = """<mujoco><worldbody>
+  <geom type="plane" size="0 0 1"/>
+  <body name="base" pos="1 2 3"><freejoint/><geom size="0.5"/>
+    <body name="hand" pos="4 0 0"><joint/><geom size="0.1"/></body></body>
+</worldbody>{extra}</mujoco>"""
+_AUTHORED = """<statistic extent="0.8" center="0 0 0.3"/>
+  <visual><global azimuth="120" elevation="-20" fovy="30"/></visual>"""
+
+_Origin = ViewerConfig.OriginType
+
+
+@pytest.fixture(params=["spec", "model"])
+def load(request):
+    """Compile an MJCF, or leave it a spec: `camera_entry` takes both."""
+    if request.param == "spec":
+        return mujoco.MjSpec.from_string
+    return mujoco.MjModel.from_xml_string
+
+
+@pytest.mark.parametrize("extra", ["", _AUTHORED], ids=["measured", "authored"])
+@pytest.mark.parametrize("origin", [_Origin.WORLD, _Origin.AUTO, _Origin.ASSET_ROOT])
+def test_an_unset_camera_is_mujocos_free_camera(load, extra, origin):
+    xml = _ROBOT_XML.format(extra=extra)
+    model = mujoco.MjModel.from_xml_string(xml)
+    free = mujoco.MjvCamera()
+    mujoco.mjv_defaultFreeCamera(model, free)
+
+    entry = camera_entry(ViewerConfig(origin_type=origin), load(xml))
+
+    # Off WORLD the browser adds the tracked body's position, the model's first.
+    tracked = (0, 0, 0) if origin is _Origin.WORLD else (1, 2, 3)
+    assert np.add(entry["lookat"], tracked) == pytest.approx(free.lookat)
+    assert (entry["distance"], entry["azimuth"], entry["elevation"]) == pytest.approx(
+        (free.distance, free.azimuth, free.elevation)
+    )
+    assert entry["fovy"] == pytest.approx(model.vis.global_.fovy)
+
+
+def test_a_set_camera_field_leaves_the_others_the_models(load):
+    model = load(_ROBOT_XML.format(extra=_AUTHORED))
+    unset = camera_entry(None, model)
+    assert camera_entry(ViewerConfig(distance=9.0), model) == {**unset, "distance": 9.0}
+    # A config for the graphics alone, as "Copy as Python" writes one, moves no camera.
+    assert camera_entry(ViewerConfig(color_management="filament"), model) == unset
+
+
+def test_a_named_body_is_looked_at_itself(load):
+    viewer = ViewerConfig(origin_type=_Origin.ASSET_BODY, body_name="hand")
+    entry = camera_entry(viewer, load(_ROBOT_XML.format(extra="")))
+    assert entry["lookat"] == [0.0, 0.0, 0.0]
+
+
+def test_a_camera_set_in_full_is_kept_without_compiling():
+    # A moving body with no mass: MuJoCo refuses to compile it.
+    spec = mujoco.MjSpec.from_string("<mujoco><worldbody/></mujoco>")
+    spec.worldbody.add_body().add_freejoint()
+    with pytest.raises(ValueError):
+        spec.compile()
+    viewer = ViewerConfig.from_position((2.0, 2.0, 1.5), (0.0, 0.0, 0.8), fovy=60.0)
+    assert camera_entry(viewer, spec) == viewer.to_dict()
+
+
+def test_an_orthographic_models_fovy_is_not_read_as_degrees(load):
+    extra = '<visual><global orthographic="true" fovy="2"/></visual>'
+    assert camera_entry(None, load(_ROBOT_XML.format(extra=extra)))["fovy"] == 45.0

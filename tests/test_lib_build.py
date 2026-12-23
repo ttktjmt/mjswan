@@ -387,13 +387,22 @@ class TestMantineCss:
 
     def test_rendered_components_keep_their_rules(self, full_dist: Path):
         present = self._classes_in_css(full_dist)
-        # Select draws with Combobox, Popover and Input, none of which src/ imports itself.
-        for component in ("Button", "Slider", "Tabs", "Combobox", "Popover", "Input"):
+        # Select draws with Combobox, Popover and Input, and ColorInput with ColorPicker,
+        # none of which src/ imports itself.
+        for component in (
+            "Button",
+            "Slider",
+            "Tabs",
+            "Combobox",
+            "Popover",
+            "Input",
+            "ColorPicker",
+        ):
             assert _mantine_classes(component) & present, component
 
     def test_components_never_rendered_lose_theirs(self, full_dist: Path):
         present = self._classes_in_css(full_dist)
-        for component in ("AppShell", "Accordion", "Stepper", "ColorPicker"):
+        for component in ("AppShell", "Accordion", "Stepper", "Timeline"):
             assert not _mantine_classes(component) & present, component
 
 

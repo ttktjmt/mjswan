@@ -21,6 +21,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import mujoco
 import onnx
 import pytest
 from onnx import TensorProto, helper
@@ -269,7 +270,7 @@ class TestSceneAndPolicyIds:
 class TestSceneCamera:
     """Every scene carries a resolved `camera`, so the browser never invents a view."""
 
-    def test_a_scene_with_no_viewer_still_gets_the_defaults(
+    def test_a_scene_with_no_viewer_opens_at_mujocos_free_camera(
         self, tmp_path, minimal_model, build_manifest
     ):
         project = Builder().add_project(name="P")
@@ -277,8 +278,11 @@ class TestSceneCamera:
         manifest = build_manifest(project._builder, tmp_path / "out")
 
         camera = manifest["projects"][0]["scenes"][0]["camera"]
-        assert camera == ViewerConfig().to_dict()
-        # `fovy=None` means 45 to Python; the document has to say so itself.
+        free = mujoco.MjvCamera()
+        mujoco.mjv_defaultFreeCamera(minimal_model, free)
+        assert camera["lookat"] == list(free.lookat)
+        assert camera["distance"] == free.distance
+        assert (camera["azimuth"], camera["elevation"]) == (90.0, -45.0)
         assert camera["fovy"] == 45.0
         # AUTO is what makes the view follow the robot rather than watch it leave.
         assert camera["origin_type"] == "AUTO"
