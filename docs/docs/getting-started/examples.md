@@ -359,6 +359,10 @@ See [Deployment](../guides/deployment.md) for GitHub Pages and CI/CD setup, or
 
 ## Setting the camera
 
+A scene opens as in MuJoCo's own viewer: its free camera looks at the model's center from
+1.5 times the model's extent away, at the angles the model gives. Set a field of
+[`ViewerConfig`][mjswan.ViewerConfig] to replace that one; the rest stay the model's.
+
 ```python
 scene.set_viewer(
     mjswan.ViewerConfig(

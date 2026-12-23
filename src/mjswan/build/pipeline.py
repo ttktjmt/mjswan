@@ -55,6 +55,7 @@ from .asset import (
 from .credit import license_names
 from .frontend import TEMPLATE_DIR, ClientBuilder, install_spa, uses_custom_js
 from .manifest import (
+    camera_entry,
     graphics_entry,
     load_sidecar,
     mdp_entry,
@@ -286,6 +287,8 @@ def _write_app(
                             category=RuntimeWarning,
                             stacklevel=2,
                         )
+                    # After the packing, which refuses a spec MuJoCo cannot compile.
+                    camera = camera_entry(scene.viewer, scene.spec)
                     scene.spec = None
                 else:
                     if scene.model is None:
@@ -293,6 +296,7 @@ def _write_app(
                             f"Scene '{scene.name}' has no model to save as .mjb"
                         )
                     graphics = graphics_entry(scene.viewer, scene.model)
+                    camera = camera_entry(scene.viewer, scene.model)
                     mujoco.mj_saveModel(scene.model, str(scene_path))
                     scene.model = None
                 gc.collect()
@@ -363,7 +367,12 @@ def _write_app(
                     )
 
                 scene_entries[(project.id, scene.id)] = scene_entry(
-                    scene, mdp_entries, policy_entries, licenses, graphics
+                    scene,
+                    mdp_entries,
+                    policy_entries,
+                    licenses,
+                    camera=camera,
+                    graphics=graphics,
                 )
                 progress.advance(task)
             steps.close()

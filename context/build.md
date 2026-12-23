@@ -17,10 +17,14 @@ A project's `work` and a scene's `credits` (`credit.py`) name the license files,
 
 ## `manifest.py`: the entries
 
-`mdp_entry` (calls `build.mdp`), `policy_entry`, `scene_entry`, `graphics_entry` and `splat_entry`, plus `write_manifest`. The manifest's rules (snake_case keys, path resolution, defaults, omitted keys) are in [document.md](document.md).
+`mdp_entry` (calls `build.mdp`), `policy_entry`, `scene_entry`, `camera_entry`, `graphics_entry` and `splat_entry`, plus `write_manifest`. The manifest's rules (snake_case keys, path resolution, defaults, omitted keys) are in [document.md](document.md).
 
 - `mdp_entry` refuses an MDP with observation or termination terms on a scene with no trace env, naming `set_trace_env(build_single_entity_trace_env(spec_fn))` as the fix ([tracing.md](tracing.md)).
 - `graphics_entry` resolves a scene's `graphics` while it still has its model: the `ViewerConfig`'s settings, then the model's `filament.*` flags (MuJoCo 4.0's names; an unknown value warns and takes MuJoCo's default), then MuJoCo's defaults, for every scene, so the viewer can switch a classic one to Filament.
+- `camera_entry` resolves a scene's `camera` the same way: what the `ViewerConfig` leaves unset is what `mjv_defaultFreeCamera` gives for the model, so the document always carries a complete one.
+  - Here and not in the browser: the viewer parks a body of its own 100 m up in the model it compiles, which moves `stat.center`, and it restores only `stat.extent` ([frontend.md](frontend.md)).
+  - The browser adds the tracked body's position to `lookat`, so an unset one is written relative to that body: the model's first, which `AUTO` and `ASSET_ROOT` track. A config that names the body to track (`ASSET_BODY`) looks at the body itself.
+  - A spec is compiled once more for an unset `lookat` or `distance` only, so an mjlab task, whose viewer config sets both, pays nothing.
 - A `config_path` sidecar (`load_sidecar`) contributes a checkpoint's own defaults to its policy entry (`policy_joint_names`, `default_joint_pos`, `actions`, `clip_actions`). Its slot tables are ignored with a warning: `in_keys` / `out_keys` are declared on `add_policy` and checked against the network there and against the MDP's observation groups here. The sidecar is an authoring input only; the output has one descriptor.
 - A motion's `frame_fields` are checked against what the MDP's graphs read off a tracking command ([mdp.md](mdp.md)).
 

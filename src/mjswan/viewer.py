@@ -41,6 +41,11 @@ class ViewerConfig:
     ``mjlab.viewer.ViewerConfig``, plus the graphics settings mjlab's viewer does not
     have (``color_management`` onwards).
 
+    Each of ``lookat``, ``distance``, ``fovy``, ``elevation`` and ``azimuth`` left unset is
+    MuJoCo's: the build takes it from the model as ``mjv_defaultFreeCamera`` places the
+    free camera, so a scene opens as in MuJoCo's own viewer, whatever its size. A model
+    sets these in its ``<statistic>`` and ``<visual><global>``.
+
     The four Filament settings (``tone_mapping``, ``exposure``, ``output_color_space``
     and ``base_color_type``) raise ``ValueError`` with ``color_management="classic"``,
     which would ignore them. Left unset, the build reads each from the model's
@@ -58,21 +63,26 @@ class ViewerConfig:
             ``color_management="classic"``.
     """
 
-    lookat: tuple[float, float, float] = (0.0, 0.0, 0.0)
-    """Look-at point in MuJoCo coordinates (x forward, y left, z up)."""
+    lookat: tuple[float, float, float] | None = None
+    """Look-at point in MuJoCo coordinates (x forward, y left, z up), from the tracked
+    body's position when ``origin_type`` tracks one. Unset, the model's center, or the
+    body itself when ``body_name`` names the one to track."""
 
-    distance: float = 4.0
-    """Distance from the look-at point to the viewer."""
+    distance: float | None = None
+    """Distance from the look-at point to the viewer. Unset, 1.5 times the model's
+    extent."""
 
     fovy: float | None = None
-    """Vertical field of view in degrees. Unset, 45."""
+    """Vertical field of view in degrees. Unset, the model's, 45 in MuJoCo by default."""
 
-    elevation: float = -30.0
-    """Viewer elevation in degrees (negative = viewer above the look-at point)."""
+    elevation: float | None = None
+    """Viewer elevation in degrees (negative = viewer above the look-at point). Unset,
+    the model's, -45 in MuJoCo by default."""
 
-    azimuth: float = -135.0
+    azimuth: float | None = None
     """Viewer azimuth in degrees: the direction the viewer looks, CCW from the x-axis
-    (forward), as MuJoCo's free camera and mjlab measure it."""
+    (forward), as MuJoCo's free camera and mjlab measure it. Unset, the model's, 90 in
+    MuJoCo by default."""
 
     class OriginType(enum.Enum):
         """The frame in which the viewer position and target are defined."""
@@ -171,18 +181,18 @@ class ViewerConfig:
                 )
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialize to the manifest's ``camera`` entry (snake_case)."""
+        """Serialize to the manifest's ``camera`` entry (snake_case), leaving out what is
+        unset."""
         d: dict[str, Any] = {
-            "lookat": list(self.lookat),
-            "distance": self.distance,
-            "elevation": self.elevation,
-            "azimuth": self.azimuth,
             "origin_type": self.origin_type.name,
             "height": self.height,
             "width": self.width,
-            # None means "45" to Python; the document says what it means.
-            "fovy": self.fovy if self.fovy is not None else 45.0,
         }
+        if self.lookat is not None:
+            d["lookat"] = [float(v) for v in self.lookat]
+        for name in ("distance", "elevation", "azimuth", "fovy"):
+            if (value := getattr(self, name)) is not None:
+                d[name] = float(value)
         if self.entity_name is not None:
             d["entity_name"] = self.entity_name
         if self.body_name is not None:

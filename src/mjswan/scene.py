@@ -1789,7 +1789,8 @@ class SceneHandle:
         """This scene's viewer configuration.
 
         What [set_viewer][] set, which for a scene from
-        [ProjectHandle.add_scene_mjlab][] starts as the task's, else the defaults.
+        [ProjectHandle.add_scene_mjlab][] starts as the task's, else the defaults. A
+        camera field nothing set is None here; the build takes it from the model.
         ``dataclasses.replace`` on it changes some settings and keeps the rest, a task's
         camera included. The viewer panel's **Graphics** section copies such a call,
         with the settings changed there, as **Copy as Python**.

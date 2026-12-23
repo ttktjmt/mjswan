@@ -16,6 +16,7 @@ import math
 import warnings
 from collections.abc import Callable, Iterator, Mapping
 from collections.abc import Set as AbstractSet
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, get_args
 
@@ -410,17 +411,20 @@ def scene_entry(
     mdps: list[dict[str, Any]],
     policies: list[dict[str, Any]],
     licenses: LicenseNames,
+    *,
+    camera: dict[str, Any],
     graphics: dict[str, Any],
 ) -> dict[str, Any]:
     """A scene's manifest entry; its paths resolve against the scene directory.
     ``licenses`` names the project's license files (``credit.license_names``), and
-    ``graphics`` is ``graphics_entry``'s, read while the scene still has its model."""
+    ``camera`` and ``graphics`` are ``camera_entry``'s and ``graphics_entry``'s, read
+    while the scene still has its model."""
     return {
         "id": scene.id,
         "name": scene.name,
         "scene": scene.scene_filename,
         **({"control_dt": _require_control_dt(scene)} if scene.policies else {}),
-        "camera": (scene.viewer or ViewerConfig()).to_dict(),
+        "camera": camera,
         "graphics": graphics,
         **({"terrain_data": scene.terrain_data} if scene.terrain_data else {}),
         **({"splat_section": True} if scene.splat_section and not scene.splats else {}),
@@ -480,6 +484,42 @@ _FILAMENT_TEXTS: dict[str, tuple[str, tuple[str, ...]]] = {
     "output_color_space": ("filament.cg.output_color_space", get_args(ColorSpace)),
     "base_color_type": ("filament.material.base_color_type", get_args(ColorSpace)),
 }
+
+
+def camera_entry(
+    viewer: ViewerConfig | None, model: mujoco.MjSpec | mujoco.MjModel
+) -> dict[str, Any]:
+    """A scene's ``camera``, complete: the viewer's settings, and what it leaves unset as
+    ``mjv_defaultFreeCamera`` sets MuJoCo's free camera for the model."""
+    viewer = viewer or ViewerConfig()
+    origin = ViewerConfig.OriginType
+    lookat, distance = viewer.lookat, viewer.distance
+    if lookat is None and viewer.origin_type is origin.ASSET_BODY and viewer.body_name:
+        lookat = (0.0, 0.0, 0.0)
+    if lookat is None or distance is None:
+        # Compiled only for these two: MuJoCo measures the model as it compiles it.
+        compiled = model.compile() if isinstance(model, mujoco.MjSpec) else model
+        free = mujoco.MjvCamera()
+        mujoco.mjv_defaultFreeCamera(compiled, free)
+        if distance is None:
+            distance = free.distance
+        if lookat is None:
+            lookat = free.lookat
+            # The browser adds the position of the body it tracks, the model's first.
+            tracks = viewer.origin_type in (origin.AUTO, origin.ASSET_ROOT)
+            if tracks and compiled.nbody > 1:
+                lookat = lookat - compiled.body_pos[1]
+    visual = (model.visual if isinstance(model, mujoco.MjSpec) else model.vis).global_
+    # An orthographic camera's fovy is a length, and the browser draws in perspective.
+    fovy = 45.0 if visual.orthographic else visual.fovy
+    return replace(
+        viewer,
+        lookat=(lookat[0], lookat[1], lookat[2]),
+        distance=distance,
+        fovy=fovy if viewer.fovy is None else viewer.fovy,
+        elevation=visual.elevation if viewer.elevation is None else viewer.elevation,
+        azimuth=visual.azimuth if viewer.azimuth is None else viewer.azimuth,
+    ).to_dict()
 
 
 def graphics_entry(
