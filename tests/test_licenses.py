@@ -259,6 +259,11 @@ class TestGeneration:
             == b"Includes the Go2 model by Unitree\n"
         )
 
+    def test_a_line_too_long_for_a_file_name_is_a_text(self):
+        assert resolve_notice("x" * 300) == b"x" * 300 + b"\n"
+        with pytest.raises(ValueError, match="neither an SPDX identifier nor a file"):
+            resolve_license("some words " * 30)
+
 
 class TestKnownAssets:
     def test_matches_menagerie_directories_model_names_and_task_ids(self):
