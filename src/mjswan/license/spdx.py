@@ -254,7 +254,8 @@ def _is_file_reference(value: str | os.PathLike[str]) -> bool:
     if isinstance(value, os.PathLike):
         return True
     # A multi-line string is a text, never a path.
-    return "\n" not in value and Path(value).expanduser().is_file()
+    # Before Python 3.14, `Path.is_file` raises for a text too long to be a file name.
+    return "\n" not in value and os.path.isfile(os.path.expanduser(value))
 
 
 def resolve_license(
