@@ -40,6 +40,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Leaving XR restores the desktop field of view**, in the view and in the panel's **FOV** slider.
   The headset's stayed until the host set `fovy` or loaded a scene. ([#282](https://github.com/ttktjmt/mjswan/pull/282))
 
+### Security
+
+- **`uv.lock` takes tensordict 0.16.0, which drops orjson**, and the template overrides css-what to 8.1.0.
+  Both had open Dependabot advisories, and orjson has no fixed release. ([#284](https://github.com/ttktjmt/mjswan/pull/284))
+
 ## [0.14.0] - 2026-12-02
 
 ### Added

@@ -79,6 +79,7 @@
     "three": "^0.181.1"
   },
   "overrides": {
+    "css-what": "^8.1.0",
     "minimatch": ">=10.2.1"
   },
   "devDependencies": {
