@@ -107,7 +107,7 @@ def _identify_text(t: str) -> str:
         r"Redistributions of source code must retain the above copyright notice", t
     ):
         endorse = _search(
-            r"Neither the name of .{0,200}?may be used to endorse or promote products",
+            r"Neither the names? of .{0,200}?may be used to endorse or promote products",
             t,
         )
         return "BSD-3-Clause" if endorse else "BSD-2-Clause"
@@ -141,14 +141,16 @@ def _identify_text(t: str) -> str:
     if plain_cc:
         return f"CC-BY-{plain_cc.group(1)}"
 
-    if _search(r"GNU AFFERO GENERAL PUBLIC LICENSE", t):
-        return "AGPL-3.0-only"
     lgpl = _search(r"GNU LESSER GENERAL PUBLIC LICENSE Version (3|2\.1)", t)
     if lgpl:
-        return f"LGPL-{lgpl.group(1)}-only"
+        version = "3.0" if lgpl.group(1) == "3" else lgpl.group(1)
+        return f"LGPL-{version}-only"
     gpl = _search(r"GNU GENERAL PUBLIC LICENSE Version (3|2)", t)
     if gpl:
         return f"GPL-{gpl.group(1)}.0-only"
+    # After the two above: section 13 of GPL-3.0 names the Affero license.
+    if _search(r"GNU AFFERO GENERAL PUBLIC LICENSE", t):
+        return "AGPL-3.0-only"
 
     # Max Planck's license behind SMPL and AMASS: research use only, no redistribution.
     if _search(r"non-commercial scientific research purposes", t):
