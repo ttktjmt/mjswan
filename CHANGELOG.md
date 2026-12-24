@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`set_notice()` and `add_attribution()` accept a one-line notice over 255 bytes.**
+  It raised `File name too long` on Linux and macOS. ([#287](https://github.com/ttktjmt/mjswan/pull/287))
 - **Surfaces a few millimetres apart no longer flicker when seen from afar.**
   The orbit camera's near plane was fixed at 1 mm; it is now MuJoCo's `znear` scaled by the camera's distance, MuJoCo's own value at its opening view. ([#280](https://github.com/ttktjmt/mjswan/pull/280))
 - **mjlab builds work with mjviser 0.0.16**, which failed reading the camera count of the recorder's stand-in model.
