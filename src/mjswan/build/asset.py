@@ -9,6 +9,7 @@ import shutil
 import warnings
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 import numpy as np
 
@@ -17,6 +18,7 @@ from ..envs.mdp.commands import TRACKING_STATE_FIELDS
 
 if TYPE_CHECKING:
     from ..scene import SceneConfig
+    from ..splat import SplatConfig
 
 
 def motion_key(motion: Any) -> str:
@@ -130,9 +132,37 @@ def point_env_cfg_at_bundled_motion(
         return
 
 
+def _collider_file(splat: SplatConfig) -> Path | None:
+    """Where ``collider_url`` points on this machine, or ``None`` for a URL."""
+    named = splat.collider_url
+    # A one-letter scheme is a Windows drive.
+    if named is None or len(urlsplit(named).scheme) > 1:
+        return None
+    return _resolve_motion_source(named)
+
+
+def bundled_collider(splat: SplatConfig) -> str | None:
+    """The file name a splat's local collider is bundled as, if it has one."""
+    src = _collider_file(splat)
+    return f"{splat.id}.collider.glb" if src is not None and src.is_file() else None
+
+
 def write_scene_splats(scene: SceneConfig, scene_dir: Path) -> None:
-    """Copy each file-backed splat to ``<scene_dir>/<id>.spz``; URL splats stay put."""
+    """Copy each splat's local files into ``scene_dir``; URLs stay put.
+
+    The splat goes to ``<id>.spz`` and its collider to ``<id>.collider.glb``.
+    """
     for splat in scene.splats:
+        collider = _collider_file(splat)
+        if collider is not None:
+            if collider.is_file():
+                shutil.copy2(str(collider), str(scene_dir / f"{splat.id}.collider.glb"))
+            else:
+                warnings.warn(
+                    f"Splat collider file not found: {collider}",
+                    category=RuntimeWarning,
+                    stacklevel=2,
+                )
         if splat.source is None:
             continue
         src = Path(splat.source).expanduser()
@@ -156,6 +186,7 @@ def write_scene_skins(scene: SceneConfig, scene_assets_dir: Path) -> None:
 
 
 __all__ = [
+    "bundled_collider",
     "check_frame_fields",
     "motion_key",
     "point_env_cfg_at_bundled_motion",

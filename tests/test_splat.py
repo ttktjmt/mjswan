@@ -18,9 +18,11 @@ from pathlib import Path
 
 import pytest
 
+from mjswan.build.asset import write_scene_splats
 from mjswan.build.manifest import splat_entry
 from mjswan.builder import Builder
 from mjswan.document.ids import name2id
+from mjswan.scene import SceneConfig
 from mjswan.splat import SplatConfig
 
 
@@ -344,3 +346,40 @@ class TestFullBuildSplat:
             builder.build(tmp_path / "out")
         runtime_warnings = [w for w in caught if issubclass(w.category, RuntimeWarning)]
         assert any("bg.spz" in str(w.message) for w in runtime_warnings)
+
+
+def test_a_local_collider_is_bundled(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "room.glb").write_bytes(b"glTF")
+    scene = SceneConfig(name="S")
+    scene.splats = [
+        SplatConfig(name=n, url="https://example.com/s.spz", collider_url=c)
+        for n, c in [
+            ("Relative", "room.glb"),
+            ("Absolute", str(tmp_path / "room.glb")),
+            ("Remote", "https://example.com/" + "a" * 300 + ".glb"),
+        ]
+    ]
+    out = tmp_path / "assets"
+    out.mkdir()
+
+    write_scene_splats(scene, out)
+
+    assert sorted(p.name for p in out.iterdir()) == [
+        "absolute.collider.glb",
+        "relative.collider.glb",
+    ]
+    assert [splat_entry(s)["collider_url"] for s in scene.splats] == [
+        "assets/relative.collider.glb",
+        "assets/absolute.collider.glb",
+        scene.splats[2].collider_url,
+    ]
+
+
+def test_a_missing_collider_file_warns(tmp_path):
+    scene = SceneConfig(name="S")
+    scene.splats = [
+        SplatConfig(name="S", url="https://e.com/s.spz", collider_url="nope.glb")
+    ]
+    with pytest.warns(RuntimeWarning, match="collider file not found"):
+        write_scene_splats(scene, tmp_path)
