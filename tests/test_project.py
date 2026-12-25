@@ -1081,6 +1081,35 @@ class TestLatestCheckpointIsTheDefault:
             lambda context, pt_path: minimal_onnx,
         )
 
+    def test_each_run_keeps_its_own_tracking_clip(
+        self, checkpoints, monkeypatch, minimal_model
+    ):
+        class MotionCommandCfg:
+            __module__ = "mjlab.fake"
+            motion_file = ""
+            anchor_body_name = "torso_link"
+            body_names = ("pelvis",)
+
+        steps = {"org/proj/walk": "model_0", "org/proj/dance": "model_1"}
+        monkeypatch.setattr(
+            "mjswan.source.wandb.fetch_checkpoints",
+            lambda run_path: _fake_checkpoints(steps[run_path])(run_path),
+        )
+        monkeypatch.setattr(
+            "mjswan.source.wandb.fetch_motion_npz",
+            lambda run_path: (run_path.rsplit("/", 1)[-1], run_path.encode()),
+        )
+        env_cfg = _MdpEnvCfg()
+        env_cfg.commands = {"motion": MotionCommandCfg()}
+        scene = _mjlab_scene(minimal_model, env_cfg)
+
+        scene.add_policy_wandb(list(steps), task_id="t")
+        for pending in scene._config.pending_conversions:
+            pending.run(lambda _: None)
+
+        clips = {p.name: p.motions[0].data for p in scene._config.policies}
+        assert clips == {"model_0": b"org/proj/walk", "model_1": b"org/proj/dance"}
+
     def test_the_deferred_conversion_still_marks_it(self, checkpoints, minimal_model):
         scene = _mjlab_scene(minimal_model, _MdpEnvCfg())
 

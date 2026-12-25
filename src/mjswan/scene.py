@@ -1151,21 +1151,16 @@ class SceneHandle:
                     if tracking_term is not None:
                         existing_file = getattr(tracking_term, "motion_file", None)
                         if existing_file and Path(existing_file).is_file():
-                            motion_name = Path(existing_file).stem
-                            motion_bytes = Path(existing_file).read_bytes()
                             motion_file_for_env = existing_file
                         else:
-                            motion_name, motion_bytes = source.wandb.fetch_motion_npz(
-                                run_paths[0]
-                            )
+                            # One clip to build the export env with. Each run's
+                            # policies still get its own, fetched as they are added.
+                            motion = source.wandb.fetch_motion_npz(run_paths[0])
+                            tracking_motion_cache[run_paths[0]] = motion
                             # Not the artifact's name, which may hold a separator.
                             staged = Path(staging_dir) / "motion.npz"
-                            staged.write_bytes(motion_bytes)
+                            staged.write_bytes(motion[1])
                             motion_file_for_env = str(staged)
-                        for rp in run_paths:
-                            tracking_motion_cache.setdefault(
-                                rp, (motion_name, motion_bytes)
-                            )
 
                         if export_env_cfg is None:
                             # A plain scene has no config to follow, so fall back on the
