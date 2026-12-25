@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`add_splat(collider_url=...)` bundles a local collider file** into the app.
+  The build wrote the local path to the manifest without the file, so the app could not load it. ([#288](https://github.com/ttktjmt/mjswan/pull/288))
 - **Surfaces a few millimetres apart no longer flicker when seen from afar.**
   The orbit camera's near plane was fixed at 1 mm; it is now MuJoCo's `znear` scaled by the camera's distance, MuJoCo's own value at its opening view. ([#280](https://github.com/ttktjmt/mjswan/pull/280))
 - **mjlab builds work with mjviser 0.0.16**, which failed reading the camera count of the recorder's stand-in model.

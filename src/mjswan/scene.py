@@ -1620,8 +1620,9 @@ class SceneHandle:
                 base rotation.
             yaw: Yaw rotation in degrees, applied on top of the COLMAP→Three.js base
                 rotation.
-            collider_url: URL or local path to a ``.glb`` collision mesh. A URL cannot
-                be published to mjswan Cloud.
+            collider_url: URL or local path to a ``.glb`` collision mesh. A local file
+                is copied into the app as ``assets/<id>.collider.glb``; a URL cannot be
+                published to mjswan Cloud.
             control: Show live scale, offset and rotation controls in the viewer's
                 control panel, for calibrating a capture.
 
@@ -1724,8 +1725,8 @@ class SceneHandle:
             roll: Roll rotation in degrees.
             pitch: Pitch rotation in degrees.
             yaw: Yaw rotation in degrees.
-            collider_url: URL to a ``.glb`` collision mesh. A collider is not bundled,
-                so one living on the Hub is named by its ``resolve`` URL
+            collider_url: URL or local path to a ``.glb`` collision mesh. A URL is not
+                downloaded into the app, so one living on the Hub is named by its ``resolve`` URL
                 (``https://huggingface.co/<repo>/resolve/<rev>/<path>``).
             control: Show live scale, offset and rotation controls in the viewer.
 
