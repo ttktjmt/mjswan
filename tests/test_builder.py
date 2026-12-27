@@ -1104,6 +1104,32 @@ class TestSaveWebPolicyJson:
         """The policy's manifest entry merged with its MDP's: what the engine is handed."""
         return _entry(json.loads((out / "manifest.json").read_text()), policy_name)
 
+    @pytest.mark.parametrize("output_dir", [None, "my_app"])
+    def test_a_notebook_cell_does_not_build_in_its_temporary_directory(
+        self, tmp_path, monkeypatch, output_dir
+    ):
+        """A cell is compiled under a temporary file name. Jupyter defines no `__file__`
+        in its globals, marimo sets it to the notebook, and a script has its own."""
+        monkeypatch.setattr(Builder, "_save_web", lambda *args, **kwargs: None)
+        cwd = tmp_path / "work"
+        cwd.mkdir()
+        monkeypatch.chdir(cwd)
+        builder = Builder()
+        builder.add_project(name="P")
+        cell_file = tmp_path / "kernel_1" / "123.py"
+        cell = compile("app = builder.build(output_dir)", str(cell_file), "exec")
+
+        def app_dir(**caller_globals):
+            namespace = {"builder": builder, "output_dir": output_dir, **caller_globals}
+            exec(cell, namespace)
+            return namespace["app"].app_dir
+
+        name = output_dir or "dist"
+        notebook = tmp_path / "notebooks" / "nb.py"
+        assert app_dir() == cwd / name
+        assert app_dir(__file__=str(notebook)) == notebook.parent / name
+        assert app_dir(__file__=str(cell_file)) == cell_file.parent / name
+
     def test_spec_scene_config_path_matches_written_file(self, tmp_path, minimal_spec):
         """`_save_web` frees `scene.spec` right after writing `scene.mjz`, and writes
         `config.json` after that. The recorded path must still be the `.mjz` on disk,
