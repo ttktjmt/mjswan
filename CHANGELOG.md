@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`set_notice()` and `add_attribution()` accept a one-line notice over 255 bytes.**
+  It raised `File name too long` on Linux and macOS. ([#287](https://github.com/ttktjmt/mjswan/pull/287))
 - **The GPL-3.0 text is identified as `GPL-3.0-only`**, not AGPL.
   LGPL-3.0 is now `LGPL-3.0-only`, and a BSD text with "the names of" is BSD-3-Clause. ([#286](https://github.com/ttktjmt/mjswan/pull/286))
 - **`build()` in a notebook no longer writes to a temporary directory.**
