@@ -230,6 +230,24 @@ describe('OnnxCommand: resample timer (scalar)', () => {
     expect(resampleFrames).toBe(2);
   });
 
+  it('starts each wait from its new draw, not less the overshoot, as mjlab does', async () => {
+    const session = new FakeSession(() => velocityOutputs(0, 0, 0));
+    const cmd = new OnnxCommand(
+      'twist',
+      { ...VELOCITY_CFG, resampling_time_range: [1.0, 1.0] },
+      null,
+      { session, rng: new SeededRng(1) },
+    );
+    await cmd.reset();
+    for (let i = 0; i < 12; i++) {
+      cmd.update(0.3);
+      await settle();
+    }
+    // mjlab's `_resample` assigns the draw: 0.3 s steps against 1.0 s resample every 4th.
+    const resampled = session.calls.flatMap((c, i) => (c.resample_mask.data[0] === 1 ? [i] : []));
+    expect(resampled).toEqual([0, 4, 8, 12]);
+  });
+
   it('reset() resamples immediately; the frame\'s update only refreshes', async () => {
     const session = new FakeSession(() => velocityOutputs(0, 0, 0));
     const cmd = new OnnxCommand(

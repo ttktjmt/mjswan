@@ -7,9 +7,11 @@ export interface ControlStepHooks {
   decimation(): number;
   /** Observation, inference and the action's targets, before the first physics step. */
   begin(): Promise<void>;
+  /** Before the rest of a step an earlier call left unfinished. A `restart` in it starts over. */
+  resume?(): Promise<void>;
   /** Physics steps `from` up to `to`; true when `mj_step` reset the data, ending the step. */
   physics(from: number, to: number): boolean;
-  /** Terminations, the one forward, commands and events, after the last physics step. */
+  /** Terminations, interval events, the reset, the one forward and commands (`endStep`). */
   end(diverged: boolean): Promise<void>;
   /** The poses the renderer draws, taken in the middle of a control step. */
   snapshot(): void;
@@ -20,12 +22,18 @@ export interface ControlStepHooks {
 export class ControlStep {
   /** Physics steps of the current control step already taken. */
   private substep = 0;
+  private spending: Promise<void> | null = null;
 
   constructor(private readonly hooks: ControlStepHooks) {}
 
   /** Abandon the control step under way: the next starts with `begin`. */
   restart(): void {
     this.substep = 0;
+  }
+
+  /** The `spend` call under way, resolved once it has returned or thrown; null between calls. */
+  underWay(): Promise<void> | null {
+    return this.spending;
   }
 
   /**
@@ -40,8 +48,25 @@ export class ControlStep {
     deadline: number,
     now: () => number = () => performance.now(),
   ): Promise<number> {
+    let returned = (): void => {};
+    this.spending = new Promise((resolve) => (returned = resolve));
+    try {
+      return await this.slices(budget, stepMs, deadline, now);
+    } finally {
+      this.spending = null;
+      returned();
+    }
+  }
+
+  private async slices(
+    budget: number,
+    stepMs: number,
+    deadline: number,
+    now: () => number,
+  ): Promise<number> {
     let midStep = false;
     while (budget >= stepMs) {
+      if (this.substep !== 0) await this.hooks.resume?.();
       if (this.substep === 0) await this.hooks.begin();
       const from = this.substep;
       const decimation = this.hooks.decimation();

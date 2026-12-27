@@ -88,6 +88,8 @@ import {
   type OnnxActionProcessConfig,
 } from '../action/OnnxActionProcess';
 import { applyResetTerms } from './resetChain';
+import { endStep } from './stepEnd';
+import { BetweenSteps } from './betweenSteps';
 import { ControlStep } from './controlStep';
 import { decimationFor } from './decimation';
 import { yieldToBrowser } from './yieldToBrowser';
@@ -370,6 +372,7 @@ export class mjswanRuntime {
   private readonly controlStep = new ControlStep({
     decimation: () => this.decimation,
     begin: () => this.beginControlStep(),
+    resume: (): Promise<void> => this.requests.landed(),
     physics: (from, to) => this.executeSimulationSteps(from, to),
     end: (diverged) => this.endControlStep(diverged),
     snapshot: () => this.updateCachedState(),
@@ -400,16 +403,16 @@ export class mjswanRuntime {
   private initialQpos: number[] | null;
   private initialQvel: number[] | null;
   /**
-   * A reset waiting for the step boundary: one asked for (`resetSimulation`) or the one a
-   * frozen termination owes. Whichever reset lands first settles it.
+   * The resets and events asked for by hand. An event graph runs one call at a time, so one in
+   * flight across the reset chain would drop the reset's own write.
    */
-  private resetRequested = false;
-  /**
-   * Event triggers that came while the loop ran, applied at the end of a control step: an
-   * event graph runs one call at a time, so one in flight across the reset chain would drop
-   * the reset's own write.
-   */
-  private pendingTriggers: string[] = [];
+  private readonly requests = new BetweenSteps({
+    paused: () => !this.running,
+    stepUnderWay: (): Promise<void> | null => this.controlStep.underWay(),
+    settled: () => this.commandManager.settled(),
+  });
+  /** A frozen termination's reset, which waits for the freeze to end. Any reset settles it. */
+  private resetOwed = false;
   private actionManager: ActionManager | null;
   private onnxModule: OnnxModule | null;
   private onnxInputDict: Record<string, ort.Tensor> | null;
@@ -714,7 +717,7 @@ export class mjswanRuntime {
     // Before anything is torn down, so a refused scene leaves the current one running.
     checkModelFormat(scene.modelFormat ?? 'mjz', this.archive);
     // Before the graph swap below, or a running term steps a session it just released.
-    await this.stop();
+    await this.stopForTeardown();
     this.scenePlugins = scene.plugins ?? {};
     this.terrainData = scene.terrainData ?? null;
     // Before `loadPolicyConfig`, which hands every term its override.
@@ -805,17 +808,15 @@ export class mjswanRuntime {
 
   /**
    * Reset the simulation; callable from the UI via the CommandManager. Deferred to the next
-   * step boundary, as mjlab's viewer does, so it never lands mid-inference; at once when paused.
+   * step boundary, as mjlab's viewer does, so it never lands mid-inference (`BetweenSteps`).
    */
   resetSimulation(): void {
-    this.resetRequested = true;
-    if (!this.running) void this.applyRequestedReset();
+    this.requests.request('reset', () => this.applyRequestedReset());
     console.log('[mjswanRuntime] Simulation reset');
   }
 
   /** mjlab's `env.reset()`: the whole `_reset_idx`, terminations included. */
   private async applyRequestedReset(): Promise<void> {
-    this.resetRequested = false;
     try {
       await this.resetSimulationState();
     } catch (error) {
@@ -1194,20 +1195,25 @@ export class mjswanRuntime {
     return this.eventManager?.controls() ?? [];
   }
 
-  /** Fire one `mode="manual"` event term. */
-  async fireEvent(name: string): Promise<void> {
-    if (!this.eventManager || !this.mjModel || !this.mjData) return;
-    try {
-      await this.eventManager.fire(name, this.eventContext());
-    } catch (error) {
-      console.warn(`[mjswanRuntime] manual event "${name}" failed:`, error);
-      return;
-    }
-    // Publish the write even while paused, so the operator sees what they asked for.
-    if (!this.running && this.mjModel && this.mjData) {
+  /** Fire one `mode="manual"` event term, between control steps. */
+  fireEvent(name: string): void {
+    this.requestEvent(name, (events) => events.fire(name, this.eventContext()));
+  }
+
+  private requestEvent(name: string, run: (events: EventManager) => Promise<void>): void {
+    this.requests.request('event', async () => {
+      if (!this.eventManager || !this.mjModel || !this.mjData) return;
+      try {
+        await run(this.eventManager);
+      } catch (error) {
+        console.warn(`[mjswanRuntime] event "${name}" asked for by hand failed:`, error);
+        return;
+      }
+      if (!this.mjModel || !this.mjData) return;
+      // For the next observation, and for the operator, who sees the write even while paused.
       this.mujoco.mj_forward(this.mjModel, this.mjData);
       this.updateCachedState();
-    }
+    });
   }
 
   /** Start or stop one `mode="interval"` term's schedule: the term's own on/off switch. */
@@ -1253,27 +1259,9 @@ export class mjswanRuntime {
     this.notifyMdp();
   }
 
-  /** Run one event term's write, whatever its mode or switch: now while paused, else at the step's end. */
-  async triggerEvent(name: string): Promise<void> {
-    if (!this.eventManager || !this.mjModel || !this.mjData) return;
-    this.pendingTriggers.push(name);
-    if (!this.running) await this.applyPendingTriggers();
-  }
-
-  private async applyPendingTriggers(): Promise<void> {
-    if (this.pendingTriggers.length === 0) return;
-    for (const name of this.pendingTriggers.splice(0)) {
-      try {
-        await this.eventManager?.trigger(name, this.eventContext());
-      } catch (error) {
-        console.warn(`[mjswanRuntime] triggering event "${name}" failed:`, error);
-      }
-    }
-    // Publish the writes even while paused, so the operator sees what they asked for.
-    if (!this.running && this.mjModel && this.mjData) {
-      this.mujoco.mj_forward(this.mjModel, this.mjData);
-      this.updateCachedState();
-    }
+  /** Run one event term's write, whatever its mode or switch, between control steps. */
+  triggerEvent(name: string): void {
+    this.requestEvent(name, (events) => events.trigger(name, this.eventContext()));
   }
 
   /** Every term back to the scene's defaults, mjlab's where it sets none. */
@@ -1321,8 +1309,9 @@ export class mjswanRuntime {
   pause(): void {
     // A held body would otherwise keep its force the moment play resumes.
     this.interaction.cancel();
-    // A trigger queued for a step the pause cut short lands now, as one sent while paused does.
-    void this.stop().then(() => this.applyPendingTriggers());
+    void this.stop();
+    // What was asked for just before lands now, as what is asked for while paused does.
+    this.requests.flush();
   }
 
   // pointer interaction
@@ -1506,7 +1495,7 @@ export class mjswanRuntime {
    */
   private async rebuildModel(hands: boolean): Promise<void> {
     const wasRunning = this.running;
-    await this.stop();
+    await this.stopForTeardown();
     this.interaction.cancel();
     const motion = this.getSelectedMotionName();
     const values = this.commandManager.getValues();
@@ -1655,6 +1644,14 @@ export class mjswanRuntime {
     this.loopPromise = null;
   }
 
+  /** `stop`, and nothing asked for by hand left to write the model about to be freed. */
+  private async stopForTeardown(): Promise<void> {
+    this.requests.clear();
+    await this.stop();
+    this.requests.clear();
+    await this.requests.landed();
+  }
+
   /**
    * Caught, or an escaping throw leaves `loopPromise` rejected for good: `startLoop`
    * returns it instead of restarting and `stop()` re-throws it, wedging `loadScene` too.
@@ -1695,11 +1692,12 @@ export class mjswanRuntime {
 
   /**
    * A control step mirrors mjlab's `ManagerBasedRlEnv.step()`, one forward per step:
-   * forward → command → event → obs → action → physics → term → reset. This is the part
-   * before the physics.
+   * action → physics → term → interval event → reset → forward → command → obs. This is
+   * the part before the physics, which starts at the observation.
    */
   private async beginControlStep(): Promise<void> {
-    if (this.resetRequested) await this.applyRequestedReset();
+    if (this.resetOwed) this.resetSimulation();
+    await this.requests.drain();
     if (!this.policyRunner || !this.policyStateBuilder) return;
     // A traced command's update lands asynchronously; mjlab's step has it before the observation.
     await this.commandManager.settled();
@@ -1709,61 +1707,63 @@ export class mjswanRuntime {
     await this.processActions(fresh);
   }
 
-  /** The part of a control step after the physics. */
+  /** The part of a control step after the physics, in mjlab's order (`endStep`). */
   private async endControlStep(diverged: boolean): Promise<void> {
     if (!this.mjModel || !this.mjData) return;
     const target = this.timestep * this.decimation;
     this.episodeLength += 1;
-
-    // Pre-forward, as in mjlab: derived state lags by one substep, consistently.
-    // mj_step's own reset lands on qpos0 with no reset events: mjswan's full reset follows.
-    let autoReset = diverged;
     // Held across the awaits below: `setPolicy` can null the field mid-step.
     const terminations = this.terminationManager;
-    let freezeBy: string | undefined;
-    if (!autoReset && terminations && this.policyStateBuilder) {
-      const postState = this.policyStateBuilder.build();
-      const verdict = await terminations.evaluate(postState);
-      autoReset = verdict.done;
-      freezeBy = verdict.frozen[0];
-    }
-    if (freezeBy !== undefined) {
-      // The frame that made it fire stays on screen; a reset it owes waits for the freeze to end.
-      this.resetRequested = this.resetRequested || autoReset;
-      autoReset = false;
-      this.freezeOnTerm(freezeBy);
-    }
-    if (autoReset) {
+
+    await endStep({
+      // Pre-forward, as in mjlab: derived state lags by one substep, consistently.
+      terminate: async () => {
+        // mj_step's own reset lands on qpos0 with no reset events: mjswan's full reset follows.
+        if (diverged) return true;
+        if (!terminations || !this.policyStateBuilder) return false;
+        const verdict = await terminations.evaluate(this.policyStateBuilder.build());
+        const freezeBy = verdict.frozen[0];
+        if (freezeBy === undefined) return verdict.done;
+        // The frame that made it fire stays on screen; a reset it owes waits for the freeze to end.
+        this.resetOwed = this.requests.cancelResets() || verdict.done || this.resetOwed;
+        this.freezeOnTerm(freezeBy);
+        return false;
+      },
+      // Awaited so the terms resolve in config order, and before the reset writes over them.
+      interval: async () => {
+        try {
+          await this.eventManager?.tick(target, this.eventContext());
+        } catch (error) {
+          console.warn('[mjswanRuntime] interval events failed:', error);
+        }
+      },
       // Awaited so the writes precede the forward; caught so a failure costs a reset.
-      try {
-        await this.resetSimulationState({ forward: false });
-      } catch (error) {
-        console.warn('[mjswanRuntime] reset terms failed:', error);
-      }
-      // Last, as in mjlab's `_reset_idx`.
-      terminations?.reset();
-    }
-
-    // The one forward: clears the loop's staleness and publishes a reset's writes.
-    this.mujoco.mj_forward(this.mjModel, this.mjData);
-    this.updateCachedState();
-
-    this.commandManager.update(target, autoReset);
-    this.debugVizSet.update();
-    // Awaited so `mode="interval"` terms resolve in config order.
-    try {
-      await this.eventManager?.tick(target, this.eventContext());
-    } catch (error) {
-      console.warn('[mjswanRuntime] interval events failed:', error);
-    }
-    // Where an interval event writes, after the reset chain.
-    await this.applyPendingTriggers();
+      reset: async () => {
+        try {
+          await this.resetSimulationState({ forward: false });
+        } catch (error) {
+          console.warn('[mjswanRuntime] reset terms failed:', error);
+        }
+        // Last, as in mjlab's `_reset_idx`.
+        terminations?.reset();
+      },
+      forward: () => {
+        if (!this.mjModel || !this.mjData) return;
+        this.mujoco.mj_forward(this.mjModel, this.mjData);
+        this.updateCachedState();
+      },
+      commands: (afterReset) => {
+        this.commandManager.update(target, afterReset);
+        this.debugVizSet.update();
+      },
+    });
     if (this.terminationManager?.holding) this.notifyMdp();
   }
 
   /** A termination's freeze: the loop ends after this step, as `pause` would end it. */
   private freezeOnTerm(term: string): void {
     this.running = false;
+    this.requests.flush();
     this.interaction.cancel();
     this.frozenSince = Date.now();
     this.frozenBy = { term, at: this.episodeTime(), resumesAt: null };
@@ -1785,8 +1785,8 @@ export class mjswanRuntime {
     kept?: { module: OnnxModule | null },
   ): Promise<void> {
     const outgoing = this.onnxModule;
-    // Triggers queued for the outgoing MDP's events have nowhere to land.
-    this.pendingTriggers = [];
+    // Events asked of the outgoing MDP have nowhere to land, and the load is a reset itself.
+    this.requests.clear();
     this.currentPolicy = policy;
     this.sceneHasPolicy = policy !== null;
     this.policyPlugins = policy?.plugins ?? {};
@@ -2450,7 +2450,8 @@ export class mjswanRuntime {
     this.episodeCount += 1;
     this.frozenBy = null;
     // Settles a reset already asked for, so a frozen term's owed reset does not land again.
-    this.resetRequested = false;
+    this.requests.cancelResets();
+    this.resetOwed = false;
     this.notifyMdp();
     // A reset landing between two slices drops the rest of the control step.
     this.controlStep.restart();
@@ -2932,8 +2933,8 @@ export class mjswanRuntime {
     navigator.xr?.removeEventListener('devicechange', this.onXrDeviceChange);
     // The headset would otherwise stay on a scene nothing renders any more.
     void this.xrSession?.end().catch(() => {});
-    // Await stop so the loop halts before we free the state it reads.
-    await this.stop();
+    // Awaited so the loop halts before we free the state it reads.
+    await this.stopForTeardown();
     this.policyRunner = null;
     this.policyStateBuilder = null;
 
