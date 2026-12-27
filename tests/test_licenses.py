@@ -141,6 +141,37 @@ class TestIdentification:
             == "AGPL-3.0-only"
         )
 
+    @pytest.mark.parametrize(
+        ("text", "spdx"),
+        [
+            (
+                "GNU GENERAL PUBLIC LICENSE Version 3, 29 June 2007\n"
+                "13. Use with the GNU Affero General Public License.",
+                "GPL-3.0-only",
+            ),
+            (
+                "GNU LESSER GENERAL PUBLIC LICENSE Version 3, 29 June 2007",
+                "LGPL-3.0-only",
+            ),
+            (
+                "GNU AFFERO GENERAL PUBLIC LICENSE Version 3, 19 November 2007\n"
+                "13. Remote Network Interaction; "
+                "Use with the GNU General Public License.",
+                "AGPL-3.0-only",
+            ),
+        ],
+    )
+    def test_gnu_texts_that_name_each_other(self, text, spdx):
+        assert identify_license(text).spdx == spdx
+
+    def test_bsd_3_clause_with_the_plural_names(self):
+        text = (
+            "Redistributions of source code must retain the above copyright notice.\n"
+            "Neither the names of the authors nor those of its contributors may be "
+            "used to endorse or promote products."
+        )
+        assert identify_license(text).spdx == "BSD-3-Clause"
+
     def test_the_non_redistributable_licenses_are_blocked(self):
         mpg = (
             "Software Copyright License for non-commercial scientific research purposes"
