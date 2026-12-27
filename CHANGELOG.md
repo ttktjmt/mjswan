@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`add_policy_wandb` with several runs gives each run's policies that run's tracking motion.**
+  Converting checkpoints attached the first run's clip to every run. ([#289](https://github.com/ttktjmt/mjswan/pull/289))
 - **`set_notice()` and `add_attribution()` accept a one-line notice over 255 bytes.**
   It raised `File name too long` on Linux and macOS. ([#287](https://github.com/ttktjmt/mjswan/pull/287))
 - **The GPL-3.0 text is identified as `GPL-3.0-only`**, not AGPL.
