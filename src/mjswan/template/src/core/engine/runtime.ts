@@ -1968,6 +1968,7 @@ export class mjswanRuntime {
         onnxSessions: this.policyGraphs,
         readOnnxSlot: this.readOnnxSlot,
         budget,
+        rng: this.termRng,
       });
 
       await runner.init({

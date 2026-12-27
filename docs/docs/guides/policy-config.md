@@ -147,20 +147,23 @@ obs = ObservationGroupCfg(
 | `params` | Forwarded to the function at trace time. Regex patterns in a `SceneEntityCfg` resolve to static indices and bake into the graph. |
 | `scale` | Element-wise scale, applied after `clip` (mjlab's order). |
 | `clip` | `(min, max)`, applied before `scale`. |
+| `delay_max_lag`, `delay_min_lag` | Control steps the policy reads the term late, the lag drawn from this range, as mjlab does when it plays a policy too. Applied after `scale` and before the history. `0` = no delay. |
+| `delay_update_period`, `delay_hold_prob`, `delay_per_env_phase` | When the lag is drawn again: every so many steps (`0` = every step), kept with this probability, from a random phase. |
 | `history_length` | Past frames to stack, **oldest first** (`[x_{t-n+1} … x_t]`), as mjlab's history buffer flattens them. `0` = current frame only. |
 | `history_steps` | Look-back offsets to stack, in the order the policy reads them, instead of a count: `(16, 8, 4, 2, 1, 0)` reaches 17 frames back at a width of 6, and `(0, 1, 2)` is `history_length=3` reversed. Takes precedence over `history_length`. |
 | `history_interleaved` | Isaac-style element-major layout (`[a0_{t-n+1}, …, a0_t, a1_…]`) instead of frame-major. |
 
-Other mjlab fields (`noise`, `delay_*`, `enable_corruption`, `nan_policy`) are accepted
+Other mjlab fields (`noise`, `enable_corruption`, `nan_policy`) are accepted
 for config compatibility and ignored: there is no training in the browser.
 A field that would change the layout is refused instead: the build fails, naming it,
 when an mjlab config sets `flatten_history_dim=False` with history, a `concatenate_dim`
 other than the feature axis, or a field of its own that mjswan does not carry. Reset
 such a field to its default if it does not change the observation.
 
-!!! note "History disables fusion for its group"
-    mjlab stacks a term's history *before* concatenating the group, so a group with any
-    per-term history falls back to one graph per term rather than one fused graph. This is
+!!! note "A history or a delay disables fusion for its group"
+    mjlab stacks and delays each term *before* concatenating the group, so a group with
+    any per-term history or delay falls back to one graph per term rather than one fused
+    graph. This is
     correctness, not an oversight (see [Fusion](how-it-works.md#fusion)).
 
 ### Why not a dict of groups?

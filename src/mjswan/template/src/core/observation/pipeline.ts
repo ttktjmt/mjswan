@@ -1,7 +1,8 @@
 /**
- * The native half of mjlab's compute → noise → clip → scale → delay → history: noise and
- * delay are training-only, history belongs to the group. Clip → scale runs identically for
- * graph-backed and native terms, so the two cannot drift.
+ * The native half of mjlab's compute → noise → clip → scale → delay → history. Noise is
+ * training-only, and the delay and the history wrap the term (`DelayedObservation.ts`,
+ * `HistoryObservation.ts`). Clip → scale runs identically for graph-backed and native terms,
+ * so the two cannot drift.
  */
 
 /** Per-element or scalar scaling, as emitted by the build. */
