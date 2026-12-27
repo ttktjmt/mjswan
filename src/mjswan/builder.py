@@ -278,12 +278,12 @@ class Builder:
 
         Args:
             output_dir: Where to write the app. Unset, ``dist`` beside the calling
-                script (the current directory in a REPL), and a relative path is
-                resolved against that directory too. It must be missing, empty or a
-                previous build (a directory with mjswan's ``manifest.json``), which is
-                replaced once the new build is complete, so a failed build leaves the
-                previous one; any other directory raises ``ValueError`` and is left as
-                it is.
+                script (the current directory in a REPL or a Jupyter notebook), and a
+                relative path is resolved against that directory too. It must be
+                missing, empty or a previous build (a directory with mjswan's
+                ``manifest.json``), which is replaced once the new build is complete,
+                so a failed build leaves the previous one; any other directory raises
+                ``ValueError`` and is left as it is.
             build_frontend: Whether to run the engine's Node build. ``True`` always
                 runs it, ``False`` requires a cached build matching this mjswan version
                 and the builder's options, and unset reuses such a cache or builds
@@ -309,11 +309,14 @@ class Builder:
                 "  app = builder.build()"
             )
 
-        # Get caller's file path
-        frame = inspect.stack()[1]
-        caller_file = frame.filename
+        # Get caller's file path. A notebook cell's own file name is in a temporary
+        # directory: Jupyter defines no __file__, and marimo sets it to the notebook.
+        caller = inspect.stack()[1]
+        caller_file = caller.frame.f_globals.get("__file__")
         # Handle REPL or interactive mode where filename might be <stdin> or similar
-        if caller_file.startswith("<") and caller_file.endswith(">"):
+        if caller_file is None or (
+            caller.filename.startswith("<") and caller.filename.endswith(">")
+        ):
             base_dir = Path.cwd()
         else:
             base_dir = Path(caller_file).parent
