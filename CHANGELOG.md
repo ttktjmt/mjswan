@@ -27,6 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Surfaces a few millimetres apart no longer flicker when seen from afar.**
   The orbit camera's near plane was fixed at 1 mm; it is now MuJoCo's `znear` scaled by the camera's distance, MuJoCo's own value at its opening view. ([#280](https://github.com/ttktjmt/mjswan/pull/280))
+- **A looping tracking clip restarts within the episode at its end**, as mjlab's motion command does, not with an environment reset.
+  Its random start offset now lands before any step reads the pose. ([#290](https://github.com/ttktjmt/mjswan/pull/290))
+- **`sampling_mode="adaptive"` starts a tracking clip within the clip**, as mjlab's does, where it always started at frame 0. ([#290](https://github.com/ttktjmt/mjswan/pull/290))
+- **A tracking command that serves the frame its reset wrote no longer plays one frame ahead**: the build finds it by running it.
+  Rebuild to pick it up; `hold_reset_frame` on the config still works. ([#290](https://github.com/ttktjmt/mjswan/pull/290))
 - **mjlab builds work with mjviser 0.0.16**, which failed reading the camera count of the recorder's stand-in model.
   The `mjlab` extra caps mjviser below 0.0.17, which installs a second `mujoco`. ([#262](https://github.com/ttktjmt/mjswan/pull/262))
 - **A termination default for a term fused with others no longer warns.**
