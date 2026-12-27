@@ -37,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A cube texture's faces now reach WebGL as bytes, with no 2D canvas between. ([#275](https://github.com/ttktjmt/mjswan/pull/275))
 - **A texture over the GPU's size limit is drawn, shrunk to that limit**, where a 2D one drew black.
   Each pixel is the mean of the area it covers, and the browser console names the texture shrunk. ([#278](https://github.com/ttktjmt/mjswan/pull/278))
+- **An observation's delay runs in the browser** (document format 12), as mjlab applies it when it plays a policy.
+  The build dropped `delay_min_lag` and the other `delay_*` fields; rebuild to get them. ([#295](https://github.com/ttktjmt/mjswan/pull/295))
 - **Leaving XR restores the desktop field of view**, in the view and in the panel's **FOV** slider.
   The headset's stayed until the host set `fovy` or loaded a scene. ([#282](https://github.com/ttktjmt/mjswan/pull/282))
 
