@@ -116,7 +116,7 @@ import {
   type TermDefaults,
   type TerminationOverridePatch,
 } from '../mdp/operator';
-import { ModelFieldDefaults } from '../event/modelWrite';
+import { ModelFieldDefaults, restoreModelFields } from '../event/modelWrite';
 import type { EventContext, TerrainData } from '../event/EventBase';
 import { OnnxSessionCache, type SlotReader } from '../onnx/session';
 import { CameraSensorSet, type CameraSensorDescriptor } from '../onnx/camera';
@@ -1817,10 +1817,7 @@ export class mjswanRuntime {
     // touched, reseed, then apply the incoming MDP's startup events over the compiled
     // values. Restoring runs even with no policy following, so clearing the policy leaves
     // the scene as compiled. See context/document.md.
-    const restored = this.modelFieldDefaults?.restore() ?? false;
-    if (restored && this.mjModel && this.mjData) {
-      this.mujoco.mj_setConst(this.mjModel, this.mjData);
-    }
+    restoreModelFields(this.modelFieldDefaults, this.mujoco, this.mjModel, this.mjData);
     this.termRng = new SeededRng(this.termSeed);
 
     if (!policy) {

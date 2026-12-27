@@ -15,6 +15,7 @@ import { OnnxEvent, type OnnxEventConfig } from '../OnnxEvent';
 import {
   applyModelWrite,
   ModelFieldDefaults,
+  restoreModelFields,
   setConstKeepingQpos,
   type ModelWriteTarget,
 } from '../modelWrite';
@@ -211,6 +212,34 @@ describe('setConstKeepingQpos', () => {
 
     expect(subtree()).toBeCloseTo(before + 1, 6);
     expect(Array.from(mjData.qpos as ArrayLike<number>)).toEqual(kept);
+  });
+});
+
+describe("restoreModelFields: an MDP switch's put-back", () => {
+  it('compiles the fields and the constants again, and leaves the state where it was', () => {
+    const subtree = (): number => (mjModel.body_subtreemass as ArrayLike<number>)[1];
+    const compiled = subtree();
+    const defaults = new ModelFieldDefaults(mjModel);
+    const heavier = writeTarget({ field: 'body_mass', element: 'body', names: ['hand'], cells: [[0, 0]] });
+    applyModelWrite(mjModel, heavier, { model__geom_friction__0: [3] }, defaults);
+    setConstKeepingQpos(mujoco, mjModel, mjData);
+    expect(subtree()).toBeGreaterThan(compiled + 2);
+    const qpos = mjData.qpos as unknown as { [index: number]: number };
+    qpos[0] = 0.5;
+    qpos[11] = 0.3;
+    const pose = Array.from(mjData.qpos as ArrayLike<number>);
+
+    restoreModelFields(defaults, mujoco, mjModel, mjData);
+
+    expect(subtree()).toBeCloseTo(compiled, 6);
+    expect(Array.from(mjData.qpos as ArrayLike<number>)).toEqual(pose);
+  });
+
+  it('touches nothing when no field was written', () => {
+    const setConst = vi.fn();
+    restoreModelFields(new ModelFieldDefaults(mjModel), { mj_setConst: setConst } as unknown as MainModule, mjModel, mjData);
+    restoreModelFields(null, { mj_setConst: setConst } as unknown as MainModule, mjModel, mjData);
+    expect(setConst).not.toHaveBeenCalled();
   });
 });
 

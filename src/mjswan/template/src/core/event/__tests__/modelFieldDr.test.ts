@@ -200,6 +200,28 @@ describe('applyModelFieldDr', () => {
     setConst.mockRestore();
   });
 
+  it('keeps qpos across that mj_setConst, which leaves it at qpos0', () => {
+    const qpos = mjData.qpos as unknown as { [index: number]: number };
+    qpos[0] = 0.5;
+    qpos[7] = 0.3;
+    const pose = Array.from(mjData.qpos);
+    const mass = mjModel.body_subtreemass[1];
+    apply(
+      config({
+        name: 'base_mass',
+        field: 'body_mass',
+        entity_type: 'body',
+        entity_names: ['robot/torso'],
+        axis_ranges: { '0': [1, 1] },
+        operation: 'add',
+        set_const: true,
+      }),
+      new SeededRng(1),
+    );
+    expect(mjModel.body_subtreemass[1]).toBeCloseTo(mass + 1, 6);
+    expect(Array.from(mjData.qpos)).toEqual(pose);
+  });
+
   it('skips and says so when a name or field is not in this model', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(apply(config({ entity_names: ['robot/absent'] }), new SeededRng(1))).toBe(false);

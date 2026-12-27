@@ -67,7 +67,7 @@ mjlab keeps events in `ManagerBasedRlEnvCfg` beside the other four managers, so 
 
 Re-running `mode="startup"` events must not compound. `ModelFieldDefaults` (`core/event/modelWrite.ts`) snapshots each model field on first touch and lives for the model, not for one startup pass. An MDP switch is, in order (`runtime.ts`, `loadPolicyConfig`):
 
-1. restore every snapshotted model field to its compiled value, and `mj_setConst` when any was restored;
+1. restore every snapshotted model field to its compiled value, and `mj_setConst` when any was restored, keeping `qpos` (`setConstKeepingQpos`), since MuJoCo's C call leaves it at `qpos0` where mjlab's, mujoco_warp's, puts it back;
 2. reseed the term PRNG to the session seed (`termSeed`);
 3. build the incoming MDP's `EventManager` and run its startup events.
 
