@@ -146,8 +146,8 @@ export class TrackingCommand implements CommandTerm {
   private frameAccumulator: number;
   /** Upstream SuperMimic's command: a reset's first step observes the frame it wrote. */
   private readonly holdResetFrame: boolean;
-  /** The pending reset is a clip's wrap. */
-  private looped: boolean;
+  /** The reset jitter under way, or the last one to land; it never rejects. */
+  private jittering: Promise<void>;
   /** mjlab's `_debug_vis_enabled`. */
   private debugVisOn: boolean;
   private readonly samplingMode: string;
@@ -181,7 +181,7 @@ export class TrackingCommand implements CommandTerm {
     this.datasetQposAdr = [];
     this.frameAccumulator = 0.0;
     this.holdResetFrame = config.hold_reset_frame === true;
-    this.looped = false;
+    this.jittering = Promise.resolve();
     this.debugVisOn = true;
     this.samplingMode = typeof config.sampling_mode === 'string' ? config.sampling_mode : 'start';
     this.timeSteps = Array.isArray(config.time_steps)
@@ -254,6 +254,7 @@ export class TrackingCommand implements CommandTerm {
 
     const loaded = this.loadedMotions.get(name) ?? await this.loadMotion(config);
     this.loadedMotions.set(name, loaded);
+    await this.settled();
     this.selectedMotionName = name;
     this.selectedMotion = loaded;
     this.selectedAnchorBodyIndex = Math.max(
@@ -265,32 +266,42 @@ export class TrackingCommand implements CommandTerm {
     this.refLen = loaded.frameCount;
     this.refJointPos = loaded.jointPos;
     this.nJoints = loaded.jointPos[0]?.length ?? 0;
-    this.looped = false;
     this.updateReferenceState();
-    this.startEpisode();
+    await this.startEpisode();
     return true;
   }
 
-  reset(): void {
+  /** Resolves once the jitter has landed, so the next step reads the state it wrote. */
+  async reset(): Promise<void> {
+    // A clip's restart still under way would write over this reset, and drop its jitter.
+    await this.settled();
     this.updateReferenceState();
-    this.startEpisode();
+    await this.startEpisode();
   }
 
   /**
-   * mjlab's resample, which writes the start frame into the sim, then the `dt` 0 compute
-   * it runs after every reset, which steps one frame past it. A wrap's reset does not
-   * (mjlab resamples a wrap after that step's increment), nor does a command that holds
-   * the frame it wrote; a `sim` clock sets the frame itself.
+   * mjlab's resample, then the `dt` 0 compute it runs after every reset, which steps one
+   * frame past the one written. A command that holds that frame does not step; a `sim`
+   * clock sets the frame itself.
    */
-  private startEpisode(): void {
+  private startEpisode(): Promise<void> {
+    const landed = this.resample();
+    const steps = !this.holdResetFrame && this.selectedMotion?.time_source !== 'sim';
+    if (steps && this.refIdx + 1 < this.refLen) this.refIdx += 1;
+    this.updateGhostPose();
+    return landed;
+  }
+
+  /** mjlab's `_resample_command`: draw the start frame and write it, jittered, into the sim. */
+  private resample(): Promise<void> {
     this.refIdx = this.sampleInitialFrame(this.refLen);
     this.frameAccumulator = 0.0;
-    this.applyReferenceStateToSim();
-    const steps =
-      !this.looped && !this.holdResetFrame && this.selectedMotion?.time_source !== 'sim';
-    if (steps && this.refIdx + 1 < this.refLen) this.refIdx += 1;
-    this.looped = false;
-    this.updateGhostPose();
+    return this.applyReferenceStateToSim();
+  }
+
+  /** Resolves once the last resample's jitter, a clip restart's included, has landed. */
+  async settled(): Promise<void> {
+    await this.jittering;
   }
 
   update(dt: number, afterReset = false): void {
@@ -308,7 +319,6 @@ export class TrackingCommand implements CommandTerm {
     this.frameAccumulator += dt * this.sampleHz;
     // O(1) whatever the rate: fps comes from the document.
     const steps = Math.floor(this.frameAccumulator);
-    let motionLooped = false;
     if (steps > 0) {
       this.frameAccumulator -= steps;
       const next = this.refIdx + steps;
@@ -317,14 +327,16 @@ export class TrackingCommand implements CommandTerm {
       } else if (!shouldLoop) {
         this.refIdx = this.refLen - 1;
         this.frameAccumulator = 0.0;
-      } else {
+      } else if (this.selectedMotion.clip_format === 'qpos') {
+        // The engine writes no frame of such a clip, so only the env's reset puts the robot back.
         this.refIdx = next % this.refLen;
-        motionLooped = true;
+        this.context.requestReset?.();
+      } else {
+        // mjlab's `_update_command` resamples here, within the episode, and serves the frame
+        // it wrote. `settled` holds the next observation until the jitter lands.
+        void this.resample();
+        this.context.resetActuators?.();
       }
-    }
-    if (motionLooped && this.context.requestReset) {
-      this.looped = true;
-      this.context.requestReset();
     }
     this.updateGhostPose();
   }
@@ -792,12 +804,13 @@ export class TrackingCommand implements CommandTerm {
     );
   }
 
-  private applyReferenceStateToSim(): void {
+  /** Resolves once the jitter after the write has landed. */
+  private applyReferenceStateToSim(): Promise<void> {
     const mjModel = this.context.mjModel;
     const mjData = this.context.mjData;
     const motion = this.selectedMotion;
     if (!mjModel || !mjData || !motion || this.refLen === 0 || motion.clip_format === 'qpos') {
-      return;
+      return Promise.resolve();
     }
 
     const rootPos = this.sampleRootPos(this.refIdx);
@@ -841,7 +854,8 @@ export class TrackingCommand implements CommandTerm {
     }
 
     this.context.mujoco.mj_forward(mjModel, mjData);
-    this.applyResetJitter();
+    this.jittering = this.applyResetJitter();
+    return this.jittering;
   }
 
   /**
@@ -851,22 +865,18 @@ export class TrackingCommand implements CommandTerm {
    * reading it back off `asset.data`: same numbers, and the clip stays out of the
    * graph. The `mj_forward` above is what makes that read valid.
    *
-   * Fire-and-forget, since `reset()` is sync and ORT is not. A frame of un-jittered
-   * reference pose is harmless.
+   * A failed graph warns rather than rejects, as a missing one does: a less varied
+   * start, not a failed reset.
    */
-  private applyResetJitter(): void {
-    const graph = this.resetJitter;
-    if (!graph) return;
-    void graph
-      .fire({
-        mjModel: this.context.mjModel,
-        mjData: this.context.mjData,
-        terrainData: null,
-      })
-      .then(() => {
-        const { mjModel, mjData } = this.context;
-        if (mjModel && mjData) this.context.mujoco.mj_forward(mjModel, mjData);
-      });
+  private async applyResetJitter(): Promise<void> {
+    if (!this.resetJitter) return;
+    const { mujoco, mjModel, mjData } = this.context;
+    try {
+      await this.resetJitter.fire({ mjModel, mjData, terrainData: null });
+      if (mjModel && mjData) mujoco.mj_forward(mjModel, mjData);
+    } catch (error) {
+      console.warn('[TrackingCommand] reset jitter failed; starting from the unjittered frame:', error);
+    }
   }
 
   /**
@@ -909,19 +919,19 @@ export class TrackingCommand implements CommandTerm {
   }
 
   private sampleInitialFrame(frameCount: number): number {
-    if (frameCount <= 1 || this.samplingMode === 'start') {
+    if (frameCount <= 1 || (this.samplingMode !== 'uniform' && this.samplingMode !== 'adaptive')) {
       return 0;
     }
-    if (this.samplingMode === 'uniform') {
-      // The seeded PRNG, not `Math.random()`, so a session replays; mjlab uses randint.
-      const rng = this.context.rng;
-      if (!rng) {
-        console.warn('[TrackingCommand] no seeded rng in context; starting at frame 0.');
-        return 0;
-      }
-      return Math.min(frameCount - 1, Math.floor(rng.next() * frameCount));
+    // The seeded PRNG, not `Math.random()`, so a session replays.
+    const rng = this.context.rng;
+    if (!rng) {
+      console.warn('[TrackingCommand] no seeded rng in context; starting at frame 0.');
+      return 0;
     }
-    return 0;
+    // mjlab's `_adaptive_sampling` draws a bin, then a point in it, over `time_step_total - 1`
+    // frames. Its bins are equally likely until an episode fails, so one uniform is that draw.
+    const span = this.samplingMode === 'adaptive' ? frameCount - 1 : frameCount;
+    return Math.min(span - 1, Math.floor(rng.next() * span));
   }
 
   private sampleJointPos(frameIndex: number): Float32Array {
