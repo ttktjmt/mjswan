@@ -58,7 +58,10 @@ export type SlotReaderContext = {
 };
 
 export type SlotReaderOptions = {
-  /** By *unprefixed* joint name: `policy.json` stores it in action, not entity, order. */
+  /**
+   * By *unprefixed* joint name: `policy.json` stores it in action, not entity, order. Asked
+   * at each read, since a policy switch changes the bias and keeps the model.
+   */
   jointBias?: (jointName: string) => number;
   /** A function because descriptors arrive with the policy, the reader with the runtime. */
   raycastSensors?: () => Record<string, RaycastSensorDescriptor>;
