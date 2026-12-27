@@ -67,6 +67,11 @@ Each manager is native orchestration around ONNX term bodies:
 - `OnnxCommand`;
 - Action splits as mjlab's does: `ActionManager` runs each term's `process` once per control step (`applyAction.ts`'s native formulas, or a traced term's `OnnxActionProcess`, awaited) and its reset graphs in the reset chain; `applyAction` runs every substep, synchronous, with the ramp, hold, relative target and `commandDelay.ts`, then hands a joint's target to its actuator law (`actuator/`), or computes the PD a motor no law drives needs. It contains no `await` and no ONNX Runtime call ([tracing.md](tracing.md)).
 
+A ray is MuJoCo's `mj_ray` made to answer as mjlab's caster, mujoco_warp's BVH, does (`onnx/raycast.ts`, `onnx/heightfield.ts`):
+
+- **A heightfield is its top surface alone, hit from above.** `mj_ray` also stops on its base box and its sides, so such a hit is passed, and a heightfield the ray meets from below first is missed for good, as the BVH culls its nearest face.
+- **`mj_ray` writes a geom id only into the binding's own `IntBuffer`.** A typed array stays as it was, with no error, so what reads the id (a height scan, the skin's ground, `engine.pick`) allocates one.
+
 The panel's **Debug Viz** section is mjlab's folder (`core/debugViz/`): **Enabled** (`engine.debugVis.setEnabled`, the URL's `debug`) over one switch per drawing (`engine.debugVis.set`), all on by default as in mjlab's viewers; a drawing shows only while both are on. Command drawings come from each binding's `viz` ([mdp.md](mdp.md)).
 
 ## Graphics
