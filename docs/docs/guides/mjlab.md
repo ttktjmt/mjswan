@@ -131,7 +131,7 @@ scene.add_policy_wandb(
 
 mjswan adapts mjlab config classes automatically. `observations` also accepts the task's whole `env_cfg.observations` dict or a single group. See [MDP Terms](policy-config.md), which explains why the key matters.
 
-`add_policy_wandb` accepts a `list[str]` for the run path if you want to bundle checkpoints from multiple runs together, such as a run and its resumptions: a `model_<step>` an earlier run in the list already added is skipped with a warning, since a resumed run first saves the step it stopped at. The latest checkpoint (highest training step) is marked as the default unless the scene already has one, and a later `add_policy(..., default=True)` takes over from it.
+`add_policy_wandb` accepts a `list[str]` for the run path if you want to bundle checkpoints from multiple runs together. Runs trained from scratch save the same steps, so the second run's `model_500` is renamed `model_500_1`. For a run and its resumptions, a `model_<step>` an earlier run in the list already added is skipped with a warning, since a resumed run first saves the step it stopped at. The latest checkpoint (highest training step) is marked as the default unless the scene already has one, and a later `add_policy(..., default=True)` takes over from it.
 
 If you only want the exported `.onnx` artifact (skipping the `.pt → .onnx` conversion), pass `only_latest=True`. `task_id` is then optional.
 
