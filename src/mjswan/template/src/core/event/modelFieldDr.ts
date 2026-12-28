@@ -11,7 +11,7 @@
 
 import { writableModelField } from '../onnx/slotReader/model';
 import type { SeededRng } from '../rng';
-import type { ModelFieldDefaults } from './modelWrite';
+import { setConstKeepingQpos, type ModelFieldDefaults } from './modelWrite';
 
 type MjModel = import('mujoco').MjModel;
 type MjData = import('mujoco').MjData;
@@ -104,7 +104,7 @@ function combine(operation: DrOperation, base: number, random: number): number {
   return random;
 }
 
-/** Apply one randomization, returning whether the caller now owes `mj_setConst`. */
+/** Apply one randomization, returning whether it wrote the field. */
 export function applyModelFieldDr(
   mujoco: MainModule,
   mjModel: MjModel,
@@ -164,7 +164,7 @@ export function applyModelFieldDr(
 
   if (config.set_const) {
     // Inertial fields feed precomputed constants, so without this it is half-applied.
-    mujoco.mj_setConst(mjModel, mjData);
+    setConstKeepingQpos(mujoco, mjModel, mjData);
   }
   return true;
 }
