@@ -802,19 +802,19 @@ class TestPolicyHandle:
         cfg = builder.get_projects()[0].scenes[0].policies[0]
         assert cfg.metadata["version"] == "1.0"
 
-    def test_a_resumed_run_repeating_a_checkpoint_is_skipped_with_a_warning(
+    def test_runs_exporting_the_same_file_name_are_both_added(
         self, minimal_model, minimal_onnx, monkeypatch
     ):
-        """A resumed mjlab run first saves the step its predecessor stopped at."""
+        """The name of an `.onnx` gives no step, so it cannot tell a resumed run."""
         scene = Builder().add_project(name="P").add_scene(name="S", model=minimal_model)
         monkeypatch.setattr(
-            "mjswan.source.wandb.fetch_onnx", lambda _path: ("model_1000", minimal_onnx)
+            "mjswan.source.wandb.fetch_onnx", lambda _path: ("policy", minimal_onnx)
         )
 
-        with pytest.warns(RuntimeWarning, match="earlier run already added"):
+        with pytest.warns(RuntimeWarning, match="renamed 'policy_1'"):
             handles = scene.add_policy_wandb(["e/p/run1", "e/p/run2"], only_latest=True)
 
-        assert [handle.name for handle in handles] == ["model_1000"]
+        assert [handle.name for handle in handles] == ["policy", "policy_1"]
 
     def test_missing_conversion_extras_fail_at_the_call(
         self, minimal_model, monkeypatch
@@ -1090,10 +1090,11 @@ class TestLatestCheckpointIsTheDefault:
             anchor_body_name = "torso_link"
             body_names = ("pelvis",)
 
-        steps = {"org/proj/walk": "model_0", "org/proj/dance": "model_1"}
+        # Trained from scratch, both save the same steps.
+        runs = ["org/proj/walk", "org/proj/dance"]
         monkeypatch.setattr(
             "mjswan.source.wandb.fetch_checkpoints",
-            lambda run_path: _fake_checkpoints(steps[run_path])(run_path),
+            _fake_checkpoints("model_0", "model_500"),
         )
         monkeypatch.setattr(
             "mjswan.source.wandb.fetch_motion_npz",
@@ -1103,12 +1104,40 @@ class TestLatestCheckpointIsTheDefault:
         env_cfg.commands = {"motion": MotionCommandCfg()}
         scene = _mjlab_scene(minimal_model, env_cfg)
 
-        scene.add_policy_wandb(list(steps), task_id="t")
-        for pending in scene._config.pending_conversions:
-            pending.run(lambda _: None)
+        scene.add_policy_wandb(runs, task_id="t")
+        with pytest.warns(RuntimeWarning, match="renamed 'model_500_1'"):
+            for pending in scene._config.pending_conversions:
+                pending.run(lambda _: None)
 
         clips = {p.name: p.motions[0].data for p in scene._config.policies}
-        assert clips == {"model_0": b"org/proj/walk", "model_1": b"org/proj/dance"}
+        assert clips == {
+            "model_0": b"org/proj/walk",
+            "model_500": b"org/proj/walk",
+            "model_0_1": b"org/proj/dance",
+            "model_500_1": b"org/proj/dance",
+        }
+
+    def test_a_resumed_run_repeating_a_checkpoint_is_skipped_with_a_warning(
+        self, checkpoints, monkeypatch, minimal_model
+    ):
+        """A resumed mjlab run first saves the step its predecessor stopped at."""
+        steps = {
+            "e/p/run1": ("model_0", "model_500"),
+            "e/p/run2": ("model_500", "model_1000"),
+        }
+        monkeypatch.setattr(
+            "mjswan.source.wandb.fetch_checkpoints",
+            lambda run_path: _fake_checkpoints(*steps[run_path])(run_path),
+        )
+        scene = Builder().add_project(name="P").add_scene(name="S", model=minimal_model)
+
+        scene.add_policy_wandb(list(steps), task_id="t")
+        with pytest.warns(RuntimeWarning, match="'model_500' from 'e/p/run2'"):
+            for pending in scene._config.pending_conversions:
+                pending.run(lambda _: None)
+
+        names = [policy.name for policy in scene._config.policies]
+        assert names == ["model_0", "model_500", "model_1000"]
 
     def test_the_deferred_conversion_still_marks_it(self, checkpoints, minimal_model):
         scene = _mjlab_scene(minimal_model, _MdpEnvCfg())
