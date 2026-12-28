@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   It raised `File name too long` on Linux and macOS. ([#287](https://github.com/ttktjmt/mjswan/pull/287))
 - **The GPL-3.0 text is identified as `GPL-3.0-only`**, not AGPL.
   LGPL-3.0 is now `LGPL-3.0-only`, and a BSD text with "the names of" is BSD-3-Clause. ([#286](https://github.com/ttktjmt/mjswan/pull/286))
+- **The CC 3.0 texts are identified by their SPDX ids**, not as `LicenseRef-custom`.
+  `publish` now warns about the NC, SA and ND ones, as it does for 4.0. ([#296](https://github.com/ttktjmt/mjswan/pull/296))
 - **`build()` in a notebook no longer writes to a temporary directory.**
   In Jupyter the app goes to the current directory, and in marimo beside the notebook. ([#285](https://github.com/ttktjmt/mjswan/pull/285))
 - **Surfaces a few millimetres apart no longer flicker when seen from afar.**
