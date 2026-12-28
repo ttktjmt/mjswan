@@ -98,6 +98,7 @@ import { BufferBudget, reserveTermFeeds } from '../policy/bufferBudget';
 import { PolicyRunner } from '../policy/PolicyRunner';
 import { OnnxModule } from '../policy/OnnxModule';
 import { PolicyStateBuilder } from '../policy/PolicyStateBuilder';
+import { buildJointBias } from '../policy/jointBias';
 import type { ActionConfigEntry, PolicyConfig } from '../policy/types';
 import { TrackingPolicy } from '../policy/modules/TrackingPolicy';
 import { LocomotionPolicy } from '../policy/modules/LocomotionPolicy';
@@ -200,18 +201,6 @@ export interface MdpReport {
    */
   frozenBy: { term: string; at: number; resumesAt: number | null } | null;
   activity: ReadonlyArray<LoggedActivity>;
-}
-
-/** Keyed by joint name: the slot reader needs entity-joint order, not action order. */
-function buildJointBias(config: PolicyConfig): Map<string, number> {
-  const bias = new Map<string, number>();
-  const values = config.encoder_bias;
-  const names = config.policy_joint_names;
-  if (!Array.isArray(values) || !Array.isArray(names)) return bias;
-  for (let i = 0; i < names.length && i < values.length; i++) {
-    if (values[i]) bias.set(names[i], values[i]);
-  }
-  return bias;
 }
 
 type StructuredSensorDescriptor =
