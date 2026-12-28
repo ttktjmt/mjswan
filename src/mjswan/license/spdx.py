@@ -127,8 +127,9 @@ def _identify_text(t: str) -> str:
     if _search(r"CC0 1\.0 Universal", t):
         return "CC0-1.0"
 
+    # The 4.0 texts say International, the 3.0 ones Unported.
     cc = _search(
-        r"Attribution(-NonCommercial)?(-NoDerivatives|-NoDerivs|-ShareAlike)? ([34]\.0) International",
+        r"Attribution(-NonCommercial)?(-NoDerivatives|-NoDerivs|-ShareAlike)? ([34]\.0) (?:International|Unported)",
         t,
     )
     if cc:
