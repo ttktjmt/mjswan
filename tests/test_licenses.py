@@ -125,6 +125,29 @@ class TestIdentification:
             == "CC-BY-4.0"
         )
 
+    @pytest.mark.parametrize(
+        ("title", "spdx", "tier"),
+        [
+            ("Attribution", "CC-BY-3.0", "notice"),
+            ("Attribution-ShareAlike", "CC-BY-SA-3.0", "restricted"),
+            ("Attribution-NoDerivs", "CC-BY-ND-3.0", "restricted"),
+            ("Attribution-NonCommercial", "CC-BY-NC-3.0", "restricted"),
+            (
+                "Attribution-NonCommercial-ShareAlike",
+                "CC-BY-NC-SA-3.0",
+                "restricted",
+            ),
+            (
+                "Attribution-NonCommercial-NoDerivs",
+                "CC-BY-NC-ND-3.0",
+                "restricted",
+            ),
+        ],
+    )
+    def test_creative_commons_3_0_calls_itself_unported(self, title, spdx, tier):
+        found = identify_license(f"Creative Commons {title} 3.0 Unported\n\nLicense")
+        assert (found.spdx, found.tier) == (spdx, tier)
+
     def test_gnu_family(self):
         assert (
             identify_license(
