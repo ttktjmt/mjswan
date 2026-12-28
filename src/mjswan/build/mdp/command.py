@@ -163,6 +163,36 @@ def _serialize_reset_graph(
     }
 
 
+def _holds_reset_frame(name: str, env: Any) -> bool:
+    """Whether motion command *name* serves the frame a reset wrote on the step after it.
+
+    mjlab's ``MotionCommand`` steps one frame past it in the ``compute(0)`` that follows
+    every reset, and a subclass that advances only where ``dt > 0`` does not. The config
+    cannot tell, so a term built afresh on the trace env runs that ``compute(0)``.
+    """
+    cfg = (getattr(getattr(env, "cfg", None), "commands", None) or {}).get(name)
+    if not hasattr(cfg, "build"):
+        return False
+    try:
+        term = cfg.build(env)
+        frame, time_left = term.time_steps, term.time_left
+        frame.zero_()
+        # Or `compute` resamples: a fresh term's timer has run out.
+        time_left.fill_(math.inf)
+        term.compute(0.0)
+        return bool((term.time_steps == 0).all())
+    except Exception as exc:
+        warnings.warn(
+            f"Could not tell which frame command term '{name}' serves after a reset "
+            f"({type(exc).__name__}: {exc}); the browser serves the one after the frame "
+            "the reset wrote, as mjlab's MotionCommand does. If the term serves that "
+            "frame itself, set `hold_reset_frame = True` on its config.",
+            category=RuntimeWarning,
+            stacklevel=3,
+        )
+        return False
+
+
 def serialize_command(
     name: str,
     cmd_cfg: CommandTermConfig,
@@ -174,11 +204,14 @@ def serialize_command(
     """Serialize one command term, resolving a pending ONNX trace if needed."""
     if cmd_cfg.pending_trace is None:
         reset_graph = _serialize_reset_graph(name, cmd_cfg, env, out_dir, scope=scope)
-        if reset_graph is None:
-            return cmd_cfg.to_dict()
         # `to_dict` refuses while a trace is pending; the graph is resolved now.
-        resolved = replace(cmd_cfg, pending_reset_trace=None)
-        return {**resolved.to_dict(), "reset_graph": reset_graph}
+        entry = replace(cmd_cfg, pending_reset_trace=None).to_dict()
+        if cmd_cfg.term_name == "TrackingCommand" and "hold_reset_frame" not in entry:
+            if _holds_reset_frame(name, env):
+                entry["hold_reset_frame"] = True
+        if reset_graph is not None:
+            entry["reset_graph"] = reset_graph
+        return entry
 
     from ...compile import trace_command_term
 

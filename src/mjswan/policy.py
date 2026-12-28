@@ -459,8 +459,9 @@ class PolicyHandle:
         read at: it advances with the clip, wraps to the first frame with the clip when
         ``loop`` is on, and holds the last otherwise. A reset writes the initial frame
         into the simulation and, as mjlab's ``MotionCommand`` does, serves the one
-        after it; a ``MotionCommandCfg`` subclass whose command serves the initial
-        frame itself sets ``hold_reset_frame = True``.
+        after it. The build runs the term to tell a ``MotionCommandCfg`` subclass whose
+        command serves the initial frame itself; ``hold_reset_frame = True`` on the
+        config says so without that.
 
         Args:
             name: Display name. A name whose id another motion on this policy has is

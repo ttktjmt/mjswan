@@ -9,6 +9,8 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import { TrackingCommand, reanchorBodyPositions } from '../TrackingCommand';
+import { OnnxSessionCache, type OnnxSession } from '../../onnx/session';
+import { SeededRng } from '../../rng';
 import type { CommandConfigEntry, CommandTermContext } from '../types';
 
 function close(actual: Float32Array, expected: number[]): void {
@@ -289,6 +291,7 @@ describe('TrackingCommand frame fields', () => {
       mjData: null,
       scene: new THREE.Scene(),
       requestReset,
+      rng: new SeededRng(3),
     } as unknown as CommandTermContext;
     const config = { name: 'TrackingCommand', motions, ...extra } as unknown as CommandConfigEntry;
     return { term: new TrackingCommand('motion', config, context), requestReset };
@@ -316,16 +319,15 @@ describe('TrackingCommand frame fields', () => {
 
     term.update(0.1);
     close(term.getStateField('latent')!, [30, 31]);
-    term.update(0.1); // Past the last frame: wraps and asks for an episode reset.
+    // Past the last frame mjlab resamples within the episode, serving the frame it writes.
+    term.update(0.1);
     close(term.getStateField('latent')!, [0, 1]);
-    expect(requestReset).toHaveBeenCalledTimes(1);
-    term.reset(); // That reset, which starts at the frame it writes.
-    close(term.getStateField('latent')!, [0, 1]);
+    expect(requestReset).not.toHaveBeenCalled();
 
     term.update(0.1);
     term.update(0.1);
     close(term.getStateField('latent')!, [20, 21]);
-    term.reset();
+    await term.reset();
     close(term.getStateField('latent')!, [10, 11]);
   });
 
@@ -339,7 +341,7 @@ describe('TrackingCommand frame fields', () => {
       term.update(0.1);
       served.push(frameOf(term));
     }
-    term.reset();
+    await term.reset();
     term.update(0.1, true);
     served.push(frameOf(term));
     term.update(0.1);
@@ -353,12 +355,30 @@ describe('TrackingCommand frame fields', () => {
     const served = [frameOf(term)];
     term.update(0.1);
     served.push(frameOf(term));
-    term.reset();
+    await term.reset();
     term.update(0.1, true);
     served.push(frameOf(term));
     term.update(0.1);
     served.push(frameOf(term));
     expect(served).toEqual([0, 1, 0, 1]);
+  });
+
+  // mjlab 1.6.0's `_adaptive_sampling` over a 101-frame clip, its failure counts at zero:
+  // `((bin + u) / bin_count * (time_step_total - 1)).long()`, so frames 0 to 99.
+  it.each([
+    ['adaptive', 99],
+    ['uniform', 100],
+  ])('draws a start within the clip for sampling_mode "%s"', async (sampling_mode, last) => {
+    const { term } = await tracker([await walk(101)], { sampling_mode, hold_reset_frame: true });
+    await term.setSelectedMotion('walk');
+    const starts: number[] = [];
+    for (let i = 0; i < 2000; i++) {
+      await term.reset();
+      starts.push(frameOf(term));
+    }
+    expect(Math.min(...starts)).toBe(0);
+    expect(Math.max(...starts)).toBe(last);
+    expect(starts.reduce((sum, frame) => sum + frame, 0) / starts.length).toBeCloseTo(last / 2, -1);
   });
 
   it('hands out a copy, and null for a field no motion carries', async () => {
@@ -380,13 +400,17 @@ describe('TrackingCommand frame fields', () => {
 
   it('serves a qpos clip the same way', async () => {
     const data = await npz({ 'qpos.npy': npy([3, 1], [0, 0, 0]), 'latent.npy': npy([3, 1], [4, 5, 6]) });
-    const { term } = await tracker([
+    const { term, requestReset } = await tracker([
       { ...(await walk()), data, clip_format: 'qpos' },
     ]);
     await term.setSelectedMotion('walk');
     close(term.getStateField('latent')!, [5]);
     term.update(0.1);
     close(term.getStateField('latent')!, [6]);
+    // Its frames are never written into the sim, so its end is the env's reset.
+    expect(requestReset).not.toHaveBeenCalled();
+    term.update(0.1);
+    expect(requestReset).toHaveBeenCalledTimes(1);
   });
 
   it('refuses a clip missing a frame field it lists', async () => {
@@ -448,13 +472,17 @@ describe('TrackingCommand rate', () => {
     return { term, requestReset, frame: () => term.getStateField('latent')![0] / 10 };
   }
 
-  it('advances several frames in one step, wrapping as one frame at a time did', async () => {
+  it('advances several frames in one step, restarting the clip at the frame a resample draws', async () => {
     const { term, requestReset, frame } = await tracker({ fps: 30 });
     await term.setSelectedMotion('walk');
     expect(frame()).toBe(1);
-    term.update(0.1); // Three frames: past the last of four, so back to the first.
+    term.update(0.1); // Three frames: past the last of four.
     expect(frame()).toBe(0);
-    expect(requestReset).toHaveBeenCalledTimes(1);
+    term.update(0.1);
+    expect(frame()).toBe(3);
+    term.update(0.1); // Three past the end is still the start frame, not the third.
+    expect(frame()).toBe(0);
+    expect(requestReset).not.toHaveBeenCalled();
   });
 
   it('holds the last frame of a clip that does not loop', async () => {
@@ -469,6 +497,116 @@ describe('TrackingCommand rate', () => {
   it.each([Infinity, 1e18, 0, -10, Number.NaN])('refuses fps %s', async (fps) => {
     const { term } = await tracker({ fps });
     await expect(term.setSelectedMotion('walk')).rejects.toThrow(/fps/);
+  });
+});
+
+/** The reset jitter and the clip's restart, as the simulation sees them. */
+describe('TrackingCommand resample', () => {
+  /** Root poses the jitter graph answers with, told apart by their x. */
+  const jitterTo = (x: number) => ({ pose: { data: Float32Array.of(x, 0, 0.75, 1, 0, 0, 0), dims: [7] } });
+
+  /** A one-free-joint model whose jitter graph answers a macrotask or more later, as ORT does. */
+  async function simulated(answers: Array<{ x: number; ms: number } | Error>) {
+    const session = {
+      run: async () => {
+        const answer = answers.shift();
+        if (!answer) throw new Error('a run the test did not expect');
+        if (answer instanceof Error) throw answer;
+        await new Promise((resolve) => setTimeout(resolve, answer.ms));
+        return jitterTo(answer.x);
+      },
+    } as unknown as OnnxSession;
+    const onnx = 'command/motion_reset.onnx';
+    const onnxSessions = new OnnxSessionCache(() => Promise.resolve(session));
+    await onnxSessions.load([{ name: onnx, data: new ArrayBuffer(0) }]);
+    const mjData = { qpos: new Float64Array(7), qvel: new Float64Array(6) };
+    const resetActuators = vi.fn();
+    const requestReset = vi.fn();
+    const context = {
+      mujoco: { mj_forward: vi.fn(), MjData: class { qpos = new Float64Array(7); } },
+      mjModel: { njnt: 1, nbody: 2, jnt_type: [0], jnt_qposadr: [0], jnt_dofadr: [0] },
+      mjData,
+      scene: new THREE.Scene(),
+      rng: new SeededRng(3),
+      onnxSessions,
+      resetActuators,
+      requestReset,
+    } as unknown as CommandTermContext;
+    const motion = {
+      name: 'walk',
+      data: await clip(3),
+      fps: 10,
+      anchor_body_name: 'pelvis',
+      body_names: ['pelvis'],
+      frame_fields: ['latent'],
+    };
+    const config = {
+      name: 'TrackingCommand',
+      debug_vis: false,
+      motions: [motion],
+      reset_graph: {
+        name: 'motion_reset',
+        mode: 'reset',
+        onnx,
+        rand_dim: 1,
+        rand_ranges: [[0, 1]],
+        write_targets: [{ kind: 'root_pose', fields: ['pose'], outputs: ['pose'] }],
+      },
+    } as unknown as CommandConfigEntry;
+    const term = new TrackingCommand('motion', config, context);
+    return { term, mjData, resetActuators, requestReset, frame: () => term.getStateField('latent')![0] / 10 };
+  }
+
+  it('has written the jitter once a reset or a selection resolves', async () => {
+    const { term, mjData } = await simulated([{ x: 0.5, ms: 5 }, { x: 0.25, ms: 5 }]);
+    await term.setSelectedMotion('walk');
+    expect(mjData.qpos[0]).toBe(0.5);
+    await term.reset();
+    expect(mjData.qpos[0]).toBe(0.25);
+  });
+
+  it('starts from the unjittered frame, with a warning, when the jitter graph fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { term, mjData } = await simulated([new Error('no session')]);
+      await expect(term.setSelectedMotion('walk')).resolves.toBe(true);
+      expect(mjData.qpos[0]).toBe(0);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('reset jitter failed'), expect.any(Error));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("restarts the clip within the episode, jittered, with the actuators reset, as mjlab's _update_command", async () => {
+    const { term, mjData, resetActuators, requestReset, frame } = await simulated([
+      { x: 0.5, ms: 0 },
+      { x: 0.25, ms: 5 },
+    ]);
+    await term.setSelectedMotion('walk');
+    term.update(0.1);
+    expect(frame()).toBe(2);
+    expect(resetActuators).not.toHaveBeenCalled();
+    mjData.qpos[0] = 7; // Where the policy walked to.
+    term.update(0.1);
+    expect(frame()).toBe(0);
+    await term.settled(); // What the next control step awaits before it observes.
+    expect(mjData.qpos[0]).toBe(0.25);
+    expect(resetActuators).toHaveBeenCalledTimes(1);
+    expect(requestReset).not.toHaveBeenCalled();
+  });
+
+  it("lands a reset after a clip's restart still under way, with the reset's own jitter", async () => {
+    const { term, mjData } = await simulated([
+      { x: 0.5, ms: 0 },
+      { x: 0.25, ms: 10 },
+      { x: 0.75, ms: 0 },
+    ]);
+    await term.setSelectedMotion('walk');
+    term.update(0.1);
+    term.update(0.1);
+    await term.reset();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(mjData.qpos[0]).toBe(0.75);
   });
 });
 

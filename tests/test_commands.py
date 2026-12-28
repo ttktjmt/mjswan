@@ -3,6 +3,8 @@
 Layer: L1 (pure Python, no MuJoCo/ONNX required).
 """
 
+from pathlib import Path
+
 import pytest
 
 import mjswan
@@ -265,6 +267,58 @@ class TestMotionResetFrame:
             hold_reset_frame = True
 
         assert serialize_motion_command(MotionCommandCfg())["hold_reset_frame"] is True
+
+    @staticmethod
+    def _entry(build, **params):
+        from types import SimpleNamespace
+
+        from mjswan.build.mdp.command import serialize_command
+        from mjswan.managers.command_manager import CommandTermConfig
+
+        commands = {} if build is None else {"motion": SimpleNamespace(build=build)}
+        env = SimpleNamespace(cfg=SimpleNamespace(commands=commands))
+        cmd = CommandTermConfig(term_name="TrackingCommand", params=params)
+        return serialize_command("motion", cmd, env, Path())
+
+    @staticmethod
+    def _term(advance):
+        torch = pytest.importorskip("torch")
+
+        class Term:
+            def __init__(self, env):
+                self.time_steps = torch.zeros(1, dtype=torch.long)
+                self.time_left = torch.zeros(1)
+
+            def compute(self, dt):
+                self.time_left -= dt
+                assert (self.time_left > 0).all(), "the probe resampled"
+                self.time_steps += advance(dt)
+
+        return Term
+
+    def test_a_term_that_steps_after_a_reset_leaves_it_out(self):
+        assert "hold_reset_frame" not in self._entry(self._term(lambda dt: 1))
+
+    def test_a_term_that_advances_only_where_time_passes_is_told_from_what_it_does(
+        self,
+    ):
+        assert self._entry(self._term(lambda dt: int(dt > 0)))["hold_reset_frame"]
+
+    def test_the_configs_own_word_is_taken_without_running_the_term(self):
+        def build(env):
+            raise AssertionError("built")
+
+        assert self._entry(build, hold_reset_frame=True)["hold_reset_frame"] is True
+
+    def test_a_command_the_trace_env_does_not_have_is_taken_to_step(self):
+        assert "hold_reset_frame" not in self._entry(None)
+
+    def test_a_term_that_cannot_be_run_warns_and_is_taken_to_step(self):
+        def build(env):
+            raise RuntimeError("no clip")
+
+        with pytest.warns(RuntimeWarning, match="hold_reset_frame = True"):
+            assert "hold_reset_frame" not in self._entry(build)
 
 
 class TestVelocityViz:

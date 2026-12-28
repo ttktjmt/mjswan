@@ -1918,6 +1918,7 @@ export class mjswanRuntime {
           bodies: this.bodies,
           mujocoRoot: this.mujocoRoot,
           requestReset: () => this.resetSimulation(),
+          resetActuators: () => this.actionManager?.resetActuators(),
           // Traced commands run a graph per frame off these.
           rng: this.termRng,
           onnxSessions: this.policyGraphs,
