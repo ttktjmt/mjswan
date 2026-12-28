@@ -5,9 +5,14 @@
  *
  * The build ships the generated ray offsets, so every mjlab pattern works here.
  *
- * `normals_w` costs a `DoubleBuffer`, the only output the binding writes back, so it is
- * cast only once something reads it.
+ * The binding writes back only into its own buffers, never into a typed array. `normals_w`
+ * costs one more of them, so it is cast only once something reads it.
+ *
+ * A heightfield counts as mjlab's caster sees it, not as `mj_ray` does (`heightfield.ts`):
+ * a ray that `mj_ray` stops on its base or a side goes on from there.
  */
+
+import { HFIELD, surfaceTest, type SurfaceTest } from './heightfield';
 
 type MjModel = import('mujoco').MjModel;
 type MjData = import('mujoco').MjData;
@@ -17,6 +22,12 @@ type Buffer = { GetView(): ArrayLike<number>; delete(): void };
 /** MuJoCo's `mjMAXVAL`. `mj_multiRay` culls geoms beyond its cutoff, an infinite plane
  * too once the rays leave its centre, so `max_distance` applies after, as for `mj_ray`. */
 const NO_CUTOFF = 1e10;
+
+/** How far past a heightfield hit that does not count the ray goes on from. */
+const PAST = 1e-6;
+/** The most such hits one ray passes: a ray down has two or three a heightfield, a level one
+ * under rough ground more. A ray past them all reads as a miss. */
+const MAX_PASSED = 32;
 
 export type RayAlignment = 'base' | 'yaw' | 'world';
 
@@ -167,8 +178,10 @@ function findByName(names: string[], wanted: string): number {
 export class RaycastSensor {
   private readonly frames: FramePose[] = [];
   private resolvedFor: MjModel | null = null;
-  /** `mj_ray` writes a geom id here; unused, but the binding wants the slot. */
-  private readonly geomId = new Int32Array(1);
+  /** `mj_ray`'s geom id output, allocated on the first single cast. */
+  private geomId: Buffer | null = null;
+  /** The heightfields met in the cast under way, by geom. */
+  private readonly surfaces = new Map<number, SurfaceTest>();
   /** Reused across frames: a height scan is ~200 rays every control step. */
   private readonly distances: Float32Array;
   private readonly hitPos: Float32Array;
@@ -258,6 +271,8 @@ export class RaycastSensor {
   }
 
   dispose(): void {
+    this.geomId?.delete();
+    this.geomId = null;
     this.normalOut?.delete();
     this.normalOut = null;
     this.batch?.geomIds.delete();
@@ -320,18 +335,13 @@ export class RaycastSensor {
   }
 
   private cast(poses: FramePose[], mjModel: MjModel, mjData: MjData, withNormals = false): void {
+    this.surfaces.clear();
     if (this.oneOrigin) {
       this.castFromOrigins(poses, mjModel, mjData, withNormals);
       return;
     }
     const { local_offsets, local_directions, ray_alignment } = this.descriptor;
-    if (withNormals && !this.normalOut) {
-      const buffers = this.mujoco as unknown as {
-        DoubleBuffer: { FromArray(values: number[]): Buffer };
-      };
-      this.normalOut = buffers.DoubleBuffer.FromArray([0, 0, 0]);
-    }
-    const normalOut = withNormals ? this.normalOut : null;
+    const normalOut = withNormals ? this.singleNormal() : null;
     const perFrame = local_offsets.length;
     let ray = 0;
     for (let f = 0; f < poses.length; f++) {
@@ -346,17 +356,7 @@ export class RaycastSensor {
           pose.pos[1] + offset[1],
           pose.pos[2] + offset[2],
         ];
-        const distance = this.mujoco.mj_ray(
-          mjModel,
-          mjData,
-          origin as unknown as number[],
-          direction as unknown as number[],
-          this.geomGroup as unknown as number[],
-          true,
-          exclude,
-          this.geomId,
-          normalOut,
-        );
+        const distance = this.castOne(mjModel, mjData, origin, direction, exclude, normalOut);
         this.record(ray, origin, direction, 0, distance, normalOut?.GetView() ?? null, 0);
       }
     }
@@ -410,11 +410,76 @@ export class RaycastSensor {
         NO_CUTOFF,
       );
       const distances = dists.GetView();
+      const geoms = geomIds.GetView();
       const normals = normalOut?.GetView() ?? null;
+      const geomType = mjModel.geom_type;
       for (let n = 0; n < perFrame; n++, ray++) {
-        this.record(ray, origin, vec, n * 3, distances[n], normals, n * 3);
+        const distance = distances[n];
+        if (distance >= 0 && geomType[geoms[n]] === HFIELD) {
+          const direction = [vec[n * 3], vec[n * 3 + 1], vec[n * 3 + 2]];
+          if (this.surface(mjModel, mjData, geoms[n])(origin, direction, distance) !== 'above') {
+            const single = withNormals ? this.singleNormal() : null;
+            const exclude = this.descriptor.exclude_parent_body ? pose.bodyId : -1;
+            const onward = this.castOne(mjModel, mjData, origin, direction, exclude, single);
+            this.record(ray, origin, direction, 0, onward, single?.GetView() ?? null, 0);
+            continue;
+          }
+        }
+        this.record(ray, origin, vec, n * 3, distance, normals, n * 3);
       }
     }
+  }
+
+  private singleNormal(): Buffer {
+    const buffers = this.mujoco as unknown as { DoubleBuffer: new (size: number) => Buffer };
+    this.normalOut ??= new buffers.DoubleBuffer(3);
+    return this.normalOut;
+  }
+
+  private surface(mjModel: MjModel, mjData: MjData, geom: number): SurfaceTest {
+    let test = this.surfaces.get(geom);
+    if (!test) this.surfaces.set(geom, (test = surfaceTest(mjModel, mjData, geom)));
+    return test;
+  }
+
+  /** One ray's distance, or -1 for a miss: `mj_ray`'s first hit but for a heightfield's that do not count. */
+  private castOne(
+    mjModel: MjModel,
+    mjData: MjData,
+    origin: readonly number[],
+    direction: readonly number[],
+    exclude: number,
+    normalOut: Buffer | null,
+  ): number {
+    const buffers = this.mujoco as unknown as { IntBuffer: new (size: number) => Buffer };
+    this.geomId ??= new buffers.IntBuffer(1);
+    let travelled = 0;
+    /** Heightfields the ray met from below, which it misses however often it meets them again. */
+    let culled: number[] | null = null;
+    for (let passed = 0; passed <= MAX_PASSED; passed++) {
+      const start = [0, 1, 2].map((k) => origin[k] + direction[k] * travelled);
+      const distance = this.mujoco.mj_ray(
+        mjModel,
+        mjData,
+        start,
+        direction as unknown as number[],
+        this.geomGroup as unknown as number[],
+        true,
+        exclude,
+        this.geomId,
+        normalOut,
+      );
+      if (distance < 0) return -1;
+      const geom = this.geomId.GetView()[0];
+      if (mjModel.geom_type[geom] !== HFIELD) return travelled + distance;
+      if (!culled?.includes(geom)) {
+        const hit = this.surface(mjModel, mjData, geom)(start, direction, distance);
+        if (hit === 'above') return travelled + distance;
+        if (hit === 'below') (culled ??= []).push(geom);
+      }
+      travelled += distance + PAST;
+    }
+    return -1;
   }
 
   /** One ray's readings: its direction at `vec[at]`, its normal at `normal[normalAt]`. */

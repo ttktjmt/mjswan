@@ -45,6 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A policy switch now changes it too. ([#291](https://github.com/ttktjmt/mjswan/pull/291))
 - **A termination default for a term fused with others no longer warns.**
   The default always applied; only the warning was wrong. ([#262](https://github.com/ttktjmt/mjswan/pull/262))
+- **A height scan on a heightfield sees its surface alone**, as mjlab's sensor does, not the base and sides under it. ([#292](https://github.com/ttktjmt/mjswan/pull/292))
+- **A skin stands on the floor, not on the robot's own geoms** under it. ([#292](https://github.com/ttktjmt/mjswan/pull/292))
 - **An actuator's joints take the names the scene's model gives them**, not a prefix guessed from the policy's joint names.
   A term on a second entity beside a `robot/...` policy no longer stops it loading; a joint the model lacks fails the build. ([#266](https://github.com/ttktjmt/mjswan/pull/266))
 - **A skybox draws all six faces on Firefox for Android**, where a face could come out black or show another face's image.
