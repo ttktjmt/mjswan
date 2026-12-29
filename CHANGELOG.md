@@ -59,6 +59,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The robot no longer jumps to its zero pose when a policy that randomized the model is switched**, nor after a mass randomization in an old document. ([#294](https://github.com/ttktjmt/mjswan/pull/294))
 - **A texture over the GPU's size limit is drawn, shrunk to that limit**, where a 2D one drew black.
   Each pixel is the mean of the area it covers, and the browser console names the texture shrunk. ([#278](https://github.com/ttktjmt/mjswan/pull/278))
+- **An observation's delay runs in the browser** (document format 12), as mjlab applies it when it plays a policy.
+  The build dropped `delay_min_lag` and the other `delay_*` fields; rebuild to get them. ([#295](https://github.com/ttktjmt/mjswan/pull/295))
 - **Leaving XR restores the desktop field of view**, in the view and in the panel's **FOV** slider.
   The headset's stayed until the host set `fovy` or loaded a scene. ([#282](https://github.com/ttktjmt/mjswan/pull/282))
 

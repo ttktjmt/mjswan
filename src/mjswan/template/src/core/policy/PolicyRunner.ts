@@ -4,6 +4,7 @@ import {
   isFusedObservationConfig,
   type FusedObservationConfig,
 } from '../observation/FusedObservation';
+import { DelayedObservation, observationDelay } from '../observation/DelayedObservation';
 import {
   HistoryObservation,
   historyOffsets,
@@ -18,6 +19,7 @@ import {
   isOnnxObservationConfig,
   type OnnxObservationConfig,
 } from '../observation/OnnxObservation';
+import type { LagRng } from '../lagSchedule';
 import type { OnnxSessionCache, SlotReader } from '../onnx/session';
 import { type Bytes, resolveBytes } from '../utils/bytes';
 import { BufferBudget } from './bufferBudget';
@@ -64,6 +66,8 @@ export type PolicyRunnerOptions = {
   readOnnxSlot?: SlotReader;
   /** Shared with the same policy load's delay and contact buffers. */
   budget?: BufferBudget;
+  /** The seeded PRNG a delayed observation draws its lags from. */
+  rng?: LagRng;
 };
 
 export class PolicyRunner {
@@ -323,9 +327,19 @@ export class PolicyRunner {
       return new ObsClass(this, entry);
     };
 
+    const delayTerm = (entry: ObservationConfigEntry, base: ObservationBase): ObservationBase => {
+      const spec = observationDelay(entry);
+      if (!spec) return base;
+      if (!this.options.rng) {
+        throw new Error(`Observation "${entry.name}" is delayed, and there is no rng to draw its lag from.`);
+      }
+      this.budget.reserve(spec.maxLag + 1, base.size, `observation "${entry.name}" delay`);
+      return new DelayedObservation(this, entry, base, spec, this.options.rng);
+    };
+
     // mjlab stacks per term. Only ONNX/native entries wrap: registry classes self-stack.
     const buildObservation = (entry: ObservationConfigEntry): ObservationBase => {
-      const base = buildTerm(entry);
+      const base = delayTerm(entry, buildTerm(entry));
       const offsets =
         isOnnxObservationConfig(entry) || isNativeObservationConfig(entry)
           ? historyOffsets(entry)

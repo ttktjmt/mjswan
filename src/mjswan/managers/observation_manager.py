@@ -2,7 +2,7 @@
 
 Provides ``ObservationTermCfg`` and ``ObservationGroupCfg`` with an API
 compatible with ``mjlab.managers.observation_manager``.  mjswan only
-runs inference in the browser, so training-only fields (noise, delay,
+runs inference in the browser, so training-only fields (noise,
 nan_policy, ...) are accepted for API compatibility but silently ignored
 at build time.
 
@@ -42,6 +42,22 @@ from typing import Any, Callable
 from ..envs.mdp.observations import ObservationBinding
 
 
+def observation_delay(term: ObservationTermCfg) -> dict[str, Any] | None:
+    """*term*'s delay as the document holds it, or ``None`` where mjlab builds none.
+
+    ``delay_per_env`` is left out: the browser runs one env.
+    """
+    if term.delay_max_lag <= 0:
+        return None
+    return {
+        "min_lag": term.delay_min_lag,
+        "max_lag": term.delay_max_lag,
+        "hold_prob": term.delay_hold_prob,
+        "update_period": term.delay_update_period,
+        "per_env_phase": term.delay_per_env_phase,
+    }
+
+
 @dataclass
 class ObservationTermCfg:
     """Configuration for a single observation term.
@@ -49,8 +65,8 @@ class ObservationTermCfg:
     Mirrors ``mjlab.managers.observation_manager.ObservationTermCfg`` and is
     API-compatible with it, so an mjlab config assigns straight across. mjlab runs a
     term as compute, noise, clip, scale, delay, history; the browser runs compute
-    (``func``, traced to ONNX unless it is an [ObservationBinding][]), clip, scale and
-    history, and ignores noise and delay.
+    (``func``, traced to ONNX unless it is an [ObservationBinding][]), clip, scale,
+    delay and history, and ignores noise.
 
     Examples:
         ```python
@@ -94,30 +110,30 @@ class ObservationTermCfg:
     """Whether to flatten history into the feature dimension. Accepted for mjlab
     compatibility and ignored: mjswan always flattens."""
 
-    # mjlab's noise and observation delay, accepted and ignored at build time.
     noise: Any = None
     """mjlab's noise config. Accepted for mjlab compatibility and ignored: the browser
     adds no observation noise."""
 
     delay_min_lag: int = 0
-    """Minimum lag, in steps, of mjlab's observation delay. Accepted for mjlab
-    compatibility and ignored, as is every ``delay_*`` field: the browser delays no
-    observation."""
+    """Fewest control steps the policy reads the term late. mjlab delays a term when it
+    plays a policy as it does in training, and so does the browser."""
 
     delay_max_lag: int = 0
-    """Maximum lag, in steps, of mjlab's observation delay. Ignored."""
+    """Most control steps the policy reads the term late. ``0`` is no delay, whatever the
+    other ``delay_*`` fields say."""
 
     delay_per_env: bool = True
-    """Whether each env samples its own lag in mjlab. Ignored."""
+    """Whether each env samples its own lag in mjlab. Ignored: the browser runs one env."""
 
     delay_hold_prob: float = 0.0
-    """Probability that mjlab reuses the previous lag instead of resampling. Ignored."""
+    """Probability of keeping the lag where it would be drawn again."""
 
     delay_update_period: int = 0
-    """Steps between mjlab's lag resamples. Ignored."""
+    """Control steps between draws of the lag. ``0`` draws it every step."""
 
     delay_per_env_phase: bool = True
-    """Whether mjlab staggers the resampling across envs. Ignored."""
+    """Whether the draws start at a random phase of ``delay_update_period``, drawn at each
+    reset."""
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize an ``ObservationBinding`` term.
@@ -146,6 +162,9 @@ class ObservationTermCfg:
             merged["clip"] = list(self.clip)
         if self.history_length > 0:
             merged["history_steps"] = self.history_length
+        delay = observation_delay(self)
+        if delay is not None:
+            merged["delay"] = delay
         entry.update(merged)
         return entry
 

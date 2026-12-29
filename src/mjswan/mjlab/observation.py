@@ -54,26 +54,26 @@ def _sanitize_obs_params(params: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+#: mjlab's observation delay, which it applies in play as in training.
+_DELAY_FIELDS = (
+    "delay_min_lag",
+    "delay_max_lag",
+    "delay_per_env",
+    "delay_hold_prob",
+    "delay_update_period",
+    "delay_per_env_phase",
+)
+
 #: Fields each adapter carries over to mjswan's config.
-_TERM_FIELDS = frozenset({"func", "params", "scale", "clip", "history_length"})
+_TERM_FIELDS = frozenset(
+    {"func", "params", "scale", "clip", "history_length", *_DELAY_FIELDS}
+)
 _GROUP_FIELDS = frozenset(
     {"terms", "concatenate_terms", "enable_corruption", "history_length"}
 )
 
 #: mjlab fields that only affect training, so the browser's observation ignores them.
-_TRAINING_ONLY_FIELDS = frozenset(
-    {
-        "noise",
-        "delay_min_lag",
-        "delay_max_lag",
-        "delay_per_env",
-        "delay_hold_prob",
-        "delay_update_period",
-        "delay_per_env_phase",
-        "nan_policy",
-        "nan_check_per_term",
-    }
-)
+_TRAINING_ONLY_FIELDS = frozenset({"noise", "nan_policy", "nan_check_per_term"})
 
 #: Layout fields mjswan builds only at these values: history flattened term-major, and
 #: terms concatenated on the feature axis (``0`` or ``-1`` for a flat observation).
@@ -148,6 +148,7 @@ def _adapt_obs_term(
         scale=getattr(term, "scale", None),
         clip=getattr(term, "clip", None),
         history_length=getattr(term, "history_length", 0) or 0,
+        **{name: getattr(term, name) for name in _DELAY_FIELDS if hasattr(term, name)},
     )
 
 

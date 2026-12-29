@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ...envs.mdp.observations import ObservationBinding
+from ...managers.observation_manager import observation_delay
 from . import graph
 from .binding import require_ts_src
 from .provenance import graph_meta, resolved_params, term_provenance
@@ -25,8 +26,8 @@ def _apply_observation_pipeline(
     term_cfg: ObservationTermCfg,
     group_history_length: int | None,
 ) -> dict[str, Any]:
-    """Add the scale/clip/history metadata every entry shape carries, in mjlab's
-    compute -> scale -> history order. Noise and delay are training-only, so dropped."""
+    """Add the clip/scale/delay/history metadata every entry shape carries, which the
+    browser applies in that order, mjlab's. Noise is training-only, so dropped."""
     if term_cfg.scale is not None:
         entry["scale"] = (
             list(term_cfg.scale)
@@ -35,6 +36,9 @@ def _apply_observation_pipeline(
         )
     if term_cfg.clip is not None:
         entry["clip"] = list(term_cfg.clip)
+    delay = observation_delay(term_cfg)
+    if delay is not None:
+        entry["delay"] = delay
     # A group count replaces the term's whenever set, `0` included, as mjlab does.
     history = (
         group_history_length
@@ -135,10 +139,12 @@ def _group_is_fusable(group: ObservationGroupCfg) -> bool:
     A ``*Binding`` term has no body to trace, and per-term history deeper than one
     frame cannot fuse: mjlab stacks each term *before* concatenating, so a group-level
     ring buffer over one fused output would give step-major order where mjlab gives
-    term-major.
+    term-major. Nor can a delayed term: each has a lag of its own.
     """
     for term_cfg in group.terms.values():
         if isinstance(term_cfg.func, ObservationBinding):
+            return False
+        if observation_delay(term_cfg) is not None:
             return False
         # Sparse offsets always disqualify: no fused output holds a delayed frame.
         if term_cfg.history_steps or _effective_history(group, term_cfg) > 1:

@@ -4,11 +4,11 @@
 
 ## The split
 
-mjswan reimplements none of mjlab's MDP term functions. Each manager's **term body** (the author's logic) is traced to ONNX at build time with `torch.onnx.export` and run in the browser by ONNX Runtime Web; each manager's **orchestration** (triggers, scheduling, aggregation, the noise / clip / scale / history pipelines) is native TypeScript.
+mjswan reimplements none of mjlab's MDP term functions. Each manager's **term body** (the author's logic) is traced to ONNX at build time with `torch.onnx.export` and run in the browser by ONNX Runtime Web; each manager's **orchestration** (triggers, scheduling, aggregation, the noise / clip / scale / delay / history pipelines) is native TypeScript.
 
 | Manager | Term body | Native orchestration |
 |---|---|---|
-| Observation | ONNX, fused per group | concatenate, noise, clip, scale, history |
+| Observation | ONNX, fused per group | concatenate, noise, clip, scale, delay, history |
 | Termination | ONNX, fused, awaited every step | OR across terms |
 | Action | none for mjlab's own classes; ONNX for a task's own `process_actions` | `raw * scale + offset`, clip; every substep: ramp, hold, command delay, the target into an actuator law (below) or a PD, actuator write |
 | Event | ONNX, run only when the trigger fires | interval countdown, startup-once, reset gating |
@@ -79,7 +79,7 @@ Terms in a group are traced into **one** graph rather than one per term. The rea
 > **Fusion changes how many graphs exist, never how often they are called.**
 
 - Observation and termination groups fuse: both run every control step, observation on the policy's critical path. That keeps the per-step ORT cost at about two calls beyond the policy's.
-- A group does not fuse when it holds a `*Binding` term (its body exists only in the browser) or terms with their own `history_length` / `history_steps`: mjlab stacks history per term *before* concatenating, and a ring buffer over a fused vector would give step-major order where mjlab gives term-major.
+- A group does not fuse when it holds a `*Binding` term (its body exists only in the browser) or terms with their own delay, `history_length` or `history_steps`: mjlab delays and stacks per term *before* concatenating, and a ring buffer over a fused vector would give step-major order where mjlab gives term-major.
 - A lone traced termination is left unfused; two or more fuse, one bool lane per term so per-term reset reasons survive.
 - Never fuse the observation graph into the policy graph. It would save one call but break "`policy.onnx` is the trained artifact" and complicate command and joystick injection.
 
@@ -144,6 +144,7 @@ Numeric parity is mandatory: every traced graph is checked against the live mjla
 | `core/engine/__tests__/rolloutParity.test.ts` | the layers **composed**: state → reader → real ORT session → fused obs → group vector (fixture from `dump_rollout_fixture.py`) |
 | `core/action/__tests__/actionParity.test.ts` | task-defined action terms against mjlab, substep by substep, through the real process graph and native apply (fixture from `dump_action_fixture.py`) |
 | `core/actuator/__tests__/actuatorParity.test.ts` | traced actuator laws against mjlab, substep by substep, through the real `applyAction` and `ActuatorSet`, and the evaluator's operator set, parameter inputs and limits against the Python ones (fixture from `dump_actuator_fixture.py`: an ideal PD, a delayed DC motor, a velocity term over a friction law, a learned MLP over a history) |
+| `core/observation/__tests__/observationDelay.test.ts` | an observation's delay against mjlab's `DelayBuffer`, step by step on mjlab's draws, across a reset (fixture from `dump_observation_delay_fixture.py`) |
 | `tests/test_artifact_hygiene.py` | no training-only manager keys and no Python term source in the emitted bundle |
 
 Rollout parity **replays** mjlab's states rather than co-simulating: mjlab integrates with `mujoco_warp` while the browser runs MuJoCo's own WASM build, so a free-running comparison would measure MuJoCo against itself. The CI side (`parity.yml`, and why it runs weekly) is in [ci.md](ci.md).

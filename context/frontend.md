@@ -61,7 +61,7 @@ The reset chain mirrors `_reset_idx` (`core/engine/resetChain.ts`): `event(mode=
 
 Each manager is native orchestration around ONNX term bodies:
 
-- `FusedObservation` / `OnnxObservation` / `NativeObservation` / `HistoryObservation`;
+- `FusedObservation` / `OnnxObservation` / `NativeObservation`, a term's `DelayedObservation` and, around that, its `HistoryObservation`;
 - `FusedTermination` / `OnnxTermination` (awaited every step) and `TimeOutTermination` (a pre-format-4 document's native `time_out`);
 - `OnnxEvent` + `triggers.ts` + `entityWrite.ts` + `modelWrite.ts` (`ModelFieldDefaults`, one per model; and `modelFieldDr.ts`, a pre-format-5 document's model-field descriptor);
 - `OnnxCommand`;
