@@ -18,8 +18,6 @@ describe('IntervalTrigger', () => {
   it('fires once the interval elapses, then resamples', () => {
     const t = new IntervalTrigger({ intervalRangeS: [1.0, 1.0] }, new SeededRng(1));
     let fired = 0;
-    // dt=0.25 is exact in binary, so 3.0s against a 1.0s interval fires exactly 3 times.
-    // dt=0.1 would accumulate ~1e-16 and land a tick later (see the drift test below).
     for (let i = 0; i < 12; i++) if (t.tick(0.25)) fired++;
     expect(fired).toBe(3);
   });
@@ -37,14 +35,20 @@ describe('IntervalTrigger', () => {
     expect(t.secondsUntilNextFiring).toBeGreaterThan(0);
   });
 
-  it('carries overshoot so the average rate does not drift', () => {
-    // dt=0.3 against 1.0s fires at 1.2, 2.1, 3.0: the remainder rolls forward.
+  it('starts each wait from its new draw, not less the overshoot, as mjlab does', () => {
+    // mjlab's `EventManager.apply` assigns the draw: 0.3 s steps against 1.0 s fire every 4th.
     const t = new IntervalTrigger({ intervalRangeS: [1.0, 1.0] }, new SeededRng(1));
-    let fired = 0;
-    for (let i = 0; i < 100; i++) if (t.tick(0.3)) fired++;
-    // 30 seconds of playback at 1 Hz → 30 firings (±1 for phase).
-    expect(fired).toBeGreaterThanOrEqual(29);
-    expect(fired).toBeLessThanOrEqual(30);
+    const fired: number[] = [];
+    for (let i = 1; i <= 20; i++) if (t.tick(0.3)) fired.push(i);
+    expect(fired).toEqual([4, 8, 12, 16, 20]);
+  });
+
+  it("fires on the step the wait runs out, within mjlab's 1e-6 of zero", () => {
+    // Ten 0.1 s steps leave 1.4e-16 of a second.
+    const t = new IntervalTrigger({ intervalRangeS: [1.0, 1.0] }, new SeededRng(1));
+    const fired: number[] = [];
+    for (let i = 1; i <= 30; i++) if (t.tick(0.1)) fired.push(i);
+    expect(fired).toEqual([10, 20, 30]);
   });
 
   it('does not fire while disarmed, and does not bank the wait', () => {

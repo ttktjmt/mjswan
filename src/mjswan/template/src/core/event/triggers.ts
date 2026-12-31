@@ -31,15 +31,14 @@ export class IntervalTrigger {
   }
 
   /**
-   * Advance by `dt`; true on the frames the term should run. Carries the overshoot so a
-   * long `dt` cannot drift the average rate, but still fires only once.
+   * Advance by `dt`; true on the frames the term should run. As in mjlab, the next wait is
+   * the new draw whole, and what counts as run out is `< 1e-6`, not a rounding error over 0.
    */
   tick(dt: number): boolean {
     if (!this.armed) return false;
     this.timeLeft -= dt;
-    if (this.timeLeft > 0) return false;
-    this.timeLeft += this.sampleInterval();
-    if (this.timeLeft <= 0) this.timeLeft = this.sampleInterval();
+    if (this.timeLeft >= 1e-6) return false;
+    this.timeLeft = this.sampleInterval();
     return true;
   }
 

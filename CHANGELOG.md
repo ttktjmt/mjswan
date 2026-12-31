@@ -54,6 +54,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A skin stands on the floor, not on the robot's own geoms** under it. ([#292](https://github.com/ttktjmt/mjswan/pull/292))
 - **An actuator's joints take the names the scene's model gives them**, not a prefix guessed from the policy's joint names.
   A term on a second entity beside a `robot/...` policy no longer stops it loading; a joint the model lacks fails the build. ([#266](https://github.com/ttktjmt/mjswan/pull/266))
+- **Interval events run before a step's reset and command update**, and timers start from their new draw, as in mjlab. ([#293](https://github.com/ttktjmt/mjswan/pull/293))
+- **A reset or event asked for by hand runs between control steps**, and `play()` waits for one asked for while paused. ([#293](https://github.com/ttktjmt/mjswan/pull/293))
 - **A skybox draws all six faces on Firefox for Android**, where a face could come out black or show another face's image.
   A cube texture's faces now reach WebGL as bytes, with no 2D canvas between. ([#275](https://github.com/ttktjmt/mjswan/pull/275))
 - **The robot no longer jumps to its zero pose when a policy that randomized the model is switched**, nor after a mass randomization in an old document. ([#294](https://github.com/ttktjmt/mjswan/pull/294))

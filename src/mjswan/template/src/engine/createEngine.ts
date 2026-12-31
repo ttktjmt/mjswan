@@ -208,7 +208,7 @@ class Engine implements MjswanEngine {
     this.events = {
       // Only the arm toggle changes the snapshot; the panel reads its checkbox from it.
       fire: (name) => {
-        void this.runtime.fireEvent(name);
+        this.runtime.fireEvent(name);
       },
       setArmed: (name, armed) => {
         this.runtime.setEventArmed(name, armed);
@@ -232,7 +232,7 @@ class Engine implements MjswanEngine {
           this.refresh();
         },
         trigger: (name) => {
-          void this.runtime.triggerEvent(name);
+          this.runtime.triggerEvent(name);
         },
       },
       clear: () => {

@@ -148,8 +148,8 @@ export class OnnxCommand implements CommandTerm {
     this.timeLeft -= dt;
     if (this.timeLeft <= 0) {
       this.pendingResample = true;
-      this.timeLeft += this.sampleResampleTime();
-      if (this.timeLeft <= 0) this.timeLeft = this.sampleResampleTime();
+      // The new draw whole, as mjlab's `_resample` sets it, not less the overshoot.
+      this.timeLeft = this.sampleResampleTime();
     }
     if (this.inFlight) return; // skip, never queue
     const resample = this.pendingResample;
