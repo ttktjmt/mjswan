@@ -95,6 +95,8 @@ export interface CommandTermContext {
   bodies?: Record<number, THREE.Group> | null;
   mujocoRoot?: THREE.Group | null;
   requestReset?: () => void;
+  /** mjlab's `entity.reset` for the actuators: their command delays and laws start over. */
+  resetActuators?: () => void;
   /** The seeded PRNG and loaded graphs `OnnxCommand` terms need; absent if none. */
   rng?: SeededRng;
   onnxSessions?: OnnxSessionCache;

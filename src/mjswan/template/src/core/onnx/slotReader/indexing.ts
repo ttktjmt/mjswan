@@ -21,8 +21,10 @@ export type EntityIndex = {
   qposAdr: number[];
   /** qvel (dof) addresses of the same joints, same order. */
   qvelAdr: number[];
-  /** Encoder bias per joint, aligned to `qposAdr`. */
-  jointBias: Float32Array;
+  /** The *unprefixed* name of the joint behind each `qposAdr`, which its bias goes by. */
+  qposJoint: string[];
+  /** A joint's encoder bias now. Its lookup, not its value: the index outlives the policy. */
+  jointBias: (jointName: string) => number;
   /** mjlab's `root_body_id`: the entity's first non-world body; -1 when it has none. */
   rootBodyId: number;
   /** `body_ids`: the entity's bodies, world excluded, ascending. */
@@ -115,7 +117,7 @@ function names(mjModel: MjModel, count: number | undefined, adr: ArrayLike<numbe
 export function buildEntityIndex(
   mjModel: MjModel,
   entity: string | null | undefined,
-  jointBias?: (jointName: string) => number,
+  jointBias: (jointName: string) => number = () => 0,
 ): EntityIndex {
   const jointNames = decodeNames(mjModel, mjModel.njnt, mjModel.name_jntadr);
   const bodyNames = decodeNames(mjModel, mjModel.nbody, mjModel.name_bodyadr);
@@ -132,16 +134,16 @@ export function buildEntityIndex(
 
   const qposAdr: number[] = [];
   const qvelAdr: number[] = [];
-  const bias: number[] = [];
+  const qposJoint: string[] = [];
   for (const j of scopedIndices(jointNames, entity, prefixed)) {
     const type = mjModel.jnt_type[j];
     if (type === MJ_JNT_FREE) continue; // mjlab keeps the free joint separate
     const qWidth = QPOS_WIDTH[type] ?? 1;
     const vWidth = DOF_WIDTH[type] ?? 1;
-    const perJoint = jointBias?.(unprefixed(jointNames[j])) ?? 0;
+    const jointName = unprefixed(jointNames[j]);
     for (let k = 0; k < qWidth; k++) {
       qposAdr.push(mjModel.jnt_qposadr[j] + k);
-      bias.push(perJoint);
+      qposJoint.push(jointName);
     }
     for (let k = 0; k < vWidth; k++) qvelAdr.push(mjModel.jnt_dofadr[j] + k);
   }
@@ -165,7 +167,8 @@ export function buildEntityIndex(
   return {
     qposAdr,
     qvelAdr,
-    jointBias: Float32Array.from(bias),
+    qposJoint,
+    jointBias,
     rootBodyId: bodyIds.length > 0 ? bodyIds[0] : -1,
     bodyIds,
     bodyIquat,

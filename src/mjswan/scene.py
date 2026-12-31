@@ -327,14 +327,14 @@ def _default_to_latest(
     latest.default = latest.auto_default = True
 
 
-def _warn_resumed_checkpoint(name: str, run_path: str, *, stacklevel: int) -> None:
+def _warn_resumed_checkpoint(name: str, run_path: str) -> None:
     """Say why a checkpoint named like one an earlier run added is not added again."""
     warnings.warn(
         f"Checkpoint {name!r} from {run_path!r} has the name of one an earlier run "
         "already added, so it is skipped. A resumed run starts by saving the step the "
         "earlier one stopped at, so the two are the same policy.",
         category=RuntimeWarning,
-        stacklevel=stacklevel,
+        stacklevel=2,
     )
 
 
@@ -966,10 +966,11 @@ class SceneHandle:
         [add_policy][], and an unset ``task_id`` is the scene's task: for a scene from
         [ProjectHandle.add_scene_mjlab][] the run path alone is enough.
 
-        With several runs, a checkpoint named like one an earlier run already added is
-        skipped with a warning: a resumed mjlab run first saves the step its predecessor
-        stopped at, so the two are the same policy. Needs the ``wandb`` extra, and with
-        ``only_latest=False`` the ``mjlab`` extra too.
+        With several runs, a name an earlier run already added is renamed as in
+        [add_policy][]. The exception is a checkpoint of a resumed run, one with no
+        ``model_0``: mjlab first saves the step its predecessor stopped at, so the two
+        are the same policy and the second is skipped with a warning. Needs the
+        ``wandb`` extra, and with ``only_latest=False`` the ``mjlab`` extra too.
 
         Args:
             run_path: W&B run path, ``"entity/project/run_id"``, or a list of them to
@@ -1086,14 +1087,9 @@ class SceneHandle:
         from . import source
 
         handles = []
-        seen_names: set[str] = set()
         if only_latest:
             for path in run_paths:
                 name, model = source.wandb.fetch_onnx(path)
-                if name in seen_names:
-                    _warn_resumed_checkpoint(name, path, stacklevel=3)
-                    continue
-                seen_names.add(name)
                 handle = self.add_policy(
                     name=name,
                     policy=model,
@@ -1151,21 +1147,16 @@ class SceneHandle:
                     if tracking_term is not None:
                         existing_file = getattr(tracking_term, "motion_file", None)
                         if existing_file and Path(existing_file).is_file():
-                            motion_name = Path(existing_file).stem
-                            motion_bytes = Path(existing_file).read_bytes()
                             motion_file_for_env = existing_file
                         else:
-                            motion_name, motion_bytes = source.wandb.fetch_motion_npz(
-                                run_paths[0]
-                            )
+                            # One clip to build the export env with. Each run's
+                            # policies still get its own, fetched as they are added.
+                            motion = source.wandb.fetch_motion_npz(run_paths[0])
+                            tracking_motion_cache[run_paths[0]] = motion
                             # Not the artifact's name, which may hold a separator.
                             staged = Path(staging_dir) / "motion.npz"
-                            staged.write_bytes(motion_bytes)
+                            staged.write_bytes(motion[1])
                             motion_file_for_env = str(staged)
-                        for rp in run_paths:
-                            tracking_motion_cache.setdefault(
-                                rp, (motion_name, motion_bytes)
-                            )
 
                         if export_env_cfg is None:
                             # A plain scene has no config to follow, so fall back on the
@@ -1214,15 +1205,16 @@ class SceneHandle:
                         )
                         handles.append(handle)
 
+                    seen_names: set[str] = set()
                     try:
                         for path in run_paths:
                             on_run(path.rsplit("/", 1)[-1])
                             with source.wandb.fetch_checkpoints(path) as checkpoints:
+                                # A run saves step 0 only when trained from scratch.
+                                resumed = "model_0" not in dict(checkpoints)
                                 for name, pt_path in checkpoints:
-                                    if name in seen_names:
-                                        _warn_resumed_checkpoint(
-                                            name, path, stacklevel=2
-                                        )
+                                    if resumed and name in seen_names:
+                                        _warn_resumed_checkpoint(name, path)
                                         continue
                                     seen_names.add(name)
                                     model = export_checkpoint(export_context, pt_path)

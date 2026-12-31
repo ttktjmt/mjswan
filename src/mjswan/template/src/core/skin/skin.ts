@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { MainModule, MjData, MjModel } from 'mujoco';
+import type { IntBuffer, MainModule, MjData, MjModel } from 'mujoco';
 import { lightBudget } from '../scene/lights';
 import { DEFAULT_GRAPHICS, decodesBaseColor, setBaseColor, type GraphicsSettings } from '../scene/graphics';
 import { threeToMjcCoordinate } from '../scene/coordinate';
@@ -57,8 +57,6 @@ const _placed = new THREE.Matrix4();
 const _at = new THREE.Vector3();
 const _turn = new THREE.Quaternion();
 const _scale = new THREE.Vector3();
-/** `mj_ray` writes the geom it hit here. */
-const hitGeom = new Int32Array(1);
 
 /** One body's pose at the previous frame, this frame, and the substep between. */
 type BodyPose = {
@@ -169,6 +167,8 @@ export class Skin {
   private restHeight: number | null = null;
   private heightRatio = 1;
   private mujoco: MainModule | null = null;
+  /** `mj_ray`'s geom id output: the binding writes back only into a buffer of its own. */
+  private hitGeom: IntBuffer | null = null;
   private poses = new Map<number, BodyPose>();
   /** `hips_offset` in three.js axes, in the root body's frame. */
   private readonly hipsOffset = new THREE.Vector3();
@@ -622,6 +622,7 @@ export class Skin {
    */
   private groundUnder(point: THREE.Vector3, model: MjModel, mjData: MjData): number | null {
     const mujoco = this.mujoco!;
+    this.hitGeom ??= new mujoco.IntBuffer(1);
     const origin = threeToMjcCoordinate(point).toArray();
     for (let hit = 0; hit < MAX_ROBOT_HITS; hit++) {
       const distance = mujoco.mj_ray(
@@ -632,13 +633,13 @@ export class Skin {
         TERRAIN_GROUP as unknown as number[],
         true,
         -1,
-        hitGeom,
+        this.hitGeom,
         null,
       );
       if (distance < 0) return null;
       // MuJoCo's z is three.js's y.
       origin[2] -= distance;
-      if (model.body_rootid[model.geom_bodyid[hitGeom[0]]] !== this.robotRoot) return origin[2];
+      if (model.body_rootid[model.geom_bodyid[this.hitGeom.GetView()[0] as number]] !== this.robotRoot) return origin[2];
       origin[2] -= 1e-6;
     }
     return null;
@@ -722,6 +723,8 @@ export class Skin {
   dispose(): void {
     this.springs?.dispose();
     this.springs = null;
+    this.hitGeom?.delete();
+    this.hitGeom = null;
     this.root.removeFromParent();
     this.model.dispose();
   }

@@ -67,7 +67,7 @@ mjlab keeps events in `ManagerBasedRlEnvCfg` beside the other four managers, so 
 
 Re-running `mode="startup"` events must not compound. `ModelFieldDefaults` (`core/event/modelWrite.ts`) snapshots each model field on first touch and lives for the model, not for one startup pass. An MDP switch is, in order (`runtime.ts`, `loadPolicyConfig`):
 
-1. restore every snapshotted model field to its compiled value, and `mj_setConst` when any was restored;
+1. restore every snapshotted model field to its compiled value, and `mj_setConst` when any was restored, keeping `qpos` (`setConstKeepingQpos`), since MuJoCo's C call leaves it at `qpos0` where mjlab's, mujoco_warp's, puts it back;
 2. reseed the term PRNG to the session seed (`termSeed`);
 3. build the incoming MDP's `EventManager` and run its startup events.
 
@@ -95,7 +95,7 @@ They are read by different parties for different decisions, so a document carrie
 | 9 | camera sensors, image-shaped policy inputs, modelled skins, a scene's `graphics` | misread the camera, retarget a modelled skin as a character, draw every scene one way |
 | 10 | an action term's DC motor `saturation_effort` / `velocity_limit` | run those motors without the curve |
 | 11 | a scene's `term_defaults`; an MDP's `actuators` (traced torque laws, in place of a term's DC motor curve) | start every term as mjlab's; run the plain PD on a term's gains, or no torque at all |
-| 12 | a scene's `muscles`, how it draws its muscles until the viewer changes it | draw them as every other tendon |
+| 12 | a scene's `muscles`, how it draws its muscles until the viewer changes it; an observation term's `delay` | draw them as every other tendon; feed the policy the frame it was trained to read late |
 
 The frontend still runs a few older documents' native markers (a pre-format-4 `time_out`, a pre-format-5 `prev_action` and model-field descriptor: [frontend.md](frontend.md)).
 

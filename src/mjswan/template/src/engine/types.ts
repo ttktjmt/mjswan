@@ -316,7 +316,7 @@ export interface MdpEventControls {
   /**
    * Run a term's write, whatever its mode or switch: a reset term re-randomizes mid-episode,
    * an interval term fires off its schedule, a manual term as {@link EventControls.fire},
-   * `disabled_when` included. At once while paused, else at the end of the control step.
+   * `disabled_when` included. It lands between two control steps, at once while paused.
    */
   trigger(name: string): void;
 }
@@ -346,7 +346,7 @@ export interface EventDescriptor {
 }
 
 export interface EventControls {
-  /** Fire a `mode="manual"` term now. */
+  /** Fire a `mode="manual"` term, between two control steps: at once while paused. */
   fire(name: string): void;
   /** Start or stop a `mode="interval"` term's schedule. */
   setArmed(name: string, armed: boolean): void;

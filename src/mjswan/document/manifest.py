@@ -67,7 +67,8 @@ ENGINE_DIR = "assets"
 #: engine would start every term as mjlab's, and run the plain PD or no torque at all.
 #:
 #: 12: a scene may carry ``muscles``, how it draws its muscles until the viewer changes
-#: it. An older engine would draw them as every other tendon.
+#: it, and an observation term a ``delay``, mjlab's lag schedule. An older engine would
+#: draw them as every other tendon, and feed the policy each frame as it is computed.
 DOCUMENT_FORMAT = 12
 
 #: Input slots the runtime fills itself rather than from an observation group: the

@@ -5,7 +5,8 @@ export const JOINT_READERS: Record<string, FieldReader> = {
   joint_pos: (index, d) => gather(d.qpos, index.qposAdr),
   joint_pos_biased: (index, d) => {
     const out = gather(d.qpos, index.qposAdr);
-    for (let i = 0; i < out.length; i++) out[i] += index.jointBias[i] ?? 0;
+    // float32, as mjlab's bias tensor is.
+    for (let i = 0; i < out.length; i++) out[i] += Math.fround(index.jointBias(index.qposJoint[i]));
     return out;
   },
   joint_vel: (index, d) => gather(d.qvel, index.qvelAdr),

@@ -25,20 +25,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`add_policy_wandb` with several runs gives each run's policies that run's tracking motion.**
+  Converting checkpoints attached the first run's clip to every run. ([#289](https://github.com/ttktjmt/mjswan/pull/289))
+- **`add_policy_wandb` adds every checkpoint of runs trained from scratch**, where the second run lost each one named like the first's.
+  They are renamed as in `add_policy`, and only a resumed run's repeated step is skipped. ([#298](https://github.com/ttktjmt/mjswan/pull/298))
+- **`set_notice()` and `add_attribution()` accept a one-line notice over 255 bytes.**
+  It raised `File name too long` on Linux and macOS. ([#287](https://github.com/ttktjmt/mjswan/pull/287))
+- **The GPL-3.0 text is identified as `GPL-3.0-only`**, not AGPL.
+  LGPL-3.0 is now `LGPL-3.0-only`, and a BSD text with "the names of" is BSD-3-Clause. ([#286](https://github.com/ttktjmt/mjswan/pull/286))
+- **The CC 3.0 texts are identified by their SPDX ids**, not as `LicenseRef-custom`.
+  `publish` now warns about the NC, SA and ND ones, as it does for 4.0. ([#296](https://github.com/ttktjmt/mjswan/pull/296))
+- **`build()` in a notebook no longer writes to a temporary directory.**
+  In Jupyter the app goes to the current directory, and in marimo beside the notebook. ([#285](https://github.com/ttktjmt/mjswan/pull/285))
 - **`add_splat(collider_url=...)` bundles a local collider file** into the app.
   The build wrote the local path to the manifest without the file, so the app could not load it. ([#288](https://github.com/ttktjmt/mjswan/pull/288))
 - **Surfaces a few millimetres apart no longer flicker when seen from afar.**
   The orbit camera's near plane was fixed at 1 mm; it is now MuJoCo's `znear` scaled by the camera's distance, MuJoCo's own value at its opening view. ([#280](https://github.com/ttktjmt/mjswan/pull/280))
+- **A looping tracking clip restarts within the episode at its end**, as mjlab's motion command does, not with an environment reset.
+  Its random start offset now lands before any step reads the pose. ([#290](https://github.com/ttktjmt/mjswan/pull/290))
+- **`sampling_mode="adaptive"` starts a tracking clip within the clip**, as mjlab's does, where it always started at frame 0. ([#290](https://github.com/ttktjmt/mjswan/pull/290))
+- **A tracking command that serves the frame its reset wrote no longer plays one frame ahead**: the build finds it by running it.
+  Rebuild to pick it up; `hold_reset_frame` on the config still works. ([#290](https://github.com/ttktjmt/mjswan/pull/290))
 - **mjlab builds work with mjviser 0.0.16**, which failed reading the camera count of the recorder's stand-in model.
   The `mjlab` extra caps mjviser below 0.0.17, which installs a second `mujoco`. ([#262](https://github.com/ttktjmt/mjswan/pull/262))
+- **`joint_pos_biased` carries the encoder bias when joint names have an entity prefix** (`robot/...`), as an mjlab task's do.
+  A policy switch now changes it too. ([#291](https://github.com/ttktjmt/mjswan/pull/291))
 - **A termination default for a term fused with others no longer warns.**
   The default always applied; only the warning was wrong. ([#262](https://github.com/ttktjmt/mjswan/pull/262))
+- **A height scan on a heightfield sees its surface alone**, as mjlab's sensor does, not the base and sides under it. ([#292](https://github.com/ttktjmt/mjswan/pull/292))
+- **A skin stands on the floor, not on the robot's own geoms** under it. ([#292](https://github.com/ttktjmt/mjswan/pull/292))
 - **An actuator's joints take the names the scene's model gives them**, not a prefix guessed from the policy's joint names.
   A term on a second entity beside a `robot/...` policy no longer stops it loading; a joint the model lacks fails the build. ([#266](https://github.com/ttktjmt/mjswan/pull/266))
+- **Interval events run before a step's reset and command update**, and timers start from their new draw, as in mjlab. ([#293](https://github.com/ttktjmt/mjswan/pull/293))
+- **A reset or event asked for by hand runs between control steps**, and `play()` waits for one asked for while paused. ([#293](https://github.com/ttktjmt/mjswan/pull/293))
 - **A skybox draws all six faces on Firefox for Android**, where a face could come out black or show another face's image.
   A cube texture's faces now reach WebGL as bytes, with no 2D canvas between. ([#275](https://github.com/ttktjmt/mjswan/pull/275))
+- **The robot no longer jumps to its zero pose when a policy that randomized the model is switched**, nor after a mass randomization in an old document. ([#294](https://github.com/ttktjmt/mjswan/pull/294))
 - **A texture over the GPU's size limit is drawn, shrunk to that limit**, where a 2D one drew black.
   Each pixel is the mean of the area it covers, and the browser console names the texture shrunk. ([#278](https://github.com/ttktjmt/mjswan/pull/278))
+- **An observation's delay runs in the browser** (document format 12), as mjlab applies it when it plays a policy.
+  The build dropped `delay_min_lag` and the other `delay_*` fields; rebuild to get them. ([#295](https://github.com/ttktjmt/mjswan/pull/295))
 - **Leaving XR restores the desktop field of view**, in the view and in the panel's **FOV** slider.
   The headset's stayed until the host set `fovy` or loaded a scene. ([#282](https://github.com/ttktjmt/mjswan/pull/282))
 

@@ -12,6 +12,8 @@ import { CameraSensorSet } from '../camera';
 import { createSlotReader, isReadableEntityField, type SlotReaderContext } from '../slotReader';
 import { FIELD_READERS } from '../slotReader/fields';
 import { slotDims } from '../session';
+import { buildJointBias } from '../../policy/jointBias';
+import type { PolicyConfig } from '../../policy/types';
 
 type Mutable = Record<string, unknown>;
 
@@ -199,6 +201,28 @@ describe('createSlotReader: entity data fields', () => {
     close(biased({ entity: 'robot', field: 'joint_pos_biased' }), [
       0.5, 0.5, 0.5, 0.5, 1.25 + 0.25, -0.75,
     ]);
+  });
+
+  it("joint_pos_biased adds a policy config's bias, whose joint names carry the entity prefix", () => {
+    const bias = buildJointBias({
+      policy_joint_names: ['robot/wrist', 'robot/elbow'],
+      encoder_bias: [0, 0.25],
+    } as unknown as PolicyConfig);
+    const biased = createSlotReader(() => context(), { jointBias: name => bias.get(name) ?? 0 });
+    close(biased({ entity: 'robot', field: 'joint_pos_biased' }), [0.5, 0.5, 0.5, 0.5, 1.5, -0.75]);
+  });
+
+  it('joint_pos_biased reads the bias in force, set or changed after the entity was first read', () => {
+    // One model throughout, as at a policy switch; a startup event reads before the bias is set.
+    const scene = context();
+    let bias = new Map<string, number>();
+    const read = createSlotReader(() => scene, { jointBias: name => bias.get(name) ?? 0 });
+    const slot = { entity: 'robot', field: 'joint_pos_biased' };
+    close(read(slot), [0.5, 0.5, 0.5, 0.5, 1.25, -0.75]);
+    bias = new Map([['elbow', 0.25]]);
+    close(read(slot), [0.5, 0.5, 0.5, 0.5, 1.5, -0.75]);
+    bias = new Map([['wrist', 0.125]]);
+    close(read(slot), [0.5, 0.5, 0.5, 0.5, 1.25, -0.625]);
   });
 
   it('joint_pos_biased matches joint_pos with no bias supplied', () => {

@@ -230,3 +230,108 @@ describe('RaycastSensor', () => {
     sensor.dispose();
   });
 });
+
+/**
+ * mjlab casts through mujoco_warp's BVH, which holds a heightfield's top surface alone, hit
+ * from above (`build_hfield_bvh`, `_ray_geom_mesh_bvh`). `mj_ray` also stops on its base and
+ * sides, so a robot standing in a hollow, or a ray that starts under a bump, read those.
+ */
+describe('RaycastSensor on a heightfield', () => {
+  /** 2 m square, 0.5 m high at its centre, over a 0.2 m base; the pelvis is inside, 0.3 m up. */
+  function scene(slab = false): { model: import('mujoco').MjModel; data: import('mujoco').MjData } {
+    const model = (mujoco as unknown as { MjModel: { from_xml_string(s: string): never } })
+      .MjModel.from_xml_string(`<mujoco>
+        <asset><hfield name="h" nrow="3" ncol="3" size="1 1 0.5 0.2" elevation="0 0 0 0 1 0 0 0 0"/></asset>
+        <worldbody>
+          <geom name="terrain" type="hfield" hfield="h"/>
+          ${slab ? '<geom name="slab" type="box" size="3 3 0.05" pos="0 0 -1"/>' : ''}
+          <body name="robot/pelvis" pos="0 0 0.3"><joint type="free"/><geom type="sphere" size="0.01"/></body>
+        </worldbody>
+      </mujoco>`);
+    const data = new (mujoco as unknown as { MjData: new (m: unknown) => never }).MjData(model);
+    mujoco.mj_forward(model, data);
+    return { model, data };
+  }
+
+  const mjRay = (
+    { model, data }: ReturnType<typeof scene>,
+    origin: number[],
+    direction: number[],
+  ): number => mujoco.mj_ray(model, data, origin, direction, null as never, true, 1, null, null);
+
+  function read(at: ReturnType<typeof scene>, offsets: number[][], directions: number[][]): number[] {
+    const sensor = new RaycastSensor(
+      mujoco,
+      descriptor({ local_offsets: offsets, local_directions: directions }),
+    );
+    const distances = Array.from(sensor.read('distances', at.model, at.data)!);
+    sensor.dispose();
+    return distances;
+  }
+  const DOWN = [0, 0, -1];
+
+  it('misses from under the surface, where mj_ray stops on the base', () => {
+    const at = scene();
+    expect(mjRay(at, [0, 0, 0.3], DOWN)).toBeCloseTo(0.3, 6);
+    expect(read(at, [[0, 0, 0]], [DOWN])).toEqual([-1]);
+  });
+
+  it('goes on through it to a geom below', () => {
+    expect(read(scene(true), [[0, 0, 0]], [DOWN])[0]).toBeCloseTo(1.25, 5); // The slab's top.
+  });
+
+  it('misses its sides, and its surface from below', () => {
+    const at = scene();
+    expect(mjRay(at, [2, 0, -0.1], [-1, 0, 0])).toBeCloseTo(1, 6);
+    expect(read(at, [[2, 0, -0.4], [0.5, 0.5, -0.8]], [[-1, 0, 0], [0, 0, 1]])).toEqual([-1, -1]);
+  });
+
+  it('misses a heightfield it met from below first, even where it comes back down on it', () => {
+    // A ridge at x = 0 and another at x = 1, a valley at 0.5 between: from inside the first,
+    // level, the ray comes out into the valley and meets the second's near slope from above.
+    const model = (mujoco as unknown as { MjModel: { from_xml_string(s: string): never } })
+      .MjModel.from_xml_string(`<mujoco>
+        <asset><hfield name="h" nrow="2" ncol="5" size="1 1 0.5 0.2" elevation="1 0 1 0 1 1 0 1 0 1"/></asset>
+        <worldbody>
+          <geom type="hfield" hfield="h"/>
+          <body name="robot/pelvis" pos="0 0 0.25"><joint type="free"/><geom type="sphere" size="0.01"/></body>
+        </worldbody>
+      </mujoco>`);
+    const data = new (mujoco as unknown as { MjData: new (m: unknown) => never }).MjData(model);
+    mujoco.mj_forward(model, data);
+    const at = { model, data };
+    expect(mjRay(at, [0.5, 0, 0.25], [1, 0, 0])).toBeCloseTo(0.25, 6);
+    expect(read(at, [[0.5, 0, 0], [0, 0, 0]], [[1, 0, 0], [1, 0, 0]])).toEqual([0.25, -1]);
+  });
+
+  it('hits the surface from above at the distance mj_ray gives, in every triangle of its cells', () => {
+    const at = scene();
+    // From 0.7 m, away from the grid's lines, on both sides of each cell's diagonal.
+    const offsets = [-0.8, -0.3, 0.2, 0.7].flatMap((x) => [-0.9, -0.4, 0.3, 0.6].map((y) => [x, y, 0.4]));
+    const slanted = [0.36, 0.48, -0.8];
+    const rays = [...offsets.map((o) => [o, DOWN]), ...offsets.map((o) => [o, slanted])];
+    const got = read(at, rays.map(([o]) => o), rays.map(([, d]) => d));
+    rays.forEach(([o, d], i) => {
+      expect(got[i], `${o} along ${d}`).toBe(Math.fround(mjRay(at, [o[0], o[1], 0.7], d)));
+    });
+    expect(got.slice(0, offsets.length).every((d) => d > 0.19 && d < 0.71)).toBe(true);
+  });
+
+  it('casts a fan from one origin as it casts each ray, normals included', () => {
+    const at = scene(true);
+    const directions = [DOWN, [0.6, 0, -0.8], [0, 0, 1], [1, 0, 0]];
+    const fan = (rays: number[][]) =>
+      descriptor({ local_offsets: rays.map(() => [0, 0, 0]), local_directions: rays, ray_alignment: 'base' });
+    const batched = new RaycastSensor(mujoco, fan(directions));
+    for (const field of ['distances', 'hit_pos_w', 'normals_w']) {
+      const oneByOne = directions.flatMap((d) =>
+        Array.from(new RaycastSensor(mujoco, fan([d])).read(field, at.model, at.data)!),
+      );
+      expect(Array.from(batched.read(field, at.model, at.data)!)).toEqual(oneByOne);
+    }
+    const distances = batched.read('distances', at.model, at.data)!;
+    expect(distances[0]).toBeCloseTo(1.25, 5); // The slab, not the base.
+    expect(distances[2]).toBe(-1); // Out through the surface's underside.
+    batched.dispose();
+  });
+});

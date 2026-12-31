@@ -476,11 +476,16 @@ describe('Skin', () => {
     const rays: number[] = [];
     const withRay = {
       ...mujoco,
-      mj_ray: (_m: MjModel, _d: MjData, origin: number[], _v: number[], _g: number[], _s: boolean, _b: number, geom: Int32Array) => {
+      IntBuffer: class {
+        readonly view = new Int32Array(1);
+        GetView = () => this.view;
+        delete = () => {};
+      },
+      mj_ray: (_m: MjModel, _d: MjData, origin: number[], _v: number[], _g: number[], _s: boolean, _b: number, geom: { view: Int32Array }) => {
         rays.push(origin[2]);
         const [body, height] = hits.find(([, h]) => h < origin[2]) ?? [-1, 0];
         if (body < 0) return -1;
-        geom[0] = body;
+        geom.view[0] = body;
         return origin[2] - height;
       },
     } as unknown as MainModule;
@@ -722,6 +727,31 @@ describe('a model rebuilt under the skin', () => {
     data.delete();
     model.delete();
     skin.dispose();
+  });
+
+  it("stands the hips on the step under a geom of the robot's own in the terrain group", async () => {
+    // The step is geom 0, which an id MuJoCo never wrote reads as; the box under the pelvis,
+    // its top at 0.72 m, is the robot's.
+    const xml = `<mujoco><worldbody>
+      <geom type="box" pos="0 0 0.25" size="1 1 0.25"/>
+      <body name="robot/pelvis" pos="0 0 0.9"><freejoint/><geom type="sphere" size="0.05" group="2"/>
+        <geom type="box" pos="0 0 -0.2" size="0.02 0.02 0.02"/>
+      </body>
+    </worldbody></mujoco>`;
+    const model = (real as unknown as { MjModel: { from_xml_string(xml: string): MjModel } }).MjModel.from_xml_string(xml);
+    const data = new real.MjData(model);
+    real.mj_forward(model, data);
+    const skin = await Skin.load(vrmFile('1'), { ...CONFIG, bones: { hips: 'pelvis' }, height_ratio: 2 });
+    skin.bind(real, model);
+    const pelvis = new THREE.Object3D();
+    pelvis.position.set(0, 0.9, 0);
+    skin.update({ 1: pelvis }, 0, model, data);
+    skin.root.updateMatrixWorld(true);
+    // 0.4 m above the step, twice that above it.
+    expect(skin.root.getObjectByName('hips')!.getWorldPosition(new THREE.Vector3()).y).toBeCloseTo(1.3, 6);
+    skin.dispose();
+    data.delete();
+    model.delete();
   });
 });
 

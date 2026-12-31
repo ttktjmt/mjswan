@@ -118,3 +118,17 @@ export function setConstKeepingQpos(mujoco: MainModule, mjModel: MjModel, mjData
   const live = mjData.qpos;
   for (let i = 0; i < qpos.length; i++) live[i] = qpos[i];
 }
+
+/**
+ * An MDP switch's put-back: every field `defaults` snapshotted as compiled again, the
+ * constants derived from them with it. It keeps `qpos` since the loop runs on while the
+ * next MDP loads, and nothing resets the state before that.
+ */
+export function restoreModelFields(
+  defaults: ModelFieldDefaults | null,
+  mujoco: MainModule,
+  mjModel: MjModel | null,
+  mjData: MjData | null,
+): void {
+  if (defaults?.restore() && mjModel && mjData) setConstKeepingQpos(mujoco, mjModel, mjData);
+}

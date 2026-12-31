@@ -286,7 +286,7 @@ engine.mdp.clear();                                                        // ba
 | Term | Off (`enabled: false`) | What follows a firing (`onFire`) | `events.trigger(name)` |
 |---|---|---|---|
 | termination | Still evaluated and reported; never ends the episode. | `'reset'` (the default): at once, as mjlab's. `{ delay: d }`: the reset lands `d` seconds of episode time after the condition turned true, whatever it does meanwhile; `d` is clamped to 0 to 60, and 0 is `'reset'`. `'freeze'`: the simulation pauses on the step it fired, until a reset ends it and plays: `play`, `reset()`, or switching the term to `'reset'` or a delay (or `clear()`), each landing the reset it owes. `{ freeze: d }`: the same, ended by the engine's own `reset()` after `d` seconds of wall time, clamped as a delay is. | |
-| reset event | No write at the reset. | | The write lands mid-episode: at once while paused, else at the end of the control step. |
+| reset event | No write at the reset. | | The write lands mid-episode, between two control steps: at once while paused. |
 | interval event | The schedule stops: the same switch as `events.setArmed`. | | As a reset event's; the timer is left alone. |
 | manual event | No switch. | | The same as `events.fire`. |
 
@@ -299,8 +299,9 @@ Startup events are not listed: they have run before anyone could reach them.
   timed freeze counts wall time, since episode time stands still while paused; a new length
   is counted from when it froze, and `pause()` cancels it. Off and a freeze do combine: the
   simulation pauses where the term fires and plays on without a reset.
-- While the simulation runs, a trigger lands at the end of the control step, where an
-  interval event writes, so it never meets the reset chain's own writes.
+- A trigger, `events.fire` and `reset()` run between control steps, one at a time and in the
+  order asked, so none meets a step's own writes. After a `pause()` they wait for the step
+  under way to finish, and a `play()` waits for them.
 - Every time is episode time, `episode_length_buf × timestep × decimation`. It stands still
   while paused, so a delay is the same simulated span on any machine.
 - An override is kept by kind and term name for the engine's life, across resets, policy
