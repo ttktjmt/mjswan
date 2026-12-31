@@ -318,7 +318,7 @@ def plan_publish(dist_dir: Path) -> PublishPlan:
                         f"Splat {splat.get('name')!r} of scene {scene.get('name')!r} "
                         f"is fetched from {url}, and mjswan Cloud serves only the files "
                         "a document carries. Bundle the splat with add_splat(source=...) "
-                        "and give its collider as a path in the build to publish it.",
+                        "and give its collider as a local file to publish it.",
                         file=MANIFEST_NAME,
                     )
 

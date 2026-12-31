@@ -89,7 +89,8 @@ once per such VRM, with the file and its terms.
 
 !!! warning "Splats are published from the build"
     Cloud serves only the files a document carries, so a build with `add_splat(url=...)`
-    or a URL `collider_url` is refused: bundle the splat with `add_splat(source=...)`.
+    or a URL `collider_url` is refused: bundle the splat with `add_splat(source=...)`
+    and give its collider as a local file.
 
 ## From the CLI
 

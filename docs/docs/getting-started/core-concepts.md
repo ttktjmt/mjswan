@@ -384,6 +384,7 @@ dist/
         └── assets/
             ├── <motion-id>.npz        ← one per distinct clip, shared by the scene's policies
             ├── <splat-id>.spz         ← only when source= is used
+            ├── <splat-id>.collider.glb  ← only when collider_url= is a local file
             └── <skin-id>.vrm | .glb   ← only with add_skin, copied unmodified
 ```
 

@@ -15,7 +15,7 @@ Output structure::
             ├── scene.mjz | scene.mjb
             ├── mdp/<mdp-id>/{obs,term,command,event,action}/<name>.onnx
             ├── policy/<policy-id>.onnx
-            └── assets/    (<motion>.npz, <splat>.spz, <skin>.vrm | .glb)
+            └── assets/    (<motion>.npz, <splat>.spz, <splat>.collider.glb, <skin>.vrm | .glb)
 """
 
 from __future__ import annotations
