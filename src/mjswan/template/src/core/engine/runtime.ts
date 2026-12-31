@@ -906,6 +906,8 @@ export class mjswanRuntime {
 
       this.lastSimState.bodies.clear();
       this.updateCachedState();
+      // Now, not with the first frame: `frameCamera` measures what is drawn.
+      this.mujocoRoot?.deformables?.update();
 
       this.interaction.onSceneLoaded();
       this.preview.onSceneLoaded();
@@ -2636,6 +2638,7 @@ export class mjswanRuntime {
 
     this.muscles?.update(this.mjData);
     snapshotTendons(this.mjData, this.lastSimState.tendons);
+    this.mujocoRoot?.deformables?.snapshot(this.mjData);
   }
 
   private applyViewerConfig(config: ViewerConfig | null): void {
@@ -2717,6 +2720,8 @@ export class mjswanRuntime {
       getPosition(this.mjData.xpos, Number(id), body.position);
       getQuaternion(this.mjData.xquat, Number(id), body.quaternion);
     }
+    this.mujocoRoot?.deformables?.snapshot(this.mjData);
+    this.mujocoRoot?.deformables?.update();
     updateLightsFromData(this.mujoco, this.mjData, this.lights);
     this.sensorCameraRenderer ??= new SensorCameraRenderer(this.renderer, this.scene, (useShadows, draw) =>
       this.robotThrough.asOwn(() => (this.sceneGraphics ? this.sceneGraphics.asSensor(useShadows, draw) : draw())),
@@ -2857,6 +2862,7 @@ export class mjswanRuntime {
           this.muscles?.paint
         );
       }
+      this.mujocoRoot?.deformables?.update();
     }
 
     this.interaction.frame();

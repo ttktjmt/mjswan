@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import type { MainModule, MjData, MjModel } from 'mujoco';
 import { sampleCubeTexture } from './cubeMap';
-import { geomRgba } from './geomRgba';
+import { geomRgba, type Rgba } from './geomRgba';
 import { createLights, lightSpecularRatio } from './lights';
 import { createTexture, createSkyboxTexture, type TextureLimits } from './textures';
 import { createTendonMeshes } from './tendons';
+import { Deformables } from './deformables';
 import { primitiveGeometry, primitiveScale } from './primitive';
 import { modelZfar, planeGeometry } from './plane';
 import { VIEWER_GEOM_GROUPS, geomGroupLayer } from './layers';
@@ -205,9 +206,53 @@ function geomTexture(
   return repeated;
 }
 
+/** The texture that gives material `matId` its colour, or -1. */
+function colorTexture({ mujoco, mjModel }: GeomMeshContext, matId: number): number {
+  const { mjNTEXROLE, mjTEXROLE_RGB } = mujoco.mjtTextureRole;
+  return mjModel.mat_texid[matId * mjNTEXROLE.value + mjTEXROLE_RGB.value];
+}
+
+function textureRepeat(mjModel: MjModel, matId: number): [number, number] {
+  return mjModel.mat_texrepeat
+    ? [mjModel.mat_texrepeat[matId * 2 + 0], mjModel.mat_texrepeat[matId * 2 + 1]]
+    : [1, 1];
+}
+
+function surfaceMaterial(
+  { mjModel, specularRatio }: GeomMeshContext,
+  matId: number,
+  rgba: Rgba,
+): THREE.MeshPhysicalMaterial {
+  const material = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(rgba[0], rgba[1], rgba[2]),
+    transparent: rgba[3] < 1.0,
+    opacity: rgba[3],
+    ...reflectanceParams(mjModel, matId, specularRatio),
+  });
+  // As written: the scene's graphics settings decide how it is read (`setBaseColor`).
+  material.userData.rgba = [rgba[0], rgba[1], rgba[2]];
+  return material;
+}
+
+/** A flex's or skin's material: a geom's, with only a 2D texture, which its coordinates are for. */
+function deformableMaterial(
+  context: GeomMeshContext,
+  matId: number,
+  rgba: Rgba,
+  textured: boolean,
+): THREE.MeshPhysicalMaterial {
+  const material = surfaceMaterial(context, matId, rgba);
+  const texId = textured && matId !== -1 ? colorTexture(context, matId) : -1;
+  if (texId !== -1) {
+    const texture = geomTexture(context, texId, undefined, textureRepeat(context.mjModel, matId));
+    if (texture && !(texture instanceof THREE.CubeTexture)) material.map = texture;
+  }
+  return material;
+}
+
 /** Add geom `g`'s mesh to its body, creating the body's group if it has none yet. */
 function addGeomMesh(context: GeomMeshContext, g: number): void {
-  const { mujoco, mjModel, bodies, meshes, specularRatio, names, zfar } = context;
+  const { mujoco, mjModel, bodies, meshes, names, zfar } = context;
   const b = mjModel.geom_bodyid[g];
   const type = mjModel.geom_type[g];
   const size = [
@@ -270,31 +315,19 @@ function addGeomMesh(context: GeomMeshContext, g: number): void {
   }
 
   let texture: THREE.Texture | null = null;
-  if (mjModel.geom_matid[g] !== -1) {
-    const matId = mjModel.geom_matid[g];
-    const role = mujoco.mjtTextureRole.mjTEXROLE_RGB.value;
-    const texId = mjModel.mat_texid[matId * mujoco.mjtTextureRole.mjNTEXROLE.value + role];
+  const matId = mjModel.geom_matid[g];
+  if (matId !== -1) {
+    const texId = colorTexture(context, matId);
     if (texId !== -1) {
       // A box samples a cube texture as MuJoCo does, so it keeps MuJoCo's face order.
       const cubeFaceOrder =
         type === mujoco.mjtGeom.mjGEOM_BOX.value ? [0, 1, 2, 3, 4, 5] : undefined;
       // A plane's coordinates already carry `texrepeat`, as MuJoCo generates them.
-      const repeat: [number, number] =
-        isPlane || !mjModel.mat_texrepeat
-          ? [1, 1]
-          : [mjModel.mat_texrepeat[matId * 2 + 0], mjModel.mat_texrepeat[matId * 2 + 1]];
-      texture = geomTexture(context, texId, cubeFaceOrder, repeat);
+      texture = geomTexture(context, texId, cubeFaceOrder, isPlane ? [1, 1] : textureRepeat(mjModel, matId));
     }
   }
 
-  const currentMaterial = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color(color[0], color[1], color[2]),
-    transparent: color[3] < 1.0,
-    opacity: color[3],
-    ...reflectanceParams(mjModel, mjModel.geom_matid[g], specularRatio),
-  });
-  // As written: the scene's graphics settings decide how it is read (`setBaseColor`).
-  currentMaterial.userData.rgba = [color[0], color[1], color[2]];
+  const currentMaterial = surfaceMaterial(context, matId, color);
 
   if (texture) {
     if (!(texture instanceof THREE.CubeTexture)) {
@@ -509,6 +542,9 @@ export async function loadSceneFromURL(
   }
 
   createTendonMeshes(mujocoRoot, mjModel);
+  mujocoRoot.deformables = Deformables.create(mjModel, mujocoRoot, (matId, rgba, textured) =>
+    deformableMaterial(geomContext, matId, rgba, textured)
+  );
 
   const lights: THREE.Light[] = createLights({ mujoco, mjModel, mujocoRoot, bodies });
 

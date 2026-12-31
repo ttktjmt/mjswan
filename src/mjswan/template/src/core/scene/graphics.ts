@@ -143,7 +143,7 @@ export class SceneGraphics {
       }
     }
 
-    this.forEachGeomMaterial((material) => {
+    this.forEachModelMaterial((material) => {
       const cube = sampledCube(material);
       const sampled = cube?.value;
       if (cube && sampled?.colorSpace === THREE.SRGBColorSpace) {
@@ -179,7 +179,7 @@ export class SceneGraphics {
     this.settings = settings;
     const decode = decodesBaseColor(settings);
     const classic = settings.colorManagement === 'classic';
-    this.forEachGeomMaterial((material) => setBaseColor(material, decode));
+    this.forEachModelMaterial((material) => setBaseColor(material, decode));
     for (const cube of this.cubes) cube.put(classic ? this.twin(cube.texture) : cube.texture);
     // An AR session's passthrough holds the sky meanwhile, and puts back the one it took.
     if (this.sky?.colorSpace === THREE.SRGBColorSpace && this.scene.background !== null) {
@@ -220,7 +220,7 @@ export class SceneGraphics {
       object.visible = true;
       undo.push(() => (object.visible = false));
     });
-    this.forEachGeomMaterial((material) => {
+    this.forEachModelMaterial((material) => {
       if (!material.visible) {
         material.visible = true;
         undo.push(() => (material.visible = false));
@@ -288,9 +288,10 @@ export class SceneGraphics {
     return twin;
   }
 
-  private forEachGeomMaterial(visit: (material: THREE.MeshPhysicalMaterial) => void): void {
+  /** The materials of the model's geoms, flexes and skins. */
+  private forEachModelMaterial(visit: (material: THREE.MeshPhysicalMaterial) => void): void {
     this.root.traverse((object) => {
-      if (object.userData.geomId === undefined) return;
+      if (object.userData.geomId === undefined && !object.userData.deformable) return;
       const material = (object as THREE.Mesh).material;
       for (const each of Array.isArray(material) ? material : [material]) {
         if ((each as THREE.MeshPhysicalMaterial | undefined)?.isMeshPhysicalMaterial) {
