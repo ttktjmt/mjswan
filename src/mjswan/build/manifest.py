@@ -30,7 +30,7 @@ from ..envs.mdp.commands import TRACKING_STATE_FIELDS
 from ..mjlab.env import mdp_commands, policy_actions
 from ..mjlab.gui import record_scene_gui
 from ..viewer import ColorSpace, ViewerConfig
-from .asset import motion_key
+from .asset import bundled_collider, motion_key
 from .credit import LicenseNames, scene_credits, work_entry
 from .frontend import uses_custom_js
 from .mdp import (
@@ -628,10 +628,13 @@ def _require_control_dt(scene: SceneConfig) -> float:
 
 
 def splat_entry(splat: SplatConfig) -> dict[str, Any]:
-    """A splat's manifest entry; ``path`` is the bundled copy under ``assets/``."""
+    """A splat's manifest entry; bundled files are named under ``assets/``."""
     d = splat.to_dict()
     if splat.source is not None:
         d["path"] = f"assets/{splat.id}.spz"
+    collider = bundled_collider(splat)
+    if collider is not None:
+        d["collider_url"] = f"assets/{collider}"
     return d
 
 
