@@ -23,7 +23,7 @@ simulation with its own pinned copy of the engine, loaded from a CDN.
 | `scene.mjz` | the compiled JS/CSS bundle and its WASM (`assets/`) |
 | `policy/<policy-id>.onnx` | `_headers`, `coi-serviceworker.js` |
 | traced graphs (`mdp/<mdp-id>/{obs,term,command,event}/`) | |
-| `assets/<motion-id>.npz`, `assets/<splat-id>.spz`, `.ply` colliders | |
+| `assets/<motion-id>.npz`, `assets/<splat-id>.spz`, `assets/<splat-id>.collider.glb` | |
 | `assets/<skin-id>.vrm`, `assets/<skin-id>.glb` | |
 | `<project-id>/LICENSE`, `NOTICE` and `<project-id>/licenses/` (64 KB each at most) | the root `LICENSE` and `THIRD_PARTY_LICENSES.md`, the engine's own |
 

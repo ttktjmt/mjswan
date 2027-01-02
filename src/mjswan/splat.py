@@ -52,8 +52,8 @@ class SplatConfig:
     """Yaw rotation in degrees applied on top of the COLMAP→Three.js base rotation."""
 
     collider_url: str | None = None
-    """Optional URL or local path to a ``.glb`` collider mesh. A URL cannot be
-    published to mjswan Cloud."""
+    """Optional URL or local path to a ``.glb`` collider mesh. A local file is copied
+    into the built application; a URL cannot be published to mjswan Cloud."""
 
     control: bool = False
     """Show live scale, offset and rotation controls in the viewer control panel."""
