@@ -90,7 +90,7 @@ A scene load builds each texture once in `scene.ts`, however many geoms use it, 
 MJCF's `<deformable>` is drawn by `scene/deformables.ts`, each surface shaped as MuJoCo's own renderer shapes it (its test compares the two, triangle by triangle):
 
 - **A flex** is a rope's cylinders, a cloth's two faces a radius off its vertices with a rim between them, or a soft solid's outside.
-- **A skin** is a mesh that follows bodies by weight.
+- **A skin** is a mesh of the model that follows bodies by weight, not the character `add_skin` draws over a robot ([skins.md](skins.md)).
   Bound to a cloth's vertex bodies, with the flex itself in a hidden group, it shows a finer cloth than the one simulated.
 - Vertices are copied each control step and shaped once a frame, on the CPU, since the normals depend on where every vertex went; a model with neither pays nothing.
 - A skin casts its shadow from both sides, since it is often an open sheet and three.js draws only the far side into a shadow map; it takes none, as a mesh geom, or it would be striped by its own.

@@ -1921,7 +1921,8 @@ class SceneHandle:
         bones (hair, a tail) swing by three-vrm, or with ``mujoco_springs`` in a MuJoCo
         model of their own, and the scene's model sees neither. A scene may carry
         several skins; the viewer shows one at a time, the first added by default, and
-        the menu can clear it.
+        the menu can clear it. MJCF's ``<skin>`` is not one of them: it is a surface of
+        the model itself, drawn without this call.
 
         The skin is resolved here, so a mistake surfaces at once: a URL source is
         downloaded, the file is checked, every bone is found in it and every body in the

@@ -2,6 +2,8 @@
 
 A skin is a rigged character drawn over the robot, posed from the robot's bodies every frame. It is **never part of the model**: physics, collision and the policy stay the robot's, and a hidden robot is still simulated, collides and can be grabbed. So a scene's look is not its model's; Debug Viz's Xray switch shows the model. Python side: `skin.py`, `rig/`, `document/skin.py`, `build/skin.py`; browser side: `core/skin/`.
 
+MJCF's `<skin>` shares only the name: a surface of the model itself, bound to its bodies by weight, drawn with no `add_skin` and listed in no menu (`scene/deformables.ts`, [frontend.md](frontend.md)). A skin that hides the robot hides the MJCF skins and flexes that hang on that robot alone, and Xray shows them with it; one that also hangs on another body stays, as part of it is not the robot.
+
 ## `skin.py`: `SkinConfig` / `SkinHandle`
 
 One frozen `SkinConfig` is the whole skin: its file, the bone-to-body map, `rest_pose`, placement and, for a `.glb`, its scale, facing, springs, toon material and license. `add_skin` resolves it at once (`resolve_skin`): the file read and checked (`document/skin.py`), the bones found, and the rest offsets, `root_height` and hips measured against the scene's model (`rig/pose.py`), so the manifest entry (`build/skin.py`) holds node indices and turns only, and the browser reads no names. A scene carries any number; the Skin menu shows one at a time. The build copies each file unmodified to `assets/<skin-id>.vrm` or `.glb`.
