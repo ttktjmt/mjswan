@@ -103,9 +103,9 @@ function drawnTriangles(mesh: THREE.Mesh): string[] {
   ).sort();
 }
 
-const mujocoTriangles = (scene: MjvScene): string[] =>
-  Array.from({ length: scene.flexfaceused[0] }, (_, t) =>
-    keyed([0, 1, 2].map((c) => yUp(scene.flexface, 3 * t + c))),
+const mujocoTriangles = (scene: MjvScene, f = 0): string[] =>
+  Array.from({ length: scene.flexfaceused[f] }, (_, t) =>
+    keyed([0, 1, 2].map((c) => yUp(scene.flexface, 3 * (scene.flexfaceadr[f] + t) + c))),
   ).sort();
 
 describe('flexes', () => {
@@ -116,6 +116,13 @@ describe('flexes', () => {
     const { root, drawn } = await load(world(flex));
     const [mesh] = meshesOf(root);
     expect(drawnTriangles(mesh)).toEqual(mujocoTriangles(drawn));
+  });
+
+  it('draws each of several', async () => {
+    const wide = CLOTH.replace('"cloth"', '"wide"').replace('5 4 1', '3 7 1');
+    const flexes = [CLOTH, SOLID, wide].map((flex, i) => flex.replace('pos="0 0 1"', `pos="${i} 0 1"`));
+    const { root, drawn } = await load(world(flexes.join('')));
+    expect(meshesOf(root).map(drawnTriangles)).toEqual(flexes.map((_, f) => mujocoTriangles(drawn, f)));
   });
 
   it("smooths a cloth's faces as MuJoCo does", async () => {
@@ -183,6 +190,32 @@ describe('skins', () => {
     const [mesh] = meshesOf((await load(SKIN)).root);
     expect((mesh.material as THREE.Material).shadowSide).toBe(THREE.DoubleSide);
     expect([mesh.castShadow, mesh.receiveShadow]).toEqual([true, false]);
+  });
+});
+
+describe('what hangs on a robot', () => {
+  const skinOn = (...bodies: string[]) => `<skin vertex="0 0 1  0.2 0 1  0.2 0.2 1" face="0 1 2">
+    ${bodies.map((body) => `<bone body="${body}" bindpos="0 0 1" bindquat="1 0 0 0" vertid="0 1 2" vertweight="1 1 1"/>`).join('')}
+  </skin>`;
+  // Interpolated from eight nodes, which its vertices follow instead of bodies of their own.
+  const SOFT = SOLID.replace('dim="3"', 'dim="3" dof="trilinear"').replace('<pin id="0"/>', '<contact selfcollide="none"/>');
+
+  it('leaves out what also hangs on something else', async () => {
+    const { model, root, deformables } = await load(
+      world(`<body name="robot" pos="0 0 2"><freejoint/><geom size="0.1"/>
+          <body name="arm" pos="0.2 0 0"><joint/><geom size="0.1"/></body>${CLOTH}${SOFT}
+        </body>
+        <body name="other" pos="3 0 1"><freejoint/><geom size="0.1"/></body>${CLOTH.replace('"cloth"', '"flag"')}`).replace(
+        '</mujoco>',
+        `<deformable>${skinOn('robot', 'arm')}${skinOn('arm', 'other')}</deformable></mujoco>`,
+      ),
+      0,
+    );
+    const robot = Array.from({ length: model.nbody }, (_, b) => b).filter(
+      (b) => model.body_rootid[b] === model.body('robot').id,
+    );
+    const [cloth, soft, , shell] = meshesOf(root);
+    expect(deformables!.meshesOn(robot).map((mesh) => mesh.uuid)).toEqual([cloth, soft, shell].map((mesh) => mesh.uuid));
   });
 });
 

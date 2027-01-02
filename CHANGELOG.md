@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Muscles drawn as MyoSuite draws them** (document format 12): tendon paths or volume-keeping tubes, coloured by activation.
   `SceneHandle.set_muscles` sets how a scene starts; the Scene section's **Muscle** folder and `engine.muscles` change it. ([#273](https://github.com/ttktjmt/mjswan/pull/273))
 - **Cloth, ropes and soft bodies are drawn**: MJCF's `<deformable>` flexes and skins, as MuJoCo's own renderer draws them.
-  A skin bound to a cloth's vertex bodies shows a finer cloth than the one simulated. ([#300](https://github.com/ttktjmt/mjswan/pull/300))
+  A skin bound to a cloth's vertex bodies shows a finer cloth than the one simulated; a character hides those on its robot. ([#300](https://github.com/ttktjmt/mjswan/pull/300), [#301](https://github.com/ttktjmt/mjswan/pull/301))
 
 ### Changed
 

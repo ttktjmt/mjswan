@@ -301,9 +301,10 @@ class SkinConfig:
     hide_robot: bool = True
     """Stop drawing the robot the skin follows, so the character is drawn in its place.
 
-    ``False`` draws both, as when ``offset`` stands it beside the robot. A hidden robot
-    is still simulated, collides and can be grabbed, and Debug Viz's **Xray** switch
-    draws it through the skin."""
+    The MJCF skins and flexes that hang on that robot alone go with it. ``False`` draws
+    both, as when ``offset`` stands it beside the robot. A hidden robot is still
+    simulated, collides and can be grabbed, and Debug Viz's **Xray** switch draws it
+    through the skin."""
 
     brightness: float = 1.0
     """Scales the character's toon (MToon) colours.

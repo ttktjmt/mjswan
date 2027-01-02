@@ -21,6 +21,13 @@ interface Snapshot {
 
 type Pose = (from: Snapshot) => void;
 
+/** One flex or skin: what draws it, and every body it hangs on. */
+interface Surface {
+  meshes: THREE.Mesh[];
+  bodies: Int32Array;
+  pose: Pose;
+}
+
 const e1 = new THREE.Vector3();
 const e2 = new THREE.Vector3();
 const start = new THREE.Vector3();
@@ -35,7 +42,7 @@ export class Deformables {
     xpos: new Float64Array(0),
     xquat: new Float64Array(0),
   };
-  private readonly poses: Pose[] = [];
+  private readonly surfaces: Surface[] = [];
   private readonly skinned: boolean;
   private stale = false;
 
@@ -45,18 +52,18 @@ export class Deformables {
       const rgba = drawnRgba(mjModel.flex_rgba, f, mjModel.flex_matid[f], mjModel.mat_rgba);
       if (drawn(mjModel.flex_group[f], rgba)) this.addFlex(mjModel, f, rgba, root, material);
     }
-    const flexes = this.poses.length;
+    const flexes = this.surfaces.length;
     for (let s = 0; s < mjModel.nskin; s++) {
       const rgba = drawnRgba(mjModel.skin_rgba, s, mjModel.skin_matid[s], mjModel.mat_rgba);
       if (drawn(mjModel.skin_group[s], rgba)) this.addSkin(mjModel, s, rgba, root, material);
     }
-    this.skinned = this.poses.length > flexes;
+    this.skinned = this.surfaces.length > flexes;
   }
 
   /** The model's flexes and skins under `root`, or null for a model with none to draw. */
   static create(mjModel: MjModel, root: THREE.Object3D, material: DeformableMaterial): Deformables | null {
     const deformables = new Deformables(mjModel, root, material);
-    return deformables.poses.length ? deformables : null;
+    return deformables.surfaces.length ? deformables : null;
   }
 
   /** Copies the vertices `mjData` holds: cheap enough for every physics step. */
@@ -74,7 +81,13 @@ export class Deformables {
   update(): void {
     if (!this.stale) return;
     this.stale = false;
-    for (const pose of this.poses) pose(this.last);
+    for (const { pose } of this.surfaces) pose(this.last);
+  }
+
+  /** The meshes of every flex and skin that hangs on `bodyIds` and nothing else. */
+  meshesOn(bodyIds: Iterable<number>): THREE.Mesh[] {
+    const ids = new Set(bodyIds);
+    return this.surfaces.filter(({ bodies }) => bodies.every((b) => ids.has(b))).flatMap(({ meshes }) => meshes);
   }
 
   private addFlex(
@@ -91,7 +104,7 @@ export class Deformables {
     look.flatShading = dim > 1 && !!mjModel.flex_flatskin[f];
     const { meshes, pose } = dim === 1 ? rope(mjModel, f, look) : shell(mjModel, f, dim, look, textured);
     for (const mesh of meshes) place(mesh, geomGroupLayer(mjModel.flex_group[f]), root);
-    this.poses.push(pose);
+    this.surfaces.push({ meshes, bodies: flexBodies(mjModel, f), pose });
   }
 
   private addSkin(
@@ -108,7 +121,9 @@ export class Deformables {
     place(mesh, MODEL_SKIN_LAYER, root);
     // In the map from both sides, it would be striped by its own shadow.
     mesh.receiveShadow = false;
-    this.poses.push(pose);
+    const adr = mjModel.skin_boneadr[s];
+    const bodies = mjModel.skin_bonebodyid.slice(adr, adr + mjModel.skin_bonenum[s]) as Int32Array;
+    this.surfaces.push({ meshes: [mesh], bodies, pose });
   }
 }
 
@@ -338,6 +353,14 @@ function smoothNormals(points: Float32Array, faces: Int32Array, normals: Float32
     }
   }
   for (let v = 0; v < normals.length; v += 3) e1.fromArray(normals, v).normalize().toArray(normals, v);
+}
+
+/** The bodies flex `f`'s vertices are on: an interpolated flex has none of its own, only its nodes'. */
+function flexBodies(mjModel: MjModel, f: number): Int32Array {
+  const [bodies, adr, count] = mjModel.flex_interp[f]
+    ? [mjModel.flex_nodebodyid, mjModel.flex_nodeadr[f], mjModel.flex_nodenum[f]]
+    : [mjModel.flex_vertbodyid, mjModel.flex_vertadr[f], mjModel.flex_vertnum[f]];
+  return bodies.slice(adr, adr + count);
 }
 
 /** Flex `f`'s rows of an array laid out as `flex_elem`, `size` to an element. */

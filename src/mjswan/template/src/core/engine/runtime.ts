@@ -1083,7 +1083,7 @@ export class mjswanRuntime {
     this.robotThrough.restore();
     // The materials it kept missed any graphics change made meanwhile.
     this.sceneGraphics?.apply(this.graphics);
-    this.drawRobot(skin.hiddenBodies, true);
+    this.drawRobot(this.robotUnder(skin), true);
     this.drawTendons(true);
     skin.dispose();
   }
@@ -1092,13 +1092,13 @@ export class mjswanRuntime {
   private drawRobotUnderSkin(): void {
     const skin = this.skin;
     if (!skin) return;
-    const through = this.xray && !!this.bodies;
-    if (through) this.robotThrough.apply(skin.hiddenBodies.map((b) => this.bodies![b]));
+    const robot = this.robotUnder(skin);
+    if (this.xray) this.robotThrough.apply(robot);
     else {
       this.robotThrough.restore();
       this.sceneGraphics?.apply(this.graphics);
     }
-    this.drawRobot(skin.hiddenBodies, through);
+    this.drawRobot(robot, this.xray);
     this.drawTendons(!skin.hidesTendons);
   }
 
@@ -1109,14 +1109,20 @@ export class mjswanRuntime {
     this.muscles?.setDrawn(drawn);
   }
 
+  /** What `skin` hides: its robot's bodies, and the model's flexes and skins that hang on them alone. */
+  private robotUnder(skin: Skin): THREE.Object3D[] {
+    if (!this.bodies) return [];
+    const bodies: THREE.Object3D[] = skin.hiddenBodies.map((b) => this.bodies![b]);
+    return bodies.concat(this.mujocoRoot?.deformables?.meshesOn(skin.hiddenBodies) ?? []);
+  }
+
   /**
-   * Hidden by material, each geom's own: neither drawn nor shadowed, still hit by the
+   * Hidden by material, each mesh's own: neither drawn nor shadowed, still hit by the
    * pointer's raycast, and the tracking ghost, a clone with materials of its own, shows.
    */
-  private drawRobot(bodyIds: number[], drawn: boolean): void {
-    if (!this.bodies) return;
-    for (const bodyId of bodyIds) {
-      this.bodies[bodyId]?.traverse((object) => {
+  private drawRobot(robot: THREE.Object3D[], drawn: boolean): void {
+    for (const part of robot) {
+      part.traverse((object) => {
         if (!(object as THREE.Mesh).isMesh) return;
         const material = (object as THREE.Mesh).material;
         for (const m of Array.isArray(material) ? material : [material]) m.visible = drawn;
