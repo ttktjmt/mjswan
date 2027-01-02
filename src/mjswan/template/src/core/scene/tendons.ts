@@ -42,6 +42,15 @@ const rotation = new THREE.Quaternion();
 const matrix = new THREE.Matrix4();
 const color = new THREE.Color();
 
+/** `target` as the matrix that takes a unit cylinder to one of radius `r` from `from` to `to`. */
+export function segmentMatrix(from: THREE.Vector3, to: THREE.Vector3, r: number, target: THREE.Matrix4): THREE.Matrix4 {
+  return target.compose(
+    middle.addVectors(from, to).multiplyScalar(0.5),
+    rotation.setFromUnitVectors(UP, direction.subVectors(to, from).normalize()),
+    scale.set(r, from.distanceTo(to), r)
+  );
+}
+
 export function createTendonMeshes(mujocoRoot: THREE.Group, mjModel: MjModel): TendonMeshes {
   const tendonMat = colorAsRgba(new THREE.MeshPhongMaterial({ color: new THREE.Color(...TENDON_RGB) }));
 
@@ -113,12 +122,7 @@ export function updateTendonRendering(
       spheres++;
       if (w === last || wrapObj[w + 1] === PULLEY) continue;
       getPosition(wrapXpos, w + 1, end);
-      matrix.compose(
-        middle.addVectors(start, end).multiplyScalar(0.5),
-        rotation.setFromUnitVectors(UP, direction.subVectors(end, start).normalize()),
-        scale.set(r, start.distanceTo(end), r)
-      );
-      tendonMeshes.cylinders.setMatrixAt(cylinders, matrix);
+      tendonMeshes.cylinders.setMatrixAt(cylinders, segmentMatrix(start, end, r, matrix));
       if (paint) tendonMeshes.cylinders.setColorAt(cylinders, color);
       cylinders++;
     }
@@ -148,7 +152,7 @@ export function createTendonState(): TendonState {
 }
 
 /** `source` into `target`, reallocated only when the length changes. */
-function copy<T extends Float64Array | Int32Array>(source: ArrayLike<number>, target: T): T {
+export function copy<T extends Float64Array | Int32Array>(source: ArrayLike<number>, target: T): T {
   if (target.length !== source.length) target = new (target.constructor as new (n: number) => T)(source.length);
   target.set(source);
   return target;

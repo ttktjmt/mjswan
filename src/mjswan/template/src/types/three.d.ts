@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { Deformables } from '../core/scene/deformables';
 
 declare module 'three' {
   interface Object3D {
@@ -18,5 +19,6 @@ declare module 'three' {
     has_custom_mesh?: boolean;
     cylinders?: THREE.InstancedMesh;
     spheres?: THREE.InstancedMesh;
+    deformables?: Deformables | null;
   }
 }

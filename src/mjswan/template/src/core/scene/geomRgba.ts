@@ -13,19 +13,19 @@ export type Rgba = [number, number, number, number];
  * MuJoCo draws nothing for a result whose alpha is 0.
  */
 export function geomRgba(model: GeomRgbaModel, g: number): Rgba {
-  const own: Rgba = [
-    model.geom_rgba[g * 4],
-    model.geom_rgba[g * 4 + 1],
-    model.geom_rgba[g * 4 + 2],
-    model.geom_rgba[g * 4 + 3],
-  ];
-  const material = model.geom_matid[g];
-  const isDefault = own[0] === 0.5 && own[1] === 0.5 && own[2] === 0.5 && own[3] === 1;
-  if (material < 0 || !isDefault) return own;
-  return [
-    model.mat_rgba[material * 4],
-    model.mat_rgba[material * 4 + 1],
-    model.mat_rgba[material * 4 + 2],
-    model.mat_rgba[material * 4 + 3],
-  ];
+  return drawnRgba(model.geom_rgba, g, model.geom_matid[g], model.mat_rgba);
 }
+
+/** `geomRgba` for anything MuJoCo colours so: row `i` of its own `rgba`, or material `matId`'s. */
+export function drawnRgba(rgba: ArrayLike<number>, i: number, matId: number, matRgba: ArrayLike<number>): Rgba {
+  const own = row(rgba, i);
+  const isDefault = own[0] === 0.5 && own[1] === 0.5 && own[2] === 0.5 && own[3] === 1;
+  return matId < 0 || !isDefault ? own : row(matRgba, matId);
+}
+
+const row = (rgba: ArrayLike<number>, i: number): Rgba => [
+  rgba[i * 4],
+  rgba[i * 4 + 1],
+  rgba[i * 4 + 2],
+  rgba[i * 4 + 3],
+];

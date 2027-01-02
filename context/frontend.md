@@ -87,6 +87,17 @@ A texture or cube face over the GPU's limit (the renderer's `capabilities`, pass
 Taking one source pixel for each was rejected: a star in a sky either vanishes or stays as a block, and the sky's mean colour shifts.
 A scene load builds each texture once in `scene.ts`, however many geoms use it, since shrinking reads every source pixel; a material with its own `texrepeat` gets a clone that shares the bytes and the upload.
 
+MJCF's `<deformable>` is drawn by `scene/deformables.ts`, each surface shaped as MuJoCo's own renderer shapes it (its test compares the two, triangle by triangle):
+
+- **A flex** is a rope's cylinders, a cloth's two faces a radius off its vertices with a rim between them, or a soft solid's outside.
+- **A skin** is a mesh that follows bodies by weight.
+  Bound to a cloth's vertex bodies, with the flex itself in a hidden group, it shows a finer cloth than the one simulated.
+- Vertices are copied each control step and shaped once a frame, on the CPU, since the normals depend on where every vertex went; a model with neither pays nothing.
+- A skin casts its shadow from both sides, since it is often an open sheet and three.js draws only the far side into a shadow map; it takes none, as a mesh geom, or it would be striped by its own.
+- Only groups 0 to 2 are drawn, for a camera sensor too, where mujoco_warp draws every flex: a cloth hidden under its skin is in no sensor's picture.
+- A camera sensor sees no skin, since mujoco_warp draws none: a skin is on a layer of its own (`layers.ts`), which the floor's reflection draws.
+- Neither the pointer modes nor `engine.pick` sees a flex or a skin.
+
 `asSensor` draws a camera sensor's pass as mujoco_warp reads the model: `rgba` as written, sRGB textures raw (a second upload), no reflection or haze, shadows by `use_shadows`, and the whole model, what the viewer hides included (`SeeThrough.asOwn` puts the robot back). `lights.ts` gives shadow maps MuJoCo's frustum, and `scene.ts` gives the model back the `stat.extent` the viewer's parked bodies stretch. The panel's **Graphics** section (`ControlPanel/GraphicsSection.tsx`) drives `engine.graphics` and copies the change as a `set_viewer` call; a host's override lasts until the next `loadScene`.
 
 ## Interaction, pick and preview
