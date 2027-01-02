@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import type { Deformables } from '../deformables';
+import { MODEL_SKIN_LAYER, geomGroupLayer } from '../layers';
 import { loadSceneFromURL } from '../scene';
 
 type MainModule = import('mujoco').MainModule;
@@ -176,6 +177,27 @@ describe('skins', () => {
       yUp(drawn.skinvert, v).forEach((x, k) => expect(position.array[3 * v + k]).toBeCloseTo(x, 5));
       yUp(drawn.skinnormal, v).forEach((x, k) => expect(normal.array[3 * v + k]).toBeCloseTo(x, 4));
     }
+  });
+
+  it('casts its shadow from both sides, without striping itself', async () => {
+    const [mesh] = meshesOf((await load(SKIN)).root);
+    expect((mesh.material as THREE.Material).shadowSide).toBe(THREE.DoubleSide);
+    expect([mesh.castShadow, mesh.receiveShadow]).toEqual([true, false]);
+  });
+});
+
+describe('layers', () => {
+  const layersOf = async (xml: string) => {
+    const { mask } = meshesOf((await load(xml, 0)).root)[0].layers;
+    return Array.from({ length: 32 }, (_, layer) => layer).filter((layer) => mask & (1 << layer));
+  };
+
+  it("puts a flex on its group's, for a camera sensor", async () => {
+    expect(await layersOf(world(CLOTH.replace('<flexcomp', '<flexcomp group="2"')))).toEqual([0, geomGroupLayer(2)]);
+  });
+
+  it("keeps a skin off every group's: mujoco_warp draws a sensor none", async () => {
+    expect(await layersOf(SKIN)).toEqual([0, MODEL_SKIN_LAYER]);
   });
 });
 

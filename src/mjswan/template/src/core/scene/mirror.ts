@@ -5,7 +5,7 @@
  * material before tone mapping.
  */
 import * as THREE from 'three';
-import { SENSOR_LIGHT_LAYER, VIEWER_GEOM_GROUPS, geomGroupLayer } from './layers';
+import { MODEL_SKIN_LAYER, SENSOR_LIGHT_LAYER, VIEWER_GEOM_GROUPS, geomGroupLayer } from './layers';
 import { addShaderHook } from './shaderHook';
 
 /** Clip space onto texture coordinates. */
@@ -40,8 +40,9 @@ export class Mirror {
     private readonly height: number,
     private readonly reflectance: number,
   ) {
-    // MuJoCo's reflection pass draws the geoms and lights alone: no skin, splat or drawing.
+    // MuJoCo's reflection pass draws the model and its lights alone: no character, splat or drawing.
     this.camera.layers.set(SENSOR_LIGHT_LAYER);
+    this.camera.layers.enable(MODEL_SKIN_LAYER);
     for (let group = 0; group < VIEWER_GEOM_GROUPS; group++) this.camera.layers.enable(geomGroupLayer(group));
     const uniforms = this.uniforms;
     addShaderHook(surface.material as THREE.Material, 'mjMirror', (shader) => {

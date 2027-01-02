@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import type { MjData, MjModel } from 'mujoco';
 import { drawnRgba, type Rgba } from './geomRgba';
-import { VIEWER_GEOM_GROUPS, geomGroupLayer } from './layers';
+import { MODEL_SKIN_LAYER, VIEWER_GEOM_GROUPS, geomGroupLayer } from './layers';
 import { getPosition } from './scene';
 import { copy, segmentMatrix } from './tendons';
 
@@ -90,7 +90,7 @@ export class Deformables {
     const look = material(matId, rgba, textured);
     look.flatShading = dim > 1 && !!mjModel.flex_flatskin[f];
     const { meshes, pose } = dim === 1 ? rope(mjModel, f, look) : shell(mjModel, f, dim, look, textured);
-    for (const mesh of meshes) place(mesh, mjModel.flex_group[f], root);
+    for (const mesh of meshes) place(mesh, geomGroupLayer(mjModel.flex_group[f]), root);
     this.poses.push(pose);
   }
 
@@ -102,14 +102,18 @@ export class Deformables {
     material: DeformableMaterial,
   ): void {
     const look = material(mjModel.skin_matid[s], rgba, mjModel.skin_texcoordadr[s] >= 0);
+    // Often an open sheet, whose lit side three.js would leave out of the shadow map.
+    look.shadowSide = THREE.DoubleSide;
     const { mesh, pose } = skin(mjModel, s, look);
-    place(mesh, mjModel.skin_group[s], root);
+    place(mesh, MODEL_SKIN_LAYER, root);
+    // In the map from both sides, it would be striped by its own shadow.
+    mesh.receiveShadow = false;
     this.poses.push(pose);
   }
 }
 
-function place(mesh: THREE.Mesh, group: number, root: THREE.Object3D): void {
-  mesh.layers.enable(geomGroupLayer(group));
+function place(mesh: THREE.Mesh, layer: number, root: THREE.Object3D): void {
+  mesh.layers.enable(layer);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   // Read by `SceneGraphics`, which colours it as it does a geom.
